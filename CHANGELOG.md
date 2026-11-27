@@ -2,6 +2,26 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## Unreleased
+
+Fixes for the moments when V2pn acts on its own: when a server cannot start or stops answering, and when a script or an AI assistant drives V2pn.
+
+### When a server fails
+
+- When the core cannot start, V2pn says why: a broken REALITY key, server settings the core cannot read, a missing rule list, a taken port or refused rights. For a server's own settings the card offers to update the subscription or to try another server. Before, it said the reason was unknown.
+- Switching by itself stays within the server's own subscription. "Find a working server" looks there first, and when nothing there answers, it names the other subscription and asks before using its server. Servers your provider hides are never offered.
+
+### Command line and AI assistants
+
+- A change made with `--confirm-within` is now put back also when the core cannot start with it. Before, V2pn switched itself off, took that for your own change and stayed offline.
+- While such a change waits for its confirmation, V2pn does not switch servers by itself.
+- A change whose core does not start now answers as a failure (`core_failed`, exit code 1) with the reason, not "Switched".
+
+### Subscriptions
+
+- A failed automatic update is tried again after 15 minutes, then after an hour, then at the usual interval. Before, it waited the whole interval and the list said "updated" as if it had worked.
+- In Russian, a subscription's line in the sidebar is no longer cut off.
+
 ## 1.6.1
 
 The tray icon opens a small panel instead of a long list: the server with its flag and ping, a power button, the servers you go back to, the mode and the route, all in one place. On a Mac the menu-bar menu shows your servers and says which mode and route are chosen.

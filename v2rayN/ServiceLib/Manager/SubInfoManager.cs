@@ -128,6 +128,7 @@ public sealed class SubInfoManager
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             info.LastAttemptTime = now;
             info.LastResult = result;
+            info.FailedInRow = V2pnSubSchedule.CountFailures(info.FailedInRow, result);
             info.LastResultDetail = detail.IsNullOrEmpty() ? null : detail!.Length > 200 ? detail[..199] + "…" : detail;
             if (result == EV2pnSubUpdateResult.Ok)
             {

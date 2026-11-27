@@ -126,6 +126,9 @@ public class SubInfoItem
 
     public EV2pnSubUpdateResult LastResult { get; set; }
 
+    /// <summary>How many attempts in a row brought no servers; sets how soon the schedule tries again (V2pnSubSchedule).</summary>
+    public int FailedInRow { get; set; }
+
     /// <summary>"HTTP 403", the network error's own words, or null.</summary>
     public string? LastResultDetail { get; set; }
 

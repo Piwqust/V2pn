@@ -7,6 +7,9 @@ public class TaskManager
     private Config _config;
     private Func<bool, string, Task>? _updateFunc;
 
+    // V2pn: when the schedule last tried each subscription since the start (V2pnSubSchedule.IsDue).
+    private readonly Dictionary<string, long> _scheduledSubs = [];
+
     public void RegUpdateTask(Config config, Func<bool, string, Task> updateFunc)
     {
         _config = config;
@@ -86,10 +89,11 @@ public class TaskManager
 
     private async Task UpdateTaskRunSubscription()
     {
-        var updateTime = ((DateTimeOffset)DateTime.Now).ToUnixTimeSeconds();
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        await SubInfoManager.Instance.LoadAsync();
+        // V2pn: due by the list that last came, and sooner again after a failure (V2pnSubSchedule).
         var lstSubs = (await ConfigDbQuery.SubItems())?
-            .Where(t => t.AutoUpdateInterval > 0)
-            .Where(t => updateTime - t.UpdateTime >= t.AutoUpdateInterval * 60)
+            .Where(t => V2pnSubSchedule.IsDue(t, SubInfoManager.Instance.Get(t.Id), _scheduledSubs.GetValueOrDefault(t.Id), now))
             .ToList();
 
         if (lstSubs is not { Count: > 0 })
@@ -109,12 +113,10 @@ public class TaskManager
                     Logging.SaveLog($"Update subscription end. {msg}");
                 }
             });
+            _scheduledSubs[item.Id] = now;
+            // V2pn: UpdateProcess alone writes the update time, and only when servers came. v2rayN wrote it here after
+            // every attempt, so a failed one read as fresh and waited a whole interval.
             await handler.UpdateProcess(item.Id);
-            // V2pn: UpdateProcess may have renamed the subscription from its panel; save over that, not this older copy.
-            var fresh = await ConfigDbQuery.GetSubItem(item.Id) ?? item;
-            // Never back in time: the update itself wrote a later time, and the UI reads an unchanged time as a failure.
-            fresh.UpdateTime = Math.Max(fresh.UpdateTime, updateTime);
-            await ConfigDbHandler.AddSubItem(fresh);
             await Task.Delay(1000);
         }
     }

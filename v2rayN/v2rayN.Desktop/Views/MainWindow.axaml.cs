@@ -925,7 +925,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         var faultTip = !faulted ? null
             : holding ? L.KillSwitchHoldTip
             : V2pnCoreWatch.FailureDetail.IsNullOrEmpty() ? L.StateCoreFailedTip
-            : $"{Shorten(V2pnCoreWatch.FailureDetail, 300)}\n\n{L.StateCoreFailedTip}";
+            // The core refused the server's own settings: saying "not the server" would send the person the wrong way.
+            : $"{Shorten(V2pnCoreWatch.FailureDetail, 300)}\n\n{(V2pnCoreWatch.CoreError?.IsAboutTheServer == true ? L.StateCoreFailedServerTip : L.StateCoreFailedTip)}";
         var systemProxy = enabled && status?.EnableTun == false
             && (ESysProxyType)status.SystemProxySelected is ESysProxyType.ForcedChange or ESysProxyType.Pac;
         // What system-proxy mode covers is in the pill's tooltip; a line of its own under every connection was one too many.

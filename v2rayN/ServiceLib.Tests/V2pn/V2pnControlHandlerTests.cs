@@ -23,14 +23,19 @@ public class V2pnControlHandlerTests
                 CoreFails = false;
                 State = State with { Connected = false, Failed = true };
             }
-            return Task.FromResult(new JsonObject
+            var status = new JsonObject
             {
                 ["connected"] = State.Connected,
                 ["verdict"] = State.Failed ? "core-failed" : State.Connected ? "proxy-connected" : "off",
                 ["mode"] = State.Tun ? "vpn" : "proxy",
                 ["route"] = V2pnControlData.RouteName(State.Route),
                 ["settled"] = true,
-            });
+            };
+            if (State.Failed)
+            {
+                status["failureReason"] = "server-key";
+            }
+            return Task.FromResult(status);
         }
 
         public Task<JsonArray> ServersAsync(string? country) => Task.FromResult(new JsonArray(new JsonObject { ["id"] = "s1", ["country"] = country }));
@@ -424,7 +429,7 @@ public class V2pnControlHandlerTests
         await answer.Ok.Should().BeFalse();
         await answer.ErrorCode.Should().BeEqualTo(V2pnControlProtocol.ErrCoreFailed);
         await V2pnControlProtocol.ExitCode(answer).Should().BeEqualTo(V2pnControlProtocol.ExitError);
-        await answer.ErrorMessage!.Should().Contain("the core did not start");
+        await answer.ErrorMessage!.Should().Contain("the core did not start (the server's REALITY key is not valid)");
         await answer.ErrorMessage!.Should().Contain("puts back what was there before");
         await handler.Waiting.Should().BeTrue();
     }

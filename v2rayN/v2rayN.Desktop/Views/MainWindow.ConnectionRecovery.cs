@@ -53,6 +53,25 @@ public partial class MainWindow
             primary = (L.FixChangePort, () => ViewModel?.OpenLocalPortSettingAsync() ?? Task.CompletedTask);
             secondary = showLog;
         }
+        else if (faulted && V2pnCoreWatch.CoreError is { } coreError)
+        {
+            text = L.CoreErrorText(coreError);
+            if (!coreError.IsAboutTheServer)
+            {
+                primary = showLog;
+            }
+            else if (_activeSubId.IsNotEmpty())
+            {
+                var subId = _activeSubId!;
+                primary = (L.SubUpdateNow, () => UpdateSubWithStateAsync(subId, viaVpn: false));
+                secondary = (L.FixOtherServer, SwitchFromFailedServerAsync);
+            }
+            else
+            {
+                primary = (L.FixOtherServer, SwitchFromFailedServerAsync);
+                secondary = showLog;
+            }
+        }
         else if (faulted)
         {
             text = V2pnCoreWatch.FailureDetail.IsNotEmpty()
@@ -280,6 +299,70 @@ public partial class MainWindow
             _replacementCheck = null;
             btnReplacement.IsEnabled = true;
             RefreshStatePill();
+        }
+    }
+
+    private bool _searchingOtherServer;
+
+    /// <summary>
+    /// "Try another server" after a server whose settings the core refused: nothing is connected to check against, so
+    /// this searches on its own, nearest choice first, and asks before it switches and connects.
+    /// </summary>
+    private async Task SwitchFromFailedServerAsync()
+    {
+        var profiles = ViewModel?.ProfilesViewModel;
+        var failed = _config.IndexId;
+        if (_searchingOtherServer || profiles == null || await ConfigDbQuery.GetProfileItem(failed) is not { } current)
+        {
+            return;
+        }
+        _searchingOtherServer = true;
+        try
+        {
+            ShowToast(ToastKind.Info, L.OtherServerSearching);
+            using var search = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            var places = await ReplacementsFor(current);
+            var best = await ProbeReplacementAsync(places.SameCountry, search.Token);
+            var otherCountry = false;
+            if (best == null)
+            {
+                best = await ProbeReplacementAsync(places.OtherCountries, search.Token);
+                otherCountry = best != null;
+            }
+            var otherSource = false;
+            if (best == null)
+            {
+                best = await ProbeReplacementAsync(places.SameCountryElsewhere, search.Token);
+                otherSource = best != null;
+            }
+            if (_config.IndexId != failed)
+            {
+                return;
+            }
+            if (best == null)
+            {
+                ShowToast(ToastKind.Warning, L.NoneResponding);
+                return;
+            }
+            var place = CountryName(ServerCountry(best));
+            var confirm = otherSource
+                ? string.Format(L.ConfirmReplacementOtherSource, CountryResolver.ServerName(best), place, await SourceNameAsync(best))
+                : otherCountry
+                    ? string.Format(L.ConfirmReplacementOtherCountry, CountryName(ServerCountry(current)), CountryResolver.ServerName(best), place)
+                    : string.Format(L.ConfirmReplacement, CountryResolver.ServerName(best), place);
+            if (await UI.ShowYesNo(confirm, L.SwitchServer, icon: "SemiIconRefresh") == ButtonResult.Yes && _config.IndexId == failed)
+            {
+                await profiles.SetDefaultServer(best.IndexId);
+                await V2pnConnectionService.Instance.ConnectAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            ShowToast(ToastKind.Warning, L.NoneResponding);
+        }
+        finally
+        {
+            _searchingOtherServer = false;
         }
     }
 

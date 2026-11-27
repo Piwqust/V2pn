@@ -332,7 +332,7 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
     private static string CoreFailedMessage(string done, JsonObject status, int? revertIn, V2pnControlText t)
     {
         var held = V2pnControlJson.String(status["verdict"]) == "kill-switch";
-        var reason = V2pnControlJson.String(status["failureReason"]) is { Length: > 0 } why ? $" ({why.TrimEnd('.')})" : string.Empty;
+        var reason = V2pnCoreError.Describe(V2pnControlJson.String(status["failureReason"]), t) is { } why ? $" ({why})" : string.Empty;
         var message = held
             ? t.T($"{done} But the core did not start{reason}: the kill switch keeps the internet closed.",
                 $"{done} Но ядро не запустилось{reason}: kill switch держит интернет закрытым.")

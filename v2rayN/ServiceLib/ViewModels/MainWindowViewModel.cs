@@ -757,14 +757,14 @@ public partial class MainWindowViewModel : MyReactiveObject
     /// V2pn's own) and keeps the reason on screen. Leaving the proxy on a dead port cuts the internet;
     /// showing "connected" over it is the complaint every client of this kind gets.
     /// </summary>
-    private async Task StopAfterFailureAsync(EV2pnFailure failure, string? detail = null)
+    private async Task StopAfterFailureAsync(EV2pnFailure failure, string? detail = null, V2pnCoreError? error = null)
     {
         StatusBarViewModel.InvalidateAvailability();
         // With the kill switch the internet stays closed instead (V2pnKillSwitch): the VPN-mode block stays in place,
         // or the system proxy stays on V2pn's port with no core behind it. Disconnect or a new connection ends it.
         var hold = V2pnKillSwitch.CanHold(_config, V2pnCoreWatch.FailureCause);
         V2pnKillSwitch.SetHolding(hold);
-        V2pnCoreWatch.MarkFailed(failure, detail);
+        V2pnCoreWatch.MarkFailed(failure, detail, error);
         if (hold)
         {
             Logging.SaveLog($"V2pn: the connection failed ({failure}) and the kill switch holds the internet closed: {V2pnCoreWatch.FailureDetail}");
@@ -808,7 +808,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             var delay = V2pnCoreWatch.Restarts.NextDelay(DateTime.UtcNow);
             if (delay == null)
             {
-                await StopAfterFailureAsync(EV2pnFailure.KeepsStopping, $"exit code {exitCode}");
+                await StopAfterFailureAsync(EV2pnFailure.KeepsStopping, $"exit code {exitCode}", CoreManager.Instance.ReadCoreError());
                 return;
             }
 
@@ -922,7 +922,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             });
             if (!CoreManager.Instance.IsCoreAlive)
             {
-                await StopAfterFailureAsync(EV2pnFailure.StartFailed);
+                await StopAfterFailureAsync(EV2pnFailure.StartFailed, error: CoreManager.Instance.ReadCoreError());
                 return;
             }
             V2pnKillSwitch.SetHolding(false);

@@ -42,7 +42,7 @@ public static class V2pnControlData
     /// check not done yet.
     /// </summary>
     public static JsonObject Status(V2pnConnectionSnapshot snapshot, AvailabilityCheckResult check, DateTime? checkedAt, bool preferTun,
-        ProfileItem? server, string? country, string? routingId)
+        ProfileItem? server, string? country, string? routingId, V2pnCoreError? coreError = null)
     {
         var (kind, verdict) = V2pnConnectionVerdict.Of(snapshot);
         var on = V2pnConnectionVerdict.Protection(snapshot) != EV2pnProtection.Off;
@@ -73,6 +73,11 @@ public static class V2pnControlData
         if (snapshot.Failure != EV2pnFailure.None)
         {
             status["failure"] = snapshot.Failure.ToString();
+            // A code of V2pn's own, never the core's words: those name addresses and keys.
+            if (coreError?.Code is { } reason)
+            {
+                status["failureReason"] = reason;
+            }
         }
         if (check.State != AvailabilityState.Unchecked)
         {

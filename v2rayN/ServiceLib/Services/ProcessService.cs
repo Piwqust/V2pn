@@ -6,6 +6,21 @@ public class ProcessService : IDisposable
     private readonly Func<bool, string, Task>? _updateFunc;
     private bool _isDisposed;
 
+    // V2pn: the last lines the process wrote. A core that will not start says why there (V2pnCoreError).
+    private const int TailLines = 40;
+    private readonly Queue<string> _tail = new();
+
+    public IReadOnlyList<string> OutputTail
+    {
+        get
+        {
+            lock (_tail)
+            {
+                return _tail.ToList();
+            }
+        }
+    }
+
     public int Id => _process.Id;
     public IntPtr Handle => _process.Handle;
     public bool HasExited => _process.HasExited;
@@ -56,6 +71,9 @@ public class ProcessService : IDisposable
         if (displayLog)
         {
             RegisterEventHandlers();
+            // V2pn: never taken off on exit, unlike the log's handlers: a core's last lines arrive after it is gone.
+            _process.OutputDataReceived += KeepTail;
+            _process.ErrorDataReceived += KeepTail;
         }
 
         // V2pn
@@ -138,6 +156,22 @@ public class ProcessService : IDisposable
         catch (Exception ex)
         {
             await _updateFunc?.Invoke(true, ex.Message);
+        }
+    }
+
+    private void KeepTail(object sender, DataReceivedEventArgs e)
+    {
+        if (e.Data.IsNullOrEmpty())
+        {
+            return;
+        }
+        lock (_tail)
+        {
+            _tail.Enqueue(e.Data!);
+            while (_tail.Count > TailLines)
+            {
+                _tail.Dequeue();
+            }
         }
     }
 

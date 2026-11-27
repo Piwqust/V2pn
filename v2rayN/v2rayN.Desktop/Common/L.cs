@@ -240,6 +240,25 @@ public static partial class L
     public static string FixUseProxy => T("Connect as proxy", "Подключиться как прокси");
     public static string TunDeniedExplain => T("VPN mode needs administrator rights, and they weren't granted. Ask again, or connect in proxy mode.",
         "Для режима VPN нужны права администратора, их не выдали. Запросите снова или подключитесь в режиме прокси.");
+    public static string FixOtherServer => T("Try another server", "Другой сервер");
+    public static string OtherServerSearching => T("Looking for a server that answers…", "Ищем сервер, который отвечает…");
+
+    /// <summary>Why the core would not start, in words (V2pnCoreError); its own line for a reason V2pn has none for.</summary>
+    public static string CoreErrorText(V2pnCoreError error) => error.Kind switch
+    {
+        EV2pnCoreErrorKind.ServerKey => T("This server's REALITY key is not valid, so the core could not start. The problem is in the server's settings.",
+            "У этого сервера неправильный ключ REALITY, поэтому ядро не запустилось. Дело в настройках сервера."),
+        EV2pnCoreErrorKind.ServerSettings => T("The core cannot read this server's settings, so it could not start.",
+            "Ядро не понимает настройки этого сервера, поэтому не запустилось."),
+        EV2pnCoreErrorKind.RuleList => T("A list the routing needs is missing from the core's files. Download the lists again: Settings → Rule lists.",
+            "В файлах ядра нет списка, нужного маршруту. Скачайте списки заново: Настройки → Списки правил."),
+        EV2pnCoreErrorKind.PortInUse => T("A port the core needs is taken by another program.",
+            "Порт, нужный ядру, занят другой программой."),
+        EV2pnCoreErrorKind.NoPermission => T("The system refused the core access, so it could not start.",
+            "Система не дала ядру доступ, поэтому оно не запустилось."),
+        _ => string.Format(T("The core did not start and says: {0}", "Ядро не запустилось и пишет: {0}"), error.Line),
+    };
+
     public static string UnknownFailureExplain => T("The reason isn't known. The log has the core's own messages.",
         "Причина неизвестна. В журнале есть сообщения ядра.");
     public static string VpnNeedsSudo =>T("VPN mode needs the administrator password.", "Для режима VPN нужен пароль администратора.");
@@ -604,6 +623,8 @@ public static partial class L
     public static string FindProgress => T("Checking {0} of {1}…", "Проверка {0} из {1}…");
     public static string StateNoResponseTip => T("The server didn't answer the check. Try another server.", "Сервер не ответил на проверку. Попробуйте другой сервер.");
     public static string StateCoreFailed => T("Couldn't start the connection", "Не удалось запустить подключение");
+    public static string StateCoreFailedServerTip => T("The core did not accept the server's settings. Click to open the log.",
+        "Ядро не приняло настройки сервера. Нажмите, чтобы открыть журнал.");
     public static string StateCoreStopped => T("The connection dropped", "Подключение прервалось");
     public static string StateReconnecting => T("Reconnecting…", "Переподключение…");
     public static string StateConnecting => T("Connecting…", "Подключение…");

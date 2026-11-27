@@ -52,7 +52,7 @@ public sealed class V2pnControlApp(Config config, StatusBarViewModel status, V2p
     {
         var server = await ConfigDbQuery.GetProfileItem(config.IndexId);
         return V2pnControlData.Status(ui.Snapshot(), status.CurrentAvailability, status.AvailabilityCheckedAt, config.UiItem.V2pnPreferTun,
-            server, server == null ? null : ui.CountryOf(server), status.SelectedRouting?.Id);
+            server, server == null ? null : ui.CountryOf(server), status.SelectedRouting?.Id, V2pnCoreWatch.CoreError);
     });
 
     // The servers people see: the ones a partner hides are not listed, as in the window.

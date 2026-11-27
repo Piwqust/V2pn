@@ -56,6 +56,9 @@ public static class V2pnCoreWatch
     /// <summary>The core's own words about the failure, already in the app language, when it gave any.</summary>
     public static string? FailureDetail { get; private set; }
 
+    /// <summary>What the core itself said when it would not start, when V2pn could read it (<see cref="V2pnCoreError"/>).</summary>
+    public static V2pnCoreError? CoreError { get; private set; }
+
     /// <summary>Set only when V2pn saw the cause; otherwise Unknown, and the screen does not guess.</summary>
     public static EV2pnFailureCause FailureCause { get; private set; }
 
@@ -79,6 +82,7 @@ public static class V2pnCoreWatch
         Failure = EV2pnFailure.None;
         FailureCause = EV2pnFailureCause.Unknown;
         FailureDetail = null;
+        CoreError = null;
         // A restart after a crash keeps saying "reconnecting" until the core is up.
         if (State != EV2pnCoreState.Restarting)
         {
@@ -101,6 +105,7 @@ public static class V2pnCoreWatch
         Failure = EV2pnFailure.None;
         FailureCause = EV2pnFailureCause.Unknown;
         FailureDetail = null;
+        CoreError = null;
         if (State == EV2pnCoreState.Failed)
         {
             Set(EV2pnCoreState.Stopped);
@@ -110,11 +115,13 @@ public static class V2pnCoreWatch
     /// <summary>Off, by the user or after a failure; the failure stays readable.</summary>
     public static void MarkStopped() => Set(EV2pnCoreState.Stopped);
 
-    public static void MarkFailed(EV2pnFailure failure, string? detail = null)
+    /// <param name="error">What the core wrote before it stopped. A cause V2pn saw itself before the start comes first.</param>
+    public static void MarkFailed(EV2pnFailure failure, string? detail = null, V2pnCoreError? error = null)
     {
         Failure = failure;
-        FailureCause = detail.IsNotEmpty() ? EV2pnFailureCause.Unknown : _lastCause;
-        FailureDetail = detail.IsNotEmpty() ? detail : _lastProblem;
+        CoreError = failure == EV2pnFailure.KeepsStopping || _lastProblem == null ? error : null;
+        FailureCause = CoreError != null || detail.IsNotEmpty() ? EV2pnFailureCause.Unknown : _lastCause;
+        FailureDetail = CoreError?.Line ?? (detail.IsNotEmpty() ? detail : _lastProblem);
         Set(EV2pnCoreState.Failed);
     }
 

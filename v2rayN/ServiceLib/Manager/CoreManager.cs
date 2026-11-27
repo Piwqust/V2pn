@@ -36,6 +36,26 @@ public class CoreManager
         }
     }
 
+    /// <summary>V2pn: what the core that stopped wrote about why (V2pnCoreError); null when none did, or nothing stopped.</summary>
+    public V2pnCoreError? ReadCoreError()
+    {
+        foreach (var proc in new[] { _processService, _processPreService })
+        {
+            try
+            {
+                if (proc is { HasExited: true } && V2pnCoreError.Read(proc.OutputTail) is { } error)
+                {
+                    return error;
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // Disposed meanwhile: it was stopped on purpose.
+            }
+        }
+        return null;
+    }
+
     public async Task Init(Config config, Func<bool, string, Task> updateFunc)
     {
         _config = config;

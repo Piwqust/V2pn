@@ -402,6 +402,9 @@ public partial class MainWindow
     private readonly V2pnAutoSwitch _autoSwitch = new();
     private DispatcherTimer? _recheckTimer;
     private bool _autoSwitching;
+    // A check failed while a command waited for its confirmation: it is looked at again once nothing waits, or a
+    // server that was confirmed without answering would never be looked at again.
+    private bool _heldForCommand;
 
     /// <summary>Checks a working connection again every few minutes, quietly, so a server that dies is noticed.</summary>
     private void StartConnectionRecheck()
@@ -414,8 +417,9 @@ public partial class MainWindow
         _recheckTimer.Tick += async (_, _) =>
         {
             if (ViewModel?.StatusBarViewModel is { } status && V2pnConnectionService.Instance.IsConnected
-                && status.CurrentAvailability.IsAvailable)
+                && (status.CurrentAvailability.IsAvailable || (_heldForCommand && !CommandWaiting)))
             {
+                _heldForCommand = false;
                 await status.TestServerAvailability(quiet: true);
             }
         };
@@ -435,6 +439,7 @@ public partial class MainWindow
             return;
         }
         var server = _config.IndexId;
+        _heldForCommand |= CommandWaiting && check.CanSearchForReplacement;
         var action = _autoSwitch.OnResult(V2pnAutoSwitch.MayAct(_config, CommandWaiting), V2pnConnectionService.Instance.IsConnected, server, check, DateTime.UtcNow);
         if (action == EV2pnAutoAction.RecheckSoon)
         {

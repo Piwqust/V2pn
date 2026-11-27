@@ -526,8 +526,12 @@ public static partial class L
     public static string MinutesAgo => T("{0} min ago", "{0} мин назад");
     public static string HoursAgo => T("{0} h ago", "{0} ч назад");
     public static string SubUpdatedAgo => T("updated {0}", "обновлена {0}");
-    // The sidebar row has room for "19 servers · 11 min ago"; with "updated" in front the time itself was cut.
+    // The sidebar row has room for "19 servers · 11 min ago"; with "updated" in front the time itself was cut. In
+    // Russian even "19 серверов · 1 мин назад" does not fit, so the row says the time alone there.
     public static string SubAgoShort => Tk("updated {0}", "{0}", "{0}");
+    public static string JustNowShort => T("just now", "сейчас");
+    public static string MinutesAgoShort => T("{0} min ago", "{0} мин");
+    public static string HoursAgoShort => T("{0} h ago", "{0} ч");
     public static string DurationSec => T("{0} sec", "{0} сек");
     public static string DurationMinSec => T("{0} min {1} sec", "{0} мин {1} сек");
 
@@ -611,9 +615,10 @@ public static partial class L
         "When the server stops answering twice in a row, V2pn moves to the quickest working server of the same country and says so. Another country is never chosen without asking.",
         "When the server stops answering twice in a row, V2pn moves to the quickest working server of the same country and subscription and says so. Another country or subscription is never chosen without asking.",
         "Если сервер дважды подряд не ответил, V2pn перейдёт на самый быстрый рабочий сервер той же страны из той же подписки и сообщит об этом. Другую страну или подписку без вопроса не выбирает.");
+    // The question comes first: the dialog makes it the title.
     public static string ConfirmReplacementOtherSource => T(
-        "{0} ({1}) answered. It comes from {2}, not from where the current server is. Switch to it? V2pn will check the new connection.",
-        "Ответил сервер {0} ({1}). Он из {2}, а не оттуда, откуда нынешний. Переключиться на него? V2pn проверит новое подключение.");
+        "Switch to {0} ({1})? It comes from {2}: nothing answered where the current server is from. V2pn will check the new connection.",
+        "Переключиться на {0} ({1})? Этот сервер из {2}: там, откуда нынешний, никто не ответил. V2pn проверит новое подключение.");
     public static string SourceSubscription => T("the subscription \"{0}\"", "подписки «{0}»");
     public static string SourceOwnServers => T("the servers you added yourself", "серверов, добавленных вручную");
     public static string ConfirmReplacement => T("Switch to {0} ({1})? V2pn will check the new connection.", "Переключиться на {0} ({1})? V2pn проверит новое подключение.");

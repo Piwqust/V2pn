@@ -5,20 +5,22 @@ public static class Fmt
 {
     private static bool Ru => CultureInfo.CurrentUICulture.Name.StartsWith("ru", StringComparison.OrdinalIgnoreCase);
 
-    public static string Ago(DateTime time)
+    public static string Ago(DateTime time) => Ago(time, L.JustNow, L.MinutesAgo, L.HoursAgo);
+
+    private static string Ago(DateTime time, string justNow, string minutes, string hours)
     {
         var span = DateTime.Now - time;
         if (span.TotalMinutes < 1)
         {
-            return L.JustNow;
+            return justNow;
         }
         if (span.TotalHours < 1)
         {
-            return string.Format(L.MinutesAgo, (int)span.TotalMinutes);
+            return string.Format(minutes, (int)span.TotalMinutes);
         }
         if (span.TotalDays < 1)
         {
-            return string.Format(L.HoursAgo, (int)span.TotalHours);
+            return string.Format(hours, (int)span.TotalHours);
         }
         return time.ToString("d MMM", CultureInfo.CurrentUICulture);
     }
@@ -29,7 +31,8 @@ public static class Fmt
 
     // The sidebar row is narrow: the freshness at the end of "40 servers · updated 5 min ago" was the part cut off.
     public static string SubUpdatedShort(SubItem sub) => sub.UpdateTime > 0
-        ? string.Format(L.SubAgoShort, Ago(DateTimeOffset.FromUnixTimeSeconds(sub.UpdateTime).LocalDateTime))
+        ? string.Format(L.SubAgoShort, Ago(DateTimeOffset.FromUnixTimeSeconds(sub.UpdateTime).LocalDateTime,
+            L.JustNowShort, L.MinutesAgoShort, L.HoursAgoShort))
         : L.NeverUpdated;
 
     public static string Duration(TimeSpan t)

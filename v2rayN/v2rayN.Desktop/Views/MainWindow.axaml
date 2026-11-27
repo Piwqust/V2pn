@@ -796,8 +796,10 @@
                                                     TextTrimming="CharacterEllipsis"
                                                     ToolTip.Tip="{Binding DisplayName}" />
                                                 <Grid ColumnDefinitions="Auto,*">
+                                                    <!--  Beside the first line, also when the text takes a second one.  -->
                                                     <Ellipse
-                                                        Margin="0,0,6,0"
+                                                        Margin="0,6,6,0"
+                                                        VerticalAlignment="Top"
                                                         Classes="fresh"
                                                         Classes.ok="{Binding IsFresh}"
                                                         Classes.old="{Binding IsStale}"
@@ -807,8 +809,10 @@
                                                         Grid.Column="1"
                                                         Classes="muted small subinfo"
                                                         Classes.warn="{Binding UpdateFailed}"
+                                                        MaxLines="2"
                                                         Text="{Binding Info}"
                                                         TextTrimming="CharacterEllipsis"
+                                                        TextWrapping="Wrap"
                                                         ToolTip.Tip="{Binding Info}" />
                                                 </Grid>
                                                 <!--  What the provider reports: traffic of the plan and how long it lasts.  -->

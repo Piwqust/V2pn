@@ -588,9 +588,15 @@ public static partial class L
     public static string AutoSwitched => T("{0} stopped answering. V2pn switched to {1} in the same country.",
         "{0} перестал отвечать. V2pn переключился на {1} в той же стране.");
     public static string SetAutoSwitch => T("Switch to a working server by itself", "Переключаться на рабочий сервер самому");
-    public static string SetAutoSwitchHint => T(
+    public static string SetAutoSwitchHint => Tk(
         "When the server stops answering twice in a row, V2pn moves to the quickest working server of the same country and says so. Another country is never chosen without asking.",
-        "Если сервер дважды подряд не ответил, V2pn перейдёт на самый быстрый рабочий сервер той же страны и сообщит об этом. Другую страну без вопроса не выбирает.");
+        "When the server stops answering twice in a row, V2pn moves to the quickest working server of the same country and subscription and says so. Another country or subscription is never chosen without asking.",
+        "Если сервер дважды подряд не ответил, V2pn перейдёт на самый быстрый рабочий сервер той же страны из той же подписки и сообщит об этом. Другую страну или подписку без вопроса не выбирает.");
+    public static string ConfirmReplacementOtherSource => T(
+        "{0} ({1}) answered. It comes from {2}, not from where the current server is. Switch to it? V2pn will check the new connection.",
+        "Ответил сервер {0} ({1}). Он из {2}, а не оттуда, откуда нынешний. Переключиться на него? V2pn проверит новое подключение.");
+    public static string SourceSubscription => T("the subscription \"{0}\"", "подписки «{0}»");
+    public static string SourceOwnServers => T("the servers you added yourself", "серверов, добавленных вручную");
     public static string ConfirmReplacement => T("Switch to {0} ({1})? V2pn will check the new connection.", "Переключиться на {0} ({1})? V2pn проверит новое подключение.");
     public static string ConfirmReplacementOtherCountry => T("No server in {0} answered. Switch to {1}? Your country changes from {0} to {2}. V2pn will check the new connection.",
         "Серверы страны «{0}» не ответили. Переключиться на {1}? Страна сменится с «{0}» на «{2}». V2pn проверит новое подключение.");

@@ -5,6 +5,82 @@ public class V2pnServerPickerTests
 {
     private sealed record S(string Id, int Delay, bool Flaky = false);
 
+    private static ProfileItem Server(string id, string subid, string remarks) => new() { IndexId = id, Subid = subid, Remarks = remarks };
+
+    // The country is the first word of the name; "?" is a server whose country nothing tells.
+    private static V2pnReplacements Around(ProfileItem current, IEnumerable<ProfileItem> all, params string[] hidden) =>
+        V2pnServerPicker.Replacements(current, all,
+            p => p.Remarks.StartsWith('?') ? null : p.Remarks.Split(' ')[0],
+            p => hidden.Contains(p.IndexId));
+
+    private static string Ids(IEnumerable<ProfileItem> servers) => string.Join(",", servers.Select(s => s.IndexId));
+
+    [Test]
+    public async Task AReplacement_ComesFromTheSameSubscription_AndOthersAreKeptApart()
+    {
+        var current = Server("now", "paid", "DE Frankfurt");
+        var all = new[]
+        {
+            current,
+            Server("own-de", "paid", "DE Berlin"),
+            Server("own-nl", "paid", "NL Amsterdam"),
+            Server("free-de", "free", "DE Free"),
+            Server("hand-de", "", "DE By hand"),
+            Server("free-fr", "free", "FR Free"),
+        };
+
+        var found = Around(current, all);
+
+        await Ids(found.SameCountry).Should().BeEqualTo("own-de");
+        await Ids(found.SameCountryElsewhere).Should().BeEqualTo("free-de,hand-de");
+        await Ids(found.OtherCountries).Should().BeEqualTo("own-nl");
+    }
+
+    [Test]
+    public async Task AReplacement_IsNeverAServerThePartnerHides()
+    {
+        var current = Server("now", "partner", "DE Frankfurt");
+        var all = new[]
+        {
+            current,
+            Server("closed-de", "partner", "DE Reserved"),
+            Server("closed-nl", "partner", "NL Reserved"),
+            Server("closed-elsewhere", "other", "DE Closed"),
+            Server("open-de", "partner", "DE Berlin"),
+        };
+
+        var found = Around(current, all, "closed-de", "closed-nl", "closed-elsewhere");
+
+        await Ids(found.SameCountry).Should().BeEqualTo("open-de");
+        await Ids(found.SameCountryElsewhere).Should().BeEqualTo("");
+        await Ids(found.OtherCountries).Should().BeEqualTo("");
+    }
+
+    [Test]
+    public async Task AServerAddedByHand_IsReplacedByOnesAddedByHand()
+    {
+        var current = Server("now", "", "DE Mine");
+        var all = new[] { current, Server("mine-2", null!, "DE Mine too"), Server("sub-de", "free", "DE Free"), Server("mine-nl", "", "NL Mine") };
+
+        var found = Around(current, all);
+
+        await Ids(found.SameCountry).Should().BeEqualTo("mine-2");
+        await Ids(found.SameCountryElsewhere).Should().BeEqualTo("sub-de");
+        // Without a subscription there is no "other countries of this subscription" to offer.
+        await Ids(found.OtherCountries).Should().BeEqualTo("");
+    }
+
+    [Test]
+    public async Task WithoutACountry_NothingCountsAsTheSameCountry()
+    {
+        var current = Server("now", "paid", "? Unknown");
+        var found = Around(current, [current, Server("also-unknown", "paid", "? Unknown too"), Server("de", "paid", "DE Berlin")]);
+
+        await Ids(found.SameCountry).Should().BeEqualTo("");
+        await Ids(found.SameCountryElsewhere).Should().BeEqualTo("");
+        await Ids(found.OtherCountries).Should().BeEqualTo("also-unknown,de");
+    }
+
     private static S? Fastest(params S[] servers) => V2pnServerPicker.PickFastest(servers, s => s.Delay, s => s.Flaky);
 
     [Test]

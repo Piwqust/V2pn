@@ -1,5 +1,11 @@
 namespace ServiceLib;
 
+/// <summary>The servers that may stand in for one that stopped answering, by how far each choice goes from it.</summary>
+/// <param name="SameCountry">Of its country and its own subscription (added by hand like it, if it was).</param>
+/// <param name="SameCountryElsewhere">Of its country but another subscription: another operator, so only with the person's word.</param>
+/// <param name="OtherCountries">Of its own subscription in other countries, offered only with the country named.</param>
+public sealed record V2pnReplacements(List<ProfileItem> SameCountry, List<ProfileItem> SameCountryElsewhere, List<ProfileItem> OtherCountries);
+
 /// <summary>
 /// V2pn: which server "Fastest" means, and which servers a quick recheck tests, as plain functions with tests. They lived
 /// in the sidebar's view model and the main window, where nothing tested them, though "Fastest" connects to what they
@@ -21,6 +27,25 @@ public static class V2pnServerPicker
     /// would otherwise lose to a server whose quick answer came hours ago, on another network.
     /// </summary>
     public static readonly TimeSpan FreshWindow = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// Where to look for another server when <paramref name="current"/> stopped answering. V2pn switches by itself
+    /// only within <see cref="V2pnReplacements.SameCountry"/>: traffic that moved to another subscription moved to
+    /// another operator (a free list tried once, say), and the person did not choose that. A server a partner hides
+    /// (<paramref name="hidden"/>) is never offered.
+    /// </summary>
+    public static V2pnReplacements Replacements(ProfileItem current, IEnumerable<ProfileItem> all,
+        Func<ProfileItem, string?> country, Func<ProfileItem, bool> hidden)
+    {
+        var code = country(current);
+        var others = all.Where(p => p.IndexId != current.IndexId && !hidden(p)).ToList();
+        bool Own(ProfileItem p) => string.Equals(p.Subid ?? string.Empty, current.Subid ?? string.Empty, StringComparison.Ordinal);
+        bool Here(ProfileItem p) => code.IsNotEmpty() && string.Equals(country(p), code, StringComparison.OrdinalIgnoreCase);
+        return new V2pnReplacements(
+            others.Where(p => Own(p) && Here(p)).ToList(),
+            others.Where(p => !Own(p) && Here(p)).ToList(),
+            current.Subid.IsNotEmpty() ? others.Where(p => Own(p) && !Here(p)).ToList() : []);
+    }
 
     /// <summary>
     /// The quickest server by the last results. A server that failed most of its checks is passed over even when its

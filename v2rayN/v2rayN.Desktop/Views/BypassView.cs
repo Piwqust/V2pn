@@ -260,7 +260,8 @@ public sealed class BypassView : UserControl
         {
             var current = ConfigTextHandler.Config.IndexId;
             var all = await ConfigDbQuery.ProfileItems(string.Empty) ?? [];
-            var entries = all.Where(p => p.IndexId != current && !p.ConfigType.IsGroupType() && V2pnRussianEntry.LooksLikeEntry(p, _country(p))).ToList();
+            var entries = all.Where(p => p.IndexId != current && !p.ConfigType.IsGroupType() && !HiddenByPartner(p)
+                && V2pnRussianEntry.LooksLikeEntry(p, _country(p))).ToList();
             if (entries.Count == 0)
             {
                 SetStatus(L.BypassRussianNoneListed);
@@ -287,11 +288,13 @@ public sealed class BypassView : UserControl
         }
     }
 
+    private static bool HiddenByPartner(ProfileItem p) => V2pnPartnerLive.Instance.Hidden(p.Subid, p.Remarks, p.Address);
+
     /// <summary>The chain form in place of the results: the person's server in Russia, then the selected one.</summary>
     private async Task ChainAsync(ProfileItem exit)
     {
         var all = await ConfigDbQuery.ProfileItems(string.Empty) ?? [];
-        var choices = all.Where(p => p.IndexId != exit.IndexId && !p.ConfigType.IsGroupType())
+        var choices = all.Where(p => p.IndexId != exit.IndexId && !p.ConfigType.IsGroupType() && !HiddenByPartner(p))
             .OrderByDescending(p => V2pnRussianEntry.LooksLikeEntry(p, _country(p)))
             .ThenBy(p => p.Subid.IsNotEmpty())
             .ToList();

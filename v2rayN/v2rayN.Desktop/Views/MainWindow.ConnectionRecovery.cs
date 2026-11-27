@@ -220,19 +220,22 @@ public partial class MainWindow
 
             var country = ServerCountry(current);
             var otherCountries = ReferenceEquals(_offerOtherCountriesFor, origin);
-            var all = await ConfigDbQuery.ProfileItems(string.Empty) ?? [];
-            var sameCountry = SameCountry(current, all);
-            var elsewhere = all.Where(p => p.IndexId != indexId && current.Subid.IsNotEmpty()
-                && p.Subid == current.Subid && !string.Equals(ServerCountry(p), country, StringComparison.OrdinalIgnoreCase)).ToList();
-            var candidates = otherCountries ? elsewhere : sameCountry;
-            var best = await ProbeReplacementAsync(candidates, search.Token);
+            var places = await ReplacementsFor(current);
+            var best = await ProbeReplacementAsync(otherCountries ? places.OtherCountries : places.SameCountry, search.Token);
+            // Nothing in this subscription: the person asked, so another one may answer, named in the question below.
+            var fromElsewhere = false;
+            if (best == null && !otherCountries && IsCurrent())
+            {
+                best = await ProbeReplacementAsync(places.SameCountryElsewhere, search.Token);
+                fromElsewhere = best != null;
+            }
             if (!IsCurrent())
             {
                 return;
             }
             if (best == null)
             {
-                if (!otherCountries && elsewhere.Count > 0)
+                if (!otherCountries && places.OtherCountries.Count > 0)
                 {
                     _offerOtherCountriesFor = origin;
                     ShowToast(ToastKind.Warning, L.NoServersInCountryResponded);
@@ -247,10 +250,17 @@ public partial class MainWindow
             var place = CountryName(ServerCountry(best));
             var confirm = otherCountries
                 ? string.Format(L.ConfirmReplacementOtherCountry, CountryName(country), CountryResolver.ServerName(best), place)
-                : string.Format(L.ConfirmReplacement, CountryResolver.ServerName(best), place);
+                : fromElsewhere
+                    ? string.Format(L.ConfirmReplacementOtherSource, CountryResolver.ServerName(best), place, await SourceNameAsync(best))
+                    : string.Format(L.ConfirmReplacement, CountryResolver.ServerName(best), place);
             if (await UI.ShowYesNo(confirm, L.SwitchServer, icon: "SemiIconRefresh") == ButtonResult.Yes && IsCurrent())
             {
                 await profiles.SetDefaultServer(best.IndexId);
+            }
+            else if (fromElsewhere && IsCurrent() && places.OtherCountries.Count > 0)
+            {
+                // Not that one: the other countries of this subscription come next.
+                _offerOtherCountriesFor = origin;
             }
         }
         catch (OperationCanceledException) when (search.IsCancellationRequested)
@@ -293,13 +303,16 @@ public partial class MainWindow
         return candidates.Where(p => delays.ContainsKey(p.IndexId)).MinBy(p => delays[p.IndexId]);
     }
 
-    /// <summary>The other servers of <paramref name="current"/>'s country, from every subscription.</summary>
-    private static List<ProfileItem> SameCountry(ProfileItem current, List<ProfileItem> all)
-    {
-        var country = ServerCountry(current);
-        return all.Where(p => p.IndexId != current.IndexId && country.IsNotEmpty()
-            && string.Equals(ServerCountry(p), country, StringComparison.OrdinalIgnoreCase)).ToList();
-    }
+    /// <summary>Where another server for <paramref name="current"/> may come from (V2pnServerPicker.Replacements).</summary>
+    private static async Task<V2pnReplacements> ReplacementsFor(ProfileItem current) =>
+        V2pnServerPicker.Replacements(current, await ConfigDbQuery.ProfileItems(string.Empty) ?? [], ServerCountry,
+            p => V2pnPartnerLive.Instance.Hidden(p.Subid, p.Remarks, p.Address));
+
+    /// <summary>Where a server comes from, as the question about switching to it names it.</summary>
+    private static async Task<string> SourceNameAsync(ProfileItem server) =>
+        server.Subid.IsNullOrEmpty()
+            ? L.SourceOwnServers
+            : string.Format(L.SourceSubscription, SideSubRow.NameOf(await ConfigDbQuery.GetSubItem(server.Subid)));
 
     #region Switching by itself (V2pnAutoSwitch)
 
@@ -365,9 +378,9 @@ public partial class MainWindow
         _autoSwitching = true;
         try
         {
-            var all = await ConfigDbQuery.ProfileItems(string.Empty) ?? [];
             using var search = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-            var best = await ProbeReplacementAsync(SameCountry(current, all), search.Token);
+            // By itself V2pn stays in the server's own subscription: another one is another operator.
+            var best = await ProbeReplacementAsync((await ReplacementsFor(current)).SameCountry, search.Token);
             _autoSwitch.Searched(DateTime.UtcNow);
             // The person may have changed the server, disconnected or got the old one back meanwhile, or a command
             // may be waiting for its confirmation now.

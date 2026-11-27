@@ -808,7 +808,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             var delay = V2pnCoreWatch.Restarts.NextDelay(DateTime.UtcNow);
             if (delay == null)
             {
-                await StopAfterFailureAsync(EV2pnFailure.KeepsStopping, $"exit code {exitCode}", CoreManager.Instance.ReadCoreError());
+                await StopAfterFailureAsync(EV2pnFailure.KeepsStopping, $"exit code {exitCode}", await CoreManager.Instance.ReadCoreErrorAsync());
                 return;
             }
 
@@ -922,7 +922,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             });
             if (!CoreManager.Instance.IsCoreAlive)
             {
-                await StopAfterFailureAsync(EV2pnFailure.StartFailed, error: CoreManager.Instance.ReadCoreError());
+                await StopAfterFailureAsync(EV2pnFailure.StartFailed, error: await CoreManager.Instance.ReadCoreErrorAsync());
                 return;
             }
             V2pnKillSwitch.SetHolding(false);

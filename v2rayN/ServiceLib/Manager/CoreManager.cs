@@ -36,14 +36,22 @@ public class CoreManager
         }
     }
 
+    // How long a core that exited gets to deliver the last of what it wrote.
+    private static readonly TimeSpan OutputDrain = TimeSpan.FromSeconds(2);
+
     /// <summary>V2pn: what the core that stopped wrote about why (V2pnCoreError); null when none did, or nothing stopped.</summary>
-    public V2pnCoreError? ReadCoreError()
+    public async Task<V2pnCoreError?> ReadCoreErrorAsync()
     {
         foreach (var proc in new[] { _processService, _processPreService })
         {
             try
             {
-                if (proc is { HasExited: true } && V2pnCoreError.Read(proc.OutputTail) is { } error)
+                if (proc is not { HasExited: true })
+                {
+                    continue;
+                }
+                await proc.DrainOutputAsync(OutputDrain);
+                if (V2pnCoreError.Read(proc.OutputTail) is { } error)
                 {
                     return error;
                 }
@@ -54,6 +62,12 @@ public class CoreManager
             }
         }
         return null;
+    }
+
+    // V2pn: a core that exited while it was being started; what it said goes with the failure.
+    private sealed class CoreExitedAtOnceException(string message, V2pnCoreError? error) : Exception(message)
+    {
+        public V2pnCoreError? Error { get; } = error;
     }
 
     public async Task Init(Config config, Func<bool, string, Task> updateFunc)
@@ -445,6 +459,7 @@ public class CoreManager
             if (mayNeedSudo)
             {
                 V2pnCoreWatch.NoteProblem(ex.Message); // V2pn
+                V2pnCoreWatch.NoteCoreError((ex as CoreExitedAtOnceException)?.Error);
             }
             await UpdateFunc(mayNeedSudo, ex.Message);
             return null;
@@ -475,7 +490,15 @@ public class CoreManager
 
         if (procService is null or { HasExited: true })
         {
-            throw new Exception(ResUI.FailedToRunCore);
+            // V2pn: it said why on its way out; read that before the process is let go. A core that refuses its
+            // config is often gone within these 100 ms, and "failed to run the core" was all that remained.
+            V2pnCoreError? said = null;
+            if (procService != null)
+            {
+                await procService.DrainOutputAsync(OutputDrain);
+                said = V2pnCoreError.Read(procService.OutputTail);
+            }
+            throw new CoreExitedAtOnceException(ResUI.FailedToRunCore, said);
         }
         AddProcessJob(procService.Handle);
 

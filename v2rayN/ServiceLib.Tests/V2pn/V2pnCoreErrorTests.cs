@@ -1,6 +1,10 @@
+using ServiceLib.Services;
+
 namespace ServiceLib.Tests.V2pn;
 
 /// <summary>Why a core would not start, read from what it wrote, with nothing secret left in what is shown.</summary>
+// The last tests share V2pnCoreWatch's state.
+[NotInParallel(nameof(V2pnCoreErrorTests))]
 public class V2pnCoreErrorTests
 {
     private static V2pnCoreError? Read(params string[] output) => V2pnCoreError.Read(output);
@@ -95,6 +99,47 @@ public class V2pnCoreErrorTests
         await V2pnCoreError.Describe("server-key", V2pnControlText.English).Should().BeEqualTo("the server's REALITY key is not valid");
         await V2pnCoreError.Describe("server-key", V2pnControlText.Russian).Should().BeEqualTo("у сервера неправильный ключ REALITY");
         await (V2pnCoreError.Describe(null, V2pnControlText.English) == null).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task TheCoresOwnReason_OutranksTheGeneralFailureAroundIt()
+    {
+        var error = Read(XrayRealityKey)!;
+
+        // As a core that exits within the first moments is reported: the general words first, then what it said.
+        V2pnCoreWatch.NoteProblem("Failed to run the core, see the message");
+        V2pnCoreWatch.NoteCoreError(error);
+        V2pnCoreWatch.MarkFailed(EV2pnFailure.StartFailed);
+
+        await (V2pnCoreWatch.CoreError == error).Should().BeTrue();
+        await V2pnCoreWatch.FailureDetail.Should().BeEqualTo(error.Line);
+        V2pnCoreWatch.MarkStarting();
+        await (V2pnCoreWatch.CoreError == null).Should().BeTrue();
+        V2pnCoreWatch.MarkStopped();
+    }
+
+    [Test]
+    public async Task AProcessThatExitsAtOnce_StillHasItsLastWords()
+    {
+        var windows = OperatingSystem.IsWindows();
+        using var process = new ProcessService(
+            fileName: windows ? "cmd.exe" : "/bin/sh",
+            arguments: windows ? "/c \"echo Failed to start: app: gone at once & exit /b 23\"" : "-c \"echo 'Failed to start: app: gone at once'; exit 23\"",
+            workingDirectory: Path.GetTempPath(),
+            displayLog: true,
+            redirectInput: false,
+            environmentVars: null,
+            updateFunc: null);
+        await process.StartAsync();
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (!process.HasExited && waited.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            await Task.Delay(20);
+        }
+
+        await process.DrainOutputAsync(TimeSpan.FromSeconds(5));
+
+        await V2pnCoreError.Read(process.OutputTail)!.Line.Should().Contain("gone at once");
     }
 
     [Test]

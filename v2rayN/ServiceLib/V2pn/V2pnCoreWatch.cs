@@ -63,6 +63,7 @@ public static class V2pnCoreWatch
     public static EV2pnFailureCause FailureCause { get; private set; }
 
     private static string? _lastProblem;
+    private static V2pnCoreError? _startError;
     private static EV2pnFailureCause _lastCause;
 
     /// <summary>The last message of a failed start, so the failure can be explained later.</summary>
@@ -75,8 +76,18 @@ public static class V2pnCoreWatch
         }
     }
 
+    /// <summary>A core that exited while it was being started said why: that outranks the "failed to run" around it.</summary>
+    public static void NoteCoreError(V2pnCoreError? error)
+    {
+        if (error != null)
+        {
+            _startError = error;
+        }
+    }
+
     public static void MarkStarting()
     {
+        _startError = null;
         _lastProblem = null;
         _lastCause = EV2pnFailureCause.Unknown;
         Failure = EV2pnFailure.None;
@@ -119,7 +130,7 @@ public static class V2pnCoreWatch
     public static void MarkFailed(EV2pnFailure failure, string? detail = null, V2pnCoreError? error = null)
     {
         Failure = failure;
-        CoreError = failure == EV2pnFailure.KeepsStopping || _lastProblem == null ? error : null;
+        CoreError = _startError ?? (failure == EV2pnFailure.KeepsStopping || _lastProblem == null ? error : null);
         FailureCause = CoreError != null || detail.IsNotEmpty() ? EV2pnFailureCause.Unknown : _lastCause;
         FailureDetail = CoreError?.Line ?? (detail.IsNotEmpty() ? detail : _lastProblem);
         Set(EV2pnCoreState.Failed);

@@ -21,6 +21,32 @@ public class ProcessService : IDisposable
         }
     }
 
+    /// <summary>
+    /// V2pn: waits, at most <paramref name="limit"/>, until what a process that exited had written has arrived: its
+    /// last lines come after it is gone. A running process is not waited for.
+    /// </summary>
+    public async Task DrainOutputAsync(TimeSpan limit)
+    {
+        try
+        {
+            if (!_process.HasExited)
+            {
+                return;
+            }
+            using var cts = new CancellationTokenSource(limit);
+            // Also waits for the redirected output to reach its end.
+            await _process.WaitForExitAsync(cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Something still holds the pipe: what has come so far is all there is.
+        }
+        catch (InvalidOperationException)
+        {
+            // Disposed meanwhile.
+        }
+    }
+
     public int Id => _process.Id;
     public IntPtr Handle => _process.Handle;
     public bool HasExited => _process.HasExited;

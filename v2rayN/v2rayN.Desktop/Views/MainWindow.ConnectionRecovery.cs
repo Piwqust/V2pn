@@ -339,7 +339,7 @@ public partial class MainWindow
             return;
         }
         var server = _config.IndexId;
-        var action = _autoSwitch.OnResult(V2pnAutoSwitch.Enabled(_config), V2pnConnectionService.Instance.IsConnected, server, check, DateTime.UtcNow);
+        var action = _autoSwitch.OnResult(V2pnAutoSwitch.MayAct(_config, CommandWaiting), V2pnConnectionService.Instance.IsConnected, server, check, DateTime.UtcNow);
         if (action == EV2pnAutoAction.RecheckSoon)
         {
             await Task.Delay(V2pnAutoSwitch.Confirm);
@@ -369,9 +369,10 @@ public partial class MainWindow
             using var search = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             var best = await ProbeReplacementAsync(SameCountry(current, all), search.Token);
             _autoSwitch.Searched(DateTime.UtcNow);
-            // The person may have changed the server, disconnected or got the old one back meanwhile.
+            // The person may have changed the server, disconnected or got the old one back meanwhile, or a command
+            // may be waiting for its confirmation now.
             if (best == null || _config.IndexId != server || !V2pnConnectionService.Instance.IsConnected
-                || status.CurrentAvailability.IsAvailable)
+                || status.CurrentAvailability.IsAvailable || CommandWaiting)
             {
                 return;
             }

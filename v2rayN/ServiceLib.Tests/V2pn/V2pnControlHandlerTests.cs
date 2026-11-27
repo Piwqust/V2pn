@@ -1,4 +1,4 @@
-namespace ServiceLib.Tests.V2pn;
+﻿namespace ServiceLib.Tests.V2pn;
 
 /// <summary>The setting's levels, the log, the toasts, and a change put back when it is not confirmed in time.</summary>
 public class V2pnControlHandlerTests
@@ -13,14 +13,25 @@ public class V2pnControlHandlerTests
         public int Shown;
         public V2pnControlResult? Next;
 
-        public Task<JsonObject> StatusAsync() => Task.FromResult(new JsonObject
+        /// <summary>The core will not start with the next change: V2pn switches itself off, as the real one does, after the change returned.</summary>
+        public bool CoreFails;
+
+        public Task<JsonObject> StatusAsync()
         {
-            ["connected"] = State.Connected,
-            ["verdict"] = State.Connected ? "proxy-connected" : "off",
-            ["mode"] = State.Tun ? "vpn" : "proxy",
-            ["route"] = V2pnControlData.RouteName(State.Route),
-            ["settled"] = true,
-        });
+            if (CoreFails && State.Connected)
+            {
+                CoreFails = false;
+                State = State with { Connected = false, Failed = true };
+            }
+            return Task.FromResult(new JsonObject
+            {
+                ["connected"] = State.Connected,
+                ["verdict"] = State.Failed ? "core-failed" : State.Connected ? "proxy-connected" : "off",
+                ["mode"] = State.Tun ? "vpn" : "proxy",
+                ["route"] = V2pnControlData.RouteName(State.Route),
+                ["settled"] = true,
+            });
+        }
 
         public Task<JsonArray> ServersAsync(string? country) => Task.FromResult(new JsonArray(new JsonObject { ["id"] = "s1", ["country"] = country }));
 
@@ -354,6 +365,103 @@ public class V2pnControlHandlerTests
         await app.Restored.Count.Should().BeEqualTo(0);
         await app.State.Server.Should().BeEqualTo("s9");
         await log.Any(l => l.Contains("left as it is")).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task ASwitchTheCoreCannotStartWith_IsStillPutBack()
+    {
+        var (handler, app, clock, _) = Make();
+        var before = app.State;
+        app.CoreFails = true;
+
+        await Send(handler, "use", new JsonObject { ["server"] = "broken", ["confirmWithin"] = 20 }, "mcp");
+        await app.State.Connected.Should().BeFalse();
+        clock.Advance(21);
+        await handler.TickAsync();
+
+        await app.Restored.Count.Should().BeEqualTo(1);
+        await app.State.Should().BeEqualTo(before);
+        await app.Notices[^1].Notice.Should().BeEqualTo(EV2pnControlNotice.Reverted);
+    }
+
+    [Test]
+    public async Task ThePersonsDisconnectAfterAFailure_IsLeftAlone()
+    {
+        var (handler, app, clock, log) = Make();
+
+        await Send(handler, "use", new JsonObject { ["server"] = "s2", ["confirmWithin"] = 20 });
+        // The core fell, the kill switch held, and the person pressed Disconnect: their word, not V2pn's.
+        app.State = app.State with { Connected = false, Failed = true, Requests = app.State.Requests + 1 };
+        clock.Advance(21);
+        await handler.TickAsync();
+
+        await app.Restored.Count.Should().BeEqualTo(0);
+        await log.Any(l => l.Contains("left as it is")).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task OnlyAFailureExcusesAConnectionThatWentOff()
+    {
+        var before = new V2pnControlState(Connected: true, Tun: true, Server: "s1", Route: "v2pn-all", Requests: 4);
+        var off = before with { Connected = false, Tun = false };
+
+        await off.ChangedBySomeoneSince(before).Should().BeTrue();
+        await (off with { Failed = true }).ChangedBySomeoneSince(before).Should().BeFalse();
+        await (off with { Failed = true, Server = "s2" }).ChangedBySomeoneSince(before).Should().BeTrue();
+        await (off with { Failed = true, Route = "v2pn-ru-direct" }).ChangedBySomeoneSince(before).Should().BeTrue();
+        await (before with { Requests = 5 }).ChangedBySomeoneSince(before).Should().BeTrue();
+        await before.ChangedBySomeoneSince(before).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task AChangeTheCoreCannotStartWith_AnswersAsAFailure()
+    {
+        var (handler, app, _, _) = Make();
+        app.CoreFails = true;
+
+        var answer = await Send(handler, "use", new JsonObject { ["server"] = "broken", ["confirmWithin"] = 20 });
+
+        await answer.Ok.Should().BeFalse();
+        await answer.ErrorCode.Should().BeEqualTo(V2pnControlProtocol.ErrCoreFailed);
+        await V2pnControlProtocol.ExitCode(answer).Should().BeEqualTo(V2pnControlProtocol.ExitError);
+        await answer.ErrorMessage!.Should().Contain("the core did not start");
+        await answer.ErrorMessage!.Should().Contain("puts back what was there before");
+        await handler.Waiting.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task AnOldFailure_DoesNotFailAChangeThatStartsNothing()
+    {
+        var (handler, app, _, _) = Make();
+        app.State = app.State with { Connected = false, Failed = true };
+
+        var answer = await Send(handler, "use", new JsonObject { ["server"] = "s2" });
+
+        await answer.Ok.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task ConnectionRequests_CountEveryConnectDisconnectAndMode()
+    {
+        var service = new V2pnConnectionService();
+        var before = service.Requests;
+
+        await service.ConnectAsync();
+        service.Disconnect();
+        await service.SetModeAsync(true);
+
+        await (service.Requests - before).Should().BeEqualTo(3L);
+    }
+
+    [Test]
+    public async Task WhileACommandWaits_V2pnDoesNotSwitchServersItself()
+    {
+        var config = new Config { UiItem = new UIItem() };
+
+        await V2pnAutoSwitch.MayAct(config, commandWaiting: false).Should().BeTrue();
+        await V2pnAutoSwitch.MayAct(config, commandWaiting: true).Should().BeFalse();
+        config.UiItem.V2pnAutoSwitch = false;
+        await V2pnAutoSwitch.MayAct(config, commandWaiting: false).Should().BeFalse();
     }
 
     [Test]

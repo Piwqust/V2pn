@@ -208,7 +208,8 @@ public sealed class V2pnControlApp(Config config, StatusBarViewModel status, V2p
     });
 
     private V2pnControlState Capture() => new(connection.IsConnected,
-        connection.IsConnected ? status.EnableTun : config.UiItem.V2pnPreferTun, config.IndexId, status.SelectedRouting?.Id);
+        connection.IsConnected ? status.EnableTun : config.UiItem.V2pnPreferTun, config.IndexId, status.SelectedRouting?.Id,
+        connection.Requests, V2pnCoreWatch.Failure != EV2pnFailure.None);
 
     public Task<V2pnControlState> CaptureAsync() => ui.InvokeAsync(() => Task.FromResult(Capture()));
 

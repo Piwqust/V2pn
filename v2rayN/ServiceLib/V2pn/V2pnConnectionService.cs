@@ -48,6 +48,13 @@ public sealed class V2pnConnectionService
         _ui = ui;
     }
 
+    /// <summary>
+    /// How many times someone asked to connect, disconnect or change the mode: the person (every button, hotkey and
+    /// menu comes here) or a command. V2pn switching itself off after a failure does not come here, which is how the
+    /// control channel's revert tells the two apart.
+    /// </summary>
+    public long Requests { get; private set; }
+
     /// <summary>Whether V2pn is on: the tunnel, or a system proxy (or PAC, or the local port only) in Proxy mode.</summary>
     public bool IsConnected => _state is { } s && IsOn(s);
 
@@ -74,6 +81,7 @@ public sealed class V2pnConnectionService
     /// <summary>Connects with the chosen server, mode and way of the proxy. False when it did not (no server, no rights).</summary>
     public async Task<bool> ConnectAsync()
     {
+        Requests++;
         if (_config is not { } config || _state is not { } state || _ui is not { } ui)
         {
             return false;
@@ -95,6 +103,7 @@ public sealed class V2pnConnectionService
     /// <summary>Stops the core; the system proxy is cleared only if V2pn set it (V2pnConnection).</summary>
     public void Disconnect()
     {
+        Requests++;
         if (_state is not { } state)
         {
             return;
@@ -113,6 +122,7 @@ public sealed class V2pnConnectionService
     /// </summary>
     public async Task<bool> SetModeAsync(bool tun)
     {
+        Requests++;
         if (_config is not { } config || _state is not { } state || _ui is not { } ui)
         {
             return false;

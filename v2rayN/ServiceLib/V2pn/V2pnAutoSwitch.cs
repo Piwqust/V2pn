@@ -37,6 +37,13 @@ public sealed class V2pnAutoSwitch
     /// <summary>Whether the person left it on (it is on until turned off).</summary>
     public static bool Enabled(Config config) => config.UiItem.V2pnAutoSwitch ?? true;
 
+    /// <summary>
+    /// Whether V2pn may switch by itself now: left on, and no command waiting for its confirmation. While one waits,
+    /// what happens to a failing connection is the revert's to decide; a server V2pn picked meanwhile would pass for
+    /// somebody's choice, and the revert would leave it.
+    /// </summary>
+    public static bool MayAct(Config config, bool commandWaiting) => Enabled(config) && !commandWaiting;
+
     /// <summary>The next step after a check of <paramref name="serverId"/> that gave <paramref name="result"/>.</summary>
     public EV2pnAutoAction OnResult(bool enabled, bool connected, string? serverId, AvailabilityCheckResult result, DateTime now)
     {

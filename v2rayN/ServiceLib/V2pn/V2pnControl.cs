@@ -9,7 +9,20 @@ public enum EV2pnControlLevel
 }
 
 /// <summary>What a revert puts back: the connection on or off, the mode, the server and the route.</summary>
-public sealed record V2pnControlState(bool Connected, bool Tun, string? Server, string? Route);
+/// <param name="Requests">How many times someone asked to connect, disconnect or change the mode (<see cref="V2pnConnectionService.Requests"/>).</param>
+/// <param name="Failed">A connection failed and no new one has been tried since: V2pn switched itself off, or the kill switch holds.</param>
+public sealed record V2pnControlState(bool Connected, bool Tun, string? Server, string? Route, long Requests = 0, bool Failed = false)
+{
+    /// <summary>
+    /// Whether the person or another command changed the connection since it was left as <paramref name="left"/>.
+    /// What V2pn does on its own does not count: a core that cannot start makes V2pn switch itself off, and that is
+    /// the very case the revert is for. So the switches may differ after a failure nobody answered; anything else
+    /// that differs was somebody's choice.
+    /// </summary>
+    public bool ChangedBySomeoneSince(V2pnControlState left) =>
+        Requests != left.Requests || Server != left.Server || Route != left.Route
+        || (!Failed && (Connected != left.Connected || Tun != left.Tun));
+}
 
 /// <summary>What a change did. <see cref="Changed"/> false: it was already so, and nothing is said on the screen.</summary>
 public sealed record V2pnControlResult(bool Ok, bool Changed, string Message, string? Code = null, string? Detail = null)
@@ -265,6 +278,7 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
         EV2pnControlNotice notice, bool settle)
     {
         V2pnControlResult result;
+        V2pnControlState? left = null;
         var waiting = false;
         await _gate.WaitAsync();
         try
@@ -276,10 +290,12 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
             {
                 return V2pnControlAnswer.Failure(r.Id, result.Code ?? V2pnControlProtocol.ErrFailed, result.Message);
             }
+            // How the change left the switches, before the core had its say.
+            left = result.Changed ? await app.CaptureAsync() : null;
             // A change that changed nothing has nothing to put back, unless an earlier one waits.
             if (within is { } seconds && (result.Changed || _pending != null))
             {
-                _pending = new Pending(before, await app.CaptureAsync(), utcNow().AddSeconds(seconds), r.Source);
+                _pending = new Pending(before, left ?? await app.CaptureAsync(), utcNow().AddSeconds(seconds), r.Source);
                 waiting = true;
             }
             if (result.Changed)
@@ -298,8 +314,33 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
             data["confirmWithin"] = wait;
             data["message"] = ConfirmNote(result.Message, wait, r.Source, r.Text);
         }
-        data["status"] = settle && result.Changed ? await SettledStatusAsync() : await StatusAsync();
+        var status = settle && result.Changed ? await SettledStatusAsync() : await StatusAsync();
+        // A change that left V2pn on had a core to start. When it did not come up, "Switched" alone would tell a
+        // script all is well. A change made while V2pn was off starts nothing, whatever an older failure still says.
+        if (settle && left is { Connected: true } && CoreDidNotStart(status))
+        {
+            return V2pnControlAnswer.Failure(r.Id, V2pnControlProtocol.ErrCoreFailed,
+                CoreFailedMessage(result.Message, status, waiting ? within : null, r.Text));
+        }
+        data["status"] = status;
         return V2pnControlAnswer.Success(r.Id, data);
+    }
+
+    private static bool CoreDidNotStart(JsonObject status) =>
+        V2pnControlJson.String(status["verdict"]) is "core-failed" or "core-stopped" or "kill-switch";
+
+    private static string CoreFailedMessage(string done, JsonObject status, int? revertIn, V2pnControlText t)
+    {
+        var held = V2pnControlJson.String(status["verdict"]) == "kill-switch";
+        var reason = V2pnControlJson.String(status["failureReason"]) is { Length: > 0 } why ? $" ({why.TrimEnd('.')})" : string.Empty;
+        var message = held
+            ? t.T($"{done} But the core did not start{reason}: the kill switch keeps the internet closed.",
+                $"{done} Но ядро не запустилось{reason}: kill switch держит интернет закрытым.")
+            : t.T($"{done} But the core did not start{reason}, so V2pn is not connected.",
+                $"{done} Но ядро не запустилось{reason}, поэтому V2pn не подключён.");
+        return revertIn is { } seconds
+            ? message + t.T($" V2pn puts back what was there before within {seconds} s.", $" V2pn вернёт как было в течение {seconds} сек.")
+            : message;
     }
 
     private async Task<V2pnControlAnswer> ConfirmAsync(V2pnControlRequest r)
@@ -340,7 +381,7 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
             }
             _pending = null;
             var now = await app.CaptureAsync();
-            if (now != due.After)
+            if (now.ChangedBySomeoneSince(due.After))
             {
                 log("V2pn control: a change was not confirmed, but the connection was changed again since; it is left as it is");
                 return;

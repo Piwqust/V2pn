@@ -13,6 +13,9 @@ public partial class MainWindow : IV2pnControlUi
     private bool _controlStarted;
     private bool _controlStopped;
 
+    /// <summary>A command's change waits for its confirmation: V2pn does not switch servers by itself meanwhile.</summary>
+    private bool CommandWaiting => _control?.Handler.Waiting == true;
+
     /// <summary>Once the window has its view model: the channel answers "off" until the setting allows more.</summary>
     private void InitControl()
     {

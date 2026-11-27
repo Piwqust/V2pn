@@ -76,6 +76,8 @@ public static class V2pnControlProtocol
     public const string ErrNotConnected = "not_connected";
     public const string ErrNoAnswer = "no_answer";
     public const string ErrFailed = "failed";
+    /// <summary>The change was made, but the core did not start with it.</summary>
+    public const string ErrCoreFailed = "core_failed";
     public const string ErrNotRunning = "not_running";
 
     public const int ExitOk = 0;

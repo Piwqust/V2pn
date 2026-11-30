@@ -57,7 +57,10 @@ v2pn_verify() {
 # Runs however the script ends: stops a download or unpacking still going, removes the temporary
 # files and gives the cursor back.
 v2pn_cleanup() {
-    if [ -n "${V2PN_PID:-}" ]; then kill "$V2PN_PID" 2>/dev/null || true; fi
+    if [ -n "${V2PN_PID:-}" ]; then
+        kill "$V2PN_PID" 2>/dev/null || true
+        wait "$V2PN_PID" 2>/dev/null || true
+    fi
     if [ -n "${V2PN_WORK:-}" ]; then rm -rf "$V2PN_WORK"; fi
     # Stopped in the middle of a progress line: the shell's prompt goes on a line of its own.
     if [ -n "${V2PN_OPEN:-}" ]; then printf '\n'; fi
@@ -264,11 +267,11 @@ main() {
     step=Release
     temp "   ${BRAND}${spin[2]}${OFF} ${DIM}Looking for the newest V2pn…${OFF}"
     # Into files: the signature covers the exact bytes, which a shell variable would not keep.
-    curl -fsSL --retry 3 -o "$work/release.json" "$source/latest/download/release.json" 2>"$work/error" ||
+    curl -fsSL --retry 3 --max-time 60 --speed-limit 1 --speed-time 20 -o "$work/release.json" "$source/latest/download/release.json" 2>"$work/error" ||
         fail "could not read the list of files of the newest release: $(sed 's/^curl: ([0-9]*) //' "$work/error" | tail -n 1)"
     # Nothing in release.json is used, not even the version, until its signature is checked.
     step=Signature
-    curl -fsSL --retry 3 -o "$work/release.json.sig" "$source/latest/download/release.json.sig" 2>"$work/error" ||
+    curl -fsSL --retry 3 --max-time 60 --speed-limit 1 --speed-time 20 -o "$work/release.json.sig" "$source/latest/download/release.json.sig" 2>"$work/error" ||
         fail "could not read release.json.sig, the signature of the newest release, so it cannot be checked: $(sed 's/^curl: ([0-9]*) //' "$work/error" | tail -n 1)"
     command -v openssl >/dev/null 2>&1 || fail "openssl, which checks the signature of the release, is not on this Mac's PATH."
     v2pn_verify "$work/release.json" "$work/release.json.sig" "$work" ||
@@ -302,7 +305,8 @@ main() {
     # curl's own meter, written to a file, gives the speed and the time left; the file's size gives
     # the bar. --write-out leaves the totals for the finished line.
     step=Download
-    curl -fL --retry 3 --connect-timeout 20 -o "$zip" -w '%{time_total} %{speed_download}\n' \
+    curl -fL --retry 3 --connect-timeout 20 --speed-limit 1024 --speed-time 60 \
+        -o "$zip" -w '%{time_total} %{speed_download}\n' \
         "$source/download/v$version/$name" >"$work/totals" 2>"$work/meter" &
     V2PN_PID=$!
     download_frame() {

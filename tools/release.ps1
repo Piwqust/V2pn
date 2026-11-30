@@ -218,7 +218,7 @@ if ($Tag) {
 }
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
-$work = Join-Path $OutDir 'work'
+$work = Join-Path $OutDir ('v2pn-work-' + [Guid]::NewGuid().ToString('N'))
 
 $properties = @('-p:SelfContained=true', '-p:EnableWindowsTargeting=true', "-p:V2pnVersion=$Version", '-p:V2pnChannel=release')
 # Which code a package holds: the commit, "+" when the tree had changes on top of it.
@@ -236,85 +236,86 @@ $appProperties = if ($NoReadyToRun) { @() } else { @('-p:PublishReadyToRun=true'
 if ($UpdateSources) { $properties += "-p:V2pnUpdateSources=$UpdateSources", "-p:V2pnBetaSources=$UpdateSources" }
 if ($UpdateKeys) { $properties += "-p:V2pnUpdateKeys=$UpdateKeys" }
 
-$setupWindow = $null
-foreach ($a in $Arch) {
-    $rid = "win-$a"
-    $stageRoot = Join-Path $work $a
-    # The zip holds one top-level folder, which the installer maps onto the app's folder.
-    $stage = Join-Path $stageRoot 'V2pn'
-    if (Test-Path $stageRoot) { Remove-Item -Recurse -Force $stageRoot }
-    New-Item -ItemType Directory -Force $stage | Out-Null
+try {
+    $setupWindow = $null
+    foreach ($a in $Arch) {
+        $rid = "win-$a"
+        $stageRoot = Join-Path $work $a
+        # The zip holds one top-level folder, which the installer maps onto the app's folder.
+        $stage = Join-Path $stageRoot 'V2pn'
+        if (Test-Path -LiteralPath $stageRoot) { Remove-Item -LiteralPath $stageRoot -Recurse -Force }
+        New-Item -ItemType Directory -Force $stage | Out-Null
 
-    Write-Host "== ${rid}: AmazTool"
-    Invoke-Checked $dotnet (@('publish', (Join-Path $src 'AmazTool/AmazTool.csproj'), '-c', 'Release', '-r', $rid,
-        '-p:PublishTrimmed=true', '-v', 'q', '-nologo', '-o', $stage) + $properties)
+        Write-Host "== ${rid}: AmazTool"
+        Invoke-Checked $dotnet (@('publish', (Join-Path $src 'AmazTool/AmazTool.csproj'), '-c', 'Release', '-r', $rid,
+            '-p:PublishTrimmed=true', '-v', 'q', '-nologo', '-o', $stage) + $properties)
 
-    # The command line and MCP server for the running app, next to V2pn.exe (v2rayN/V2pnCtl).
-    Write-Host "== ${rid}: v2pnctl"
-    Invoke-Checked $dotnet (@('publish', (Join-Path $src 'V2pnCtl/V2pnCtl.csproj'), '-c', 'Release', '-r', $rid,
-        '-p:PublishTrimmed=true', '-v', 'q', '-nologo', '-o', $stage) + $properties)
+        # The command line and MCP server for the running app, next to V2pn.exe (v2rayN/V2pnCtl).
+        Write-Host "== ${rid}: v2pnctl"
+        Invoke-Checked $dotnet (@('publish', (Join-Path $src 'V2pnCtl/V2pnCtl.csproj'), '-c', 'Release', '-r', $rid,
+            '-p:PublishTrimmed=true', '-v', 'q', '-nologo', '-o', $stage) + $properties)
 
-    Write-Host "== ${rid}: V2pn $Version"
-    Invoke-Checked $dotnet (@('publish', (Join-Path $src 'v2rayN.Desktop/v2rayN.Desktop.csproj'), '-c', 'Release', '-r', $rid,
-        '-v', 'q', '-nologo', '-o', $stage) + $properties + $appProperties)
+        Write-Host "== ${rid}: V2pn $Version"
+        Invoke-Checked $dotnet (@('publish', (Join-Path $src 'v2rayN.Desktop/v2rayN.Desktop.csproj'), '-c', 'Release', '-r', $rid,
+            '-v', 'q', '-nologo', '-o', $stage) + $properties + $appProperties)
 
-    Get-ChildItem $stage -Recurse -Include '*.pdb', '*.dbg' | Remove-Item -Force
+        Get-ChildItem $stage -Recurse -Include '*.pdb', '*.dbg' | Remove-Item -Force
 
-    # The app alone is what an installed V2pn downloads to update itself: cores that are already
-    # installed are never replaced by an update, so it does not carry them.
-    $updateName = "V2pn-windows-$a-update.zip"
-    $updateZip = Join-Path $OutDir $updateName
-    if (Test-Path $updateZip) { Remove-Item -Force $updateZip }
-    New-V2pnZip -Folder $stage -Zip $updateZip
-    Test-V2pnZip -Zip $updateZip
-    Write-Host "== $updateName  $([math]::Round((Get-Item $updateZip).Length / 1MB, 1)) MB"
+        # The app alone is what an installed V2pn downloads to update itself: cores that are already
+        # installed are never replaced by an update, so it does not carry them.
+        $updateName = "V2pn-windows-$a-update.zip"
+        $updateZip = Join-Path $OutDir $updateName
+        if (Test-Path $updateZip) { Remove-Item -Force $updateZip }
+        New-V2pnZip -Folder $stage -Zip $updateZip
+        Test-V2pnZip -Zip $updateZip
+        Write-Host "== $updateName  $([math]::Round((Get-Item $updateZip).Length / 1MB, 1)) MB"
 
-    if ($UpdateOnly) { continue }
+        if ($UpdateOnly) { continue }
 
-    if (-not $NoCores) {
-        Write-Host "== ${rid}: cores"
-        # Pinned in tools/cores.lock.json and checked against its hash (_common.ps1); a mismatch packages nothing.
-        $coreZip = Get-PinnedCores $rid
-        $coreDir = Join-Path $work "cores-$a"
-        if (Test-Path $coreDir) { Remove-Item -Recurse -Force $coreDir }
-        Expand-Archive -Path $coreZip -DestinationPath $coreDir
-        # The bundle has a single top folder (v2rayN-windows-64/bin/...); its content goes next to V2pn.exe.
-        $inner = Get-ChildItem $coreDir -Directory | Select-Object -First 1
-        Copy-Item -Recurse -Force (Join-Path $inner.FullName '*') $stage
-    }
-
-    if ($Preset) {
-        [IO.File]::WriteAllLines((Join-Path $stage 'v2pn-preset.txt'), [string[]]$Preset)
-    }
-
-    $zipName = "V2pn-windows-$a.zip"
-    $zip = Join-Path $OutDir $zipName
-    if (Test-Path $zip) { Remove-Item -Force $zip }
-    New-V2pnZip -Folder $stage -Zip $zip
-    Test-V2pnZip -Zip $zip
-    $size = [math]::Round((Get-Item $zip).Length / 1MB, 1)
-    Write-Host "== $zipName  $size MB"
-
-    # What people download: V2pn's installer window with the Inno Setup engine inside, which installs
-    # the same files as the full zip for the current user.
-    if ($iscc) {
-        if (-not $setupWindow) {
-            Write-Host '== installer window'
-            $setupOut = Join-Path $work 'setup-window'
-            Invoke-Checked $dotnet @('build', (Join-Path $src 'V2pnSetup/V2pnSetup.csproj'), '-c', 'Release', '-v', 'q', '-nologo',
-                '-o', $setupOut, "-p:V2pnVersion=$Version")
-            $setupWindow = Join-Path $setupOut 'V2pnSetup.exe'
+        if (-not $NoCores) {
+            Write-Host "== ${rid}: cores"
+            # Pinned in tools/cores.lock.json and checked against its hash (_common.ps1); a mismatch packages nothing.
+            $coreZip = Get-PinnedCores $rid
+            $coreDir = Join-Path $work "cores-$a"
+            if (Test-Path -LiteralPath $coreDir) { Remove-Item -LiteralPath $coreDir -Recurse -Force }
+            Expand-Archive -Path $coreZip -DestinationPath $coreDir
+            # The bundle has a single top folder (v2rayN-windows-64/bin/...); its content goes next to V2pn.exe.
+            $inner = Get-ChildItem $coreDir -Directory | Select-Object -First 1
+            Copy-Item -Recurse -Force (Join-Path $inner.FullName '*') $stage
         }
-        $engineName = "V2pn-windows-$a-engine"
-        Invoke-Checked $iscc @('/Q', "/DAppVersion=$Version", "/DArch=$a", "/DSourceDir=$stage", "/DUninstaller=$setupWindow",
-            "/DOutputDir=$work", "/DOutputName=$engineName", (Join-Path $PSScriptRoot 'installer/V2pn.iss'))
-        $setup = Join-Path $OutDir "V2pn-windows-$a-setup.exe"
-        New-V2pnSetup -Window $setupWindow -Engine (Join-Path $work "$engineName.exe") -Out $setup -Arch $a
-        Write-Host "== $(Split-Path -Leaf $setup)  $([math]::Round((Get-Item $setup).Length / 1MB, 1)) MB"
+
+        if ($Preset) {
+            [IO.File]::WriteAllLines((Join-Path $stage 'v2pn-preset.txt'), [string[]]$Preset)
+        }
+
+        $zipName = "V2pn-windows-$a.zip"
+        $zip = Join-Path $OutDir $zipName
+        if (Test-Path $zip) { Remove-Item -Force $zip }
+        New-V2pnZip -Folder $stage -Zip $zip
+        Test-V2pnZip -Zip $zip
+        $size = [math]::Round((Get-Item $zip).Length / 1MB, 1)
+        Write-Host "== $zipName  $size MB"
+
+        # What people download: V2pn's installer window with the Inno Setup engine inside, which installs
+        # the same files as the full zip for the current user.
+        if ($iscc) {
+            if (-not $setupWindow) {
+                Write-Host '== installer window'
+                $setupOut = Join-Path $work 'setup-window'
+                Invoke-Checked $dotnet @('build', (Join-Path $src 'V2pnSetup/V2pnSetup.csproj'), '-c', 'Release', '-v', 'q', '-nologo',
+                    '-o', $setupOut, "-p:V2pnVersion=$Version")
+                $setupWindow = Join-Path $setupOut 'V2pnSetup.exe'
+            }
+            $engineName = "V2pn-windows-$a-engine"
+            Invoke-Checked $iscc @('/Q', "/DAppVersion=$Version", "/DArch=$a", "/DSourceDir=$stage", "/DUninstaller=$setupWindow",
+                "/DOutputDir=$work", "/DOutputName=$engineName", (Join-Path $PSScriptRoot 'installer/V2pn.iss'))
+            $setup = Join-Path $OutDir "V2pn-windows-$a-setup.exe"
+            New-V2pnSetup -Window $setupWindow -Engine (Join-Path $work "$engineName.exe") -Out $setup -Arch $a
+            Write-Host "== $(Split-Path -Leaf $setup)  $([math]::Round((Get-Item $setup).Length / 1MB, 1)) MB"
+        }
     }
 }
-
-Remove-Item -Recurse -Force $work
+finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
 
 if (-not $NoManifest) { New-Manifest }
 elseif ($UpdateOnly -and $Version -match '-local\.' -and ($env:V2PN_SIGNING_KEY -or (Test-Path (Join-Path $HOME '.v2pn/release-signing-key.pem')))) {
@@ -367,26 +368,39 @@ if ($Tag) {
     }
 
     $targets = Join-Path $src 'Directory.Build.targets'
+    if (Get-GitOutput status --porcelain -- $targets) { throw 'Directory.Build.targets changed during packaging. Commit the changes before tagging.' }
+    $originalBytes = [IO.File]::ReadAllBytes($targets)
     $original = [IO.File]::ReadAllText($targets)
     $updated = [regex]::Replace($original, '(<V2pnVersion Condition="''\$\(V2pnVersion\)'' == ''''">)[^<]*(</V2pnVersion>)', "`${1}$Version`${2}")
+    $headBefore = Get-GitOutput rev-parse HEAD
+    if (-not $headBefore) { throw 'Cannot determine HEAD before tagging.' }
+    $headCommitted = $null
+    $committed = $false
+    $messageFile = Join-Path ([IO.Path]::GetTempPath()) "v2pn-tag-$([Guid]::NewGuid().ToString('N')).txt"
     try {
         if ($updated -ne $original) {
             [IO.File]::WriteAllText($targets, $updated)
-            Invoke-Checked 'git.exe' @('-C', $repo, 'add', $targets)
-            Invoke-Checked 'git.exe' @('-C', $repo, 'commit', '-q', '-m', "V2pn $Version")
+            Invoke-Checked 'git.exe' @('-C', $repo, 'commit', '-q', '-m', "V2pn $Version", '--only', '--', $targets)
+            $committed = $true
+            $headCommitted = Get-GitOutput rev-parse HEAD
         }
-        $messageFile = Join-Path ([IO.Path]::GetTempPath()) "v2pn-tag-$Version.txt"
         [IO.File]::WriteAllText($messageFile, $message)
         Invoke-Checked 'git.exe' @('-C', $repo, 'tag', '-a', "v$Version", '--cleanup=verbatim', '-F', $messageFile)
-        Remove-Item -Force $messageFile
     }
     catch {
-        if ((Get-GitOutput status --porcelain -- $targets)) {
-            Get-GitOutput reset -q -- $targets | Out-Null
-            [IO.File]::WriteAllText($targets, $original)
+        if ($committed -and $headCommitted -and (Get-GitOutput rev-parse HEAD) -eq $headCommitted -and
+            (Get-GitOutput rev-parse "$headCommitted^") -eq $headBefore) {
+            # Move HEAD only from our commit, then reset only the version file in the index.
+            Invoke-Checked 'git.exe' @('-C', $repo, 'update-ref', 'HEAD', $headBefore, $headCommitted)
+            Invoke-Checked 'git.exe' @('-C', $repo, 'reset', '-q', '--', $targets)
+            $committed = $false
+        }
+        if (-not $committed -and $updated -ne $original -and [IO.File]::ReadAllText($targets) -ceq $updated) {
+            [IO.File]::WriteAllBytes($targets, $originalBytes)
         }
         throw
     }
+    finally { Remove-Item -LiteralPath $messageFile -Force -ErrorAction SilentlyContinue }
     Write-Host ''
     Write-Host "Tagged v$Version. Publish it with:"
     Write-Host "  git push --atomic origin HEAD v$Version"

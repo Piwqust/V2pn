@@ -8,7 +8,7 @@
      V2pn's history holds no v2rayN commits, so this is a three-way merge against the v2rayN
      commit named in tools/v2rayN-upstream.txt (the last one taken), not a git merge. Views V2pn
      rewrote keep the V2pn version (see v2rayN/v2rayN.Desktop/Views/.gitattributes).
-  3. Builds V2pn and AmazTool and runs the tests.
+  3. Builds V2pn, AmazTool, V2pnCtl and V2pnSetup and runs the tests.
   4. Writes docs/upstream-sync/<date>-<commit>.md: the v2rayN commits that came in, what v2rayN
      changed inside the views V2pn replaced (to port by hand), build and test results.
   5. With -Apply, when everything passed, moves the current branch to the merge and deletes the
@@ -128,7 +128,8 @@ else {
 if ($exitCode -eq 0) {
     $dotnet = Find-Dotnet
     Write-Host 'Building...'
-    foreach ($project in 'v2rayN/AmazTool/AmazTool.csproj', 'v2rayN/v2rayN.Desktop/v2rayN.Desktop.csproj') {
+    foreach ($project in 'v2rayN/AmazTool/AmazTool.csproj', 'v2rayN/v2rayN.Desktop/v2rayN.Desktop.csproj',
+        'v2rayN/V2pnCtl/V2pnCtl.csproj', 'v2rayN/V2pnSetup/V2pnSetup.csproj') {
         $out = & $dotnet build $project -c Release -v q -nologo 2>&1
         if ($LASTEXITCODE -ne 0) {
             # Paths relative to the repo, without the trailing [project] part MSBuild repeats on every line.

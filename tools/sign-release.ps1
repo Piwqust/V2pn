@@ -18,8 +18,8 @@
   (V2pnPartnerIndex.Merge). It is the fallback when the hub cannot be reached, and the only way
   to the grants the owner reviews by hand (routing, transport, core).
 
-  Use it when the key is not stored in the repository's "release" environment. If it is, the
-  workflow signs by itself and this script is not needed.
+  Use it when either signing key is missing from the repository's "release" environment. The
+  workflow can prepare the draft itself when both V2PN_SIGNING_KEY and V2PN_PARTNER_ROOT_KEY are set.
 
 .EXAMPLE
   tools/sign-release.ps1 -Version 1.0.1
@@ -78,8 +78,12 @@ Get-ChildItem $download -Recurse -File | Move-Item -Destination $dir
 Remove-Item -Recurse -Force $download
 
 $expected = 'V2pn-windows-x64.zip', 'V2pn-windows-x64-update.zip', 'V2pn-windows-arm64.zip', 'V2pn-windows-arm64-update.zip',
+    'V2pn-windows-x64-setup.exe', 'V2pn-windows-arm64-setup.exe',
     'V2pn-macos-arm64.zip', 'V2pn-macos-arm64.dmg', 'V2pn-macos-x64.zip', 'V2pn-macos-x64.dmg'
-$missing = $expected | Where-Object { -not (Test-Path (Join-Path $dir $_)) }
+$missing = $expected | Where-Object {
+    $package = Get-Item -LiteralPath (Join-Path $dir $_) -ErrorAction SilentlyContinue
+    -not $package -or $package.PSIsContainer -or $package.Length -eq 0
+}
 if ($missing) { throw "The run did not produce: $($missing -join ', ')" }
 
 $dotnet = Find-Dotnet

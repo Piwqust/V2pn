@@ -25,19 +25,37 @@ jobs:
   mirror:
     if: vars.MIRROR_TARGET != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: v2pn-mirror
+      cancel-in-progress: false
     env:
       TAG: ${{ inputs.tag || github.event.release.tag_name }}
       MIRROR_TARGET: ${{ vars.MIRROR_TARGET }}
       # A pre-release (a beta, v1.5.0-beta.1) goes to download/<tag>/ only: latest/ stays the release everyone gets.
       PRERELEASE: ${{ github.event.release.prerelease || contains(inputs.tag, '-') }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
       - name: Download the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]; then
+            echo "::error::Invalid release tag."
+            exit 1
+          fi
+          mkdir -p release
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release
-          test -s release/release.json && test -s release/release.json.sig
-          (cd release && for f in *.sha256; do sha256sum -c "$f"; done)
+          dotnet run tools/manifest.cs -- release "${TAG#v}" --verify --verify-packages >/dev/null
 
       - name: Upload
         env:
@@ -46,22 +64,27 @@ jobs:
         run: |
           login="${MIRROR_TARGET%%:*}"
           root="${MIRROR_TARGET#*:}"
-          root="${root%/}"
+          if ! [[ "$login" =~ ^([A-Za-z0-9_][A-Za-z0-9._-]*@)?[A-Za-z0-9][A-Za-z0-9.-]*$ && "$root" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+            echo "::error::MIRROR_TARGET must be user@host:/absolute/path."
+            exit 1
+          fi
           if [ -z "$MIRROR_KNOWN_HOSTS" ]; then
             echo "::error::MIRROR_KNOWN_HOSTS is not set, so the server's identity cannot be checked and nothing is uploaded. Set it to the output of ssh-keyscan for the mirror's host."
             exit 1
           fi
           mkdir -p ~/.ssh
-          printf '%s\n' "$MIRROR_SSH_KEY" > ~/.ssh/mirror && chmod 600 ~/.ssh/mirror
+          chmod 700 ~/.ssh
+          umask 077
+          trap 'rm -f ~/.ssh/mirror' EXIT
+          printf '%s\n' "$MIRROR_SSH_KEY" > ~/.ssh/mirror
           printf '%s\n' "$MIRROR_KNOWN_HOSTS" > ~/.ssh/mirror_known_hosts
           # Only this known_hosts, and a host key not in it is refused.
-          opts="-i $HOME/.ssh/mirror -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/mirror_known_hosts"
-          ssh $opts "$login" "mkdir -p '$root/download/$TAG' '$root/latest/download'"
-          scp -q $opts release/* "$login:$root/download/$TAG/"
+          opts=(-i "$HOME/.ssh/mirror" -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$HOME/.ssh/mirror_known_hosts")
+          ssh "${opts[@]}" -- "$login" "sh -c 'exec sh -s -- \"\$@\"' _" "$root" "$TAG" prepare < tools/mirror-remote.sh
+          scp -q "${opts[@]}" -- release/* "$login:$root/download/$TAG/"
           if [ "$PRERELEASE" = true ] || [[ "$TAG" == *-* ]]; then
             echo "The mirror has the packages of pre-release $TAG; latest is unchanged." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          # "latest" switches last, by rename; see tools/publish-mirror.ps1.
-          ssh $opts "$login" "cp '$root/download/$TAG/release.json.sig' '$root/latest/download/release.json.sig.new' && cp '$root/download/$TAG/release.json' '$root/latest/download/release.json.new' && mv '$root/latest/download/release.json.sig.new' '$root/latest/download/release.json.sig' && mv '$root/latest/download/release.json.new' '$root/latest/download/release.json'"
+          ssh "${opts[@]}" -- "$login" "sh -c 'exec sh -s -- \"\$@\"' _" "$root" "$TAG" publish < tools/mirror-remote.sh
           echo "The mirror now serves $TAG." >> "$GITHUB_STEP_SUMMARY"

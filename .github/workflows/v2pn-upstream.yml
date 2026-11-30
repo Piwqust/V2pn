@@ -117,7 +117,13 @@ jobs:
           fi
           git bundle verify "$BUNDLE"
           git fetch --no-tags "$BUNDLE" "+refs/heads/$BRANCH:refs/heads/$BRANCH"
-          report="$(git diff --name-only --diff-filter=AM "$GITHUB_SHA" "refs/heads/$BRANCH" -- docs/upstream-sync | tail -n 1)"
+          protected="$(git diff --name-only --no-renames "$GITHUB_SHA" "refs/heads/$BRANCH" -- .github/workflows/ tools/ ':(exclude)tools/v2rayN-upstream.txt')"
+          if [ -n "$protected" ]; then
+            echo "::error::$BRANCH changes .github/workflows/ or tools/; nothing is pushed."
+            printf '%s\n' "$protected"
+            exit 1
+          fi
+          report="$(git diff --name-only --diff-filter=AM "$GITHUB_SHA" "refs/heads/$BRANCH" -- 'docs/upstream-sync/*.md' | tail -n 1)"
           if [ -z "$report" ]; then
             echo "::error::$BRANCH has no report in docs/upstream-sync; nothing is pushed."
             exit 1

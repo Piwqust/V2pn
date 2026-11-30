@@ -30,6 +30,11 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${3:-$REPO/dist/release/$VERSION}"
 RID="osx-$ARCH"
 
+if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]; then
+    echo "version must look like 1.2.3 or 1.2.3-beta.1" >&2
+    exit 2
+fi
+BUNDLE_VERSION="${VERSION%%-*}"
 case "$ARCH" in arm64|x64) ;; *) echo "architecture must be arm64 or x64" >&2; exit 2 ;; esac
 [[ "$(uname)" == "Darwin" ]] || { echo "package-macos.sh runs on macOS only" >&2; exit 2; }
 
@@ -49,6 +54,11 @@ if [[ -n "${V2PN_PUBLISH_DIR:-}" ]]; then
     echo "== $RID: using the build in $V2PN_PUBLISH_DIR"
     cp -R "$V2PN_PUBLISH_DIR"/. "$MACOS/"
 else
+    commit="$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || true)"
+    if [[ -n "$commit" ]]; then
+        if [[ -n "$(git -C "$REPO" status --porcelain)" ]]; then commit+="+"; fi
+        PROPS+=("-p:V2pnCommit=$commit")
+    fi
     echo "== $RID: AmazTool"
     dotnet publish "$REPO/v2rayN/AmazTool/AmazTool.csproj" -c Release -r "$RID" -p:PublishTrimmed=true "${PROPS[@]}" -v q -nologo -o "$MACOS"
     # The command line and MCP server, in Contents/MacOS next to V2pn (v2rayN/V2pnCtl).
@@ -113,9 +123,9 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>${VERSION}</string>
+  <string>${BUNDLE_VERSION}</string>
   <key>CFBundleVersion</key>
-  <string>${VERSION}</string>
+  <string>${BUNDLE_VERSION}</string>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>

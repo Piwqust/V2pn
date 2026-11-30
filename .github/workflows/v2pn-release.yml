@@ -1,13 +1,13 @@
 name: V2pn release
 
 # Pushing a tag made by tools/release.ps1 -Tag (v1.2.3) builds the Windows and macOS packages.
-# What happens next depends on where the release signing key lives:
+# What happens next depends on where the release and partner signing keys live:
 #
 #  - on your computer only (the default): the run ends with the packages attached to it. Run
 #    tools/sign-release.ps1 -Version 1.2.3 there: it downloads them, signs the manifest and
 #    opens the draft release. The key never leaves your machine.
-#  - in the secret V2PN_SIGNING_KEY of an environment called "release" (the PEM text of the
-#    key; require a reviewer there): this workflow signs and opens the draft release itself.
+#  - in the secrets V2PN_SIGNING_KEY and V2PN_PARTNER_ROOT_KEY of the "release" environment
+#    (the PEM text of each key): this workflow signs and opens the draft release itself.
 #
 # Either way the release is a DRAFT. Look it over and press Publish: only a published release
 # is what installed copies of V2pn see as the newest version.
@@ -145,18 +145,45 @@ jobs:
             exit 1
           fi
 
-      - name: Write and sign the manifest
+      - name: Verify the package set and sign the release
         id: sign
         env:
+          GH_TOKEN: ${{ github.token }}
           V2PN_SIGNING_KEY: ${{ secrets.V2PN_SIGNING_KEY }}
+          V2PN_PARTNER_ROOT_KEY: ${{ secrets.V2PN_PARTNER_ROOT_KEY }}
         run: |
-          if [ -z "$V2PN_SIGNING_KEY" ]; then
-            echo "::notice::The signing key is not stored on GitHub. Sign and open the draft from your computer: tools/sign-release.ps1 -Version ${TAG#v}"
+          for f in V2pn-windows-{x64,arm64}.zip V2pn-windows-{x64,arm64}-update.zip V2pn-windows-{x64,arm64}-setup.exe V2pn-macos-{x64,arm64}.{zip,dmg}; do
+            if [ ! -s "packages/$f" ]; then
+              echo "::error::Missing or empty release package: $f"
+              exit 1
+            fi
+          done
+          if [ -z "$V2PN_SIGNING_KEY" ] || [ -z "$V2PN_PARTNER_ROOT_KEY" ]; then
+            echo "::notice::CI signing needs both V2PN_SIGNING_KEY and V2PN_PARTNER_ROOT_KEY. Sign and open the draft from your computer: tools/sign-release.ps1 -Version ${TAG#v}"
             echo "Packages are built and attached to this run. Sign them on your computer: \`tools/sign-release.ps1 -Version ${TAG#v}\`" >> "$GITHUB_STEP_SUMMARY"
             echo "signed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           dotnet run tools/manifest.cs -- packages "${TAG#v}" --repo .
+          unset V2PN_SIGNING_KEY
+          umask 077
+          k="$(mktemp)"
+          trap 'rm -f "$k"' EXIT
+          printf '%s\n' "$V2PN_PARTNER_ROOT_KEY" > "$k"
+          unset V2PN_PARTNER_ROOT_KEY
+          mkdir -p partners-before
+          previous=()
+          if gh release download --pattern partner-index.json --dir partners-before 2>/dev/null; then
+            previous=(--previous partners-before/partner-index.json)
+          fi
+          dotnet run tools/partner.cs -- publish --root-key "$k" --out partners-out "${previous[@]}"
+          for f in partner-index.json partner-index.json.sig partners.json partners.json.sig; do
+            if [ ! -s "partners-out/$f" ]; then
+              echo "::error::Missing or empty partner file: $f"
+              exit 1
+            fi
+          done
+          mv partners-out/* packages/
           # The one-command installers go with every release: .../releases/latest/download/install.ps1 (Windows), install.sh (macOS)
           cp tools/install.ps1 tools/install.sh packages/
           ls -la packages
@@ -173,8 +200,19 @@ jobs:
           # A version with a "-" part is a beta: a pre-release, which GitHub's "latest" never names.
           kind=()
           case "$version" in *-*) kind=(--prerelease) ;; esac
-          if gh release view "$TAG" > /dev/null 2>&1; then
+          if is_draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [ "$is_draft" != true ]; then
+              echo "::error::Release $TAG is already published."
+              exit 1
+            fi
             gh release upload "$TAG" packages/* --clobber
+            gh release edit "$TAG" --notes-file notes.md
+            assets="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+            while IFS= read -r n; do
+              if [ -n "$n" ] && [ ! -f "packages/$n" ]; then
+                gh release delete-asset "$TAG" "$n" -y
+              fi
+            done <<< "$assets"
           else
             gh release create "$TAG" packages/* --draft "${kind[@]}" --verify-tag --title "V2pn $version" --notes-file notes.md
           fi

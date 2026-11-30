@@ -31,18 +31,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot '_common.ps1')
 if (-not $OutDir) { $OutDir = Join-Path $repo 'dist/homebrew/Casks' }
 $releases = "https://github.com/$Repository/releases"
 
-if ($From) {
-    $manifest = Get-Content (Join-Path $From 'release.json') -Raw | ConvertFrom-Json
-}
-else {
-    $content = (Invoke-WebRequest -UseBasicParsing -Uri "$releases/download/v$Version/release.json").Content
-    if ($content -is [byte[]]) { $content = [Text.Encoding]::UTF8.GetString($content) }
-    $manifest = $content | ConvertFrom-Json
-}
-if ($manifest.version -ne $Version) { throw "release.json is for $($manifest.version), not $Version." }
+$manifest = Read-VerifiedReleaseManifest -Version $Version -From $From -Uri "$releases/download/v$Version"
 
 function Hash([string]$arch) {
     $file = $manifest.files | Where-Object { $_.name -eq "V2pn-macos-$arch.zip" } | Select-Object -First 1

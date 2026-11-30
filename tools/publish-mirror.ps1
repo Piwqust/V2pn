@@ -36,7 +36,7 @@
 #>
 param(
     # A beta (1.5.0-beta.1) goes to download/v<version>/ only: "latest" stays the release everyone gets.
-    [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+(-beta\.\d+)?$')][string]$Version,
+    [Parameter(Mandatory = $true)][ValidatePattern('\A[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?\z', Options = 'None')][string]$Version,
     # user@host:/path/of/the/mirror/root
     [string]$Target,
     # Lay the mirror out here instead of (or before) uploading.
@@ -52,6 +52,13 @@ $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot '_common.ps1')
 
 if (-not $Target -and -not $LocalRoot) { throw 'Say where to: -Target user@host:/path or -LocalRoot <folder>.' }
+if ($Target) {
+    if ($Target -cnotmatch '\A(?<login>(?:[A-Za-z0-9_][A-Za-z0-9._-]*@)?[A-Za-z0-9][A-Za-z0-9.-]*):(?<root>/[A-Za-z0-9._/-]+)\z') {
+        throw '-Target must look like user@host:/absolute/path'
+    }
+    $login = $Matches.login
+    $root = $Matches.root
+}
 if (-not $From) { $From = Join-Path $repo "dist/release/$Version" }
 
 if ($FromGitHub) {
@@ -65,12 +72,17 @@ $files = @(Get-ChildItem $From -File -ErrorAction SilentlyContinue)
 foreach ($required in 'release.json', 'release.json.sig') {
     if ($files.Name -notcontains $required) { throw "$From has no $required. Build the release first (tools/release.ps1) or pass -FromGitHub." }
 }
-$manifest = Get-Content (Join-Path $From 'release.json') -Raw | ConvertFrom-Json
-if ($manifest.version -ne $Version) { throw "release.json in $From is for $($manifest.version), not $Version." }
-foreach ($package in $manifest.files) {
-    $file = Join-Path $From $package.name
-    if (-not (Test-Path $file)) { throw "$($package.name) is listed in release.json but missing in $From." }
-    if ((Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant() -ne $package.sha256) { throw "$($package.name) does not match release.json." }
+if ($Target) {
+    Read-VerifiedReleaseManifest -From $From -Version $Version -VerifyPackages | Out-Null
+}
+else {
+    $manifest = Get-Content (Join-Path $From 'release.json') -Raw | ConvertFrom-Json
+    if ($manifest.version -ne $Version) { throw "release.json in $From is for $($manifest.version), not $Version." }
+    foreach ($package in $manifest.files) {
+        $file = Join-Path $From $package.name
+        if (-not (Test-Path $file)) { throw "$($package.name) is listed in release.json but missing in $From." }
+        if ((Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant() -ne $package.sha256) { throw "$($package.name) does not match release.json." }
+    }
 }
 Write-Host "V2pn ${Version}: $($files.Count) files, all packages match the manifest."
 $beta = $Version.Contains('-')
@@ -88,29 +100,33 @@ if ($LocalRoot) {
 }
 
 if ($Target) {
-    if ($Target -notmatch '^(?<login>[^:]+):(?<path>/.+)$') { throw '-Target must look like user@host:/absolute/path' }
-    $login = $Matches.login
-    $root = $Matches.path.TrimEnd('/')
-    Invoke-Checked 'ssh' @($login, "mkdir -p '$root/download/v$Version' '$root/latest/download'")
+    function Invoke-MirrorRemote([string]$action) {
+        $start = New-Object Diagnostics.ProcessStartInfo
+        $start.FileName = (Get-Command ssh -CommandType Application | Select-Object -First 1).Source
+        $start.Arguments = '-- {0} "sh -c ''exec sh -s -- \"$@\"'' _ {1} v{2} {3}"' -f $login, $root, $Version, $action
+        $start.UseShellExecute = $false
+        $start.RedirectStandardInput = $true
+        $script = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'mirror-remote.sh'))
+        $process = [Diagnostics.Process]::Start($start)
+        try {
+            # Send the file unchanged. Windows PowerShell's native pipeline adds CRLF.
+            $inputStream = $process.StandardInput
+            try { $inputStream.BaseStream.Write($script, 0, $script.Length) }
+            finally { $inputStream.Close() }
+            $process.WaitForExit()
+            if ($process.ExitCode -ne 0) { throw "ssh $action failed with exit code $($process.ExitCode)." }
+        }
+        finally { $process.Dispose() }
+    }
+
+    Invoke-MirrorRemote prepare
     # A beta goes to its own folder only, so a copy that updates from the mirror can still download it.
     Write-Host "Uploading to ${login}:$root/download/v$Version ..."
-    Invoke-Checked 'scp' (@('-q') + $files.FullName + @("${login}:$root/download/v$Version/"))
+    Invoke-Checked 'scp' (@('-q', '--') + $files.FullName + @("${login}:$root/download/v$Version/"))
     if ($beta) {
         Write-Host "Done. The mirror has the packages of beta $Version; ""latest"" is unchanged."
         return
     }
-    # "latest" changes only now, with the packages already in place. Both files are copied next to
-    # their final names first and then renamed, so the moment in which a V2pn can read a manifest
-    # and a signature that do not belong together is two renames long; it would refuse that pair
-    # and ask again later.
-    Invoke-Checked 'ssh' @($login, "cp '$root/download/v$Version/release.json.sig' '$root/latest/download/release.json.sig.new' && cp '$root/download/v$Version/release.json' '$root/latest/download/release.json.new' && mv '$root/latest/download/release.json.sig.new' '$root/latest/download/release.json.sig' && mv '$root/latest/download/release.json.new' '$root/latest/download/release.json'")
-    # The packs first, then the index that names them, renamed into place as release.json is: a V2pn never reads
-    # an index whose zips are not there yet, or an index with another index's signature for more than a moment.
-    $zips = @($files.Name | Where-Object { $_ -match '^partner-[a-z0-9-]+\.zip$' } | ForEach-Object { "'$root/download/v$Version/$_'" })
-    if ($zips) { Invoke-Checked 'ssh' @($login, "cp $($zips -join ' ') '$root/latest/download/'") }
-    foreach ($index in 'partner-index.json', 'partners.json') {
-        if ($files.Name -notcontains $index) { continue }
-        Invoke-Checked 'ssh' @($login, "cp '$root/download/v$Version/$index.sig' '$root/latest/download/$index.sig.new' && cp '$root/download/v$Version/$index' '$root/latest/download/$index.new' && mv '$root/latest/download/$index.sig.new' '$root/latest/download/$index.sig' && mv '$root/latest/download/$index.new' '$root/latest/download/$index'")
-    }
+    Invoke-MirrorRemote publish
     Write-Host "Done. The mirror now serves V2pn $Version."
 }

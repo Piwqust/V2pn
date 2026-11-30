@@ -1,6 +1,7 @@
 // Writes and signs the manifest of a V2pn release.
 //
 //   dotnet run tools/manifest.cs -- <folder> <version> [--repo <repository root>] [--key <pem file>]
+//   dotnet run tools/manifest.cs -- <folder> <version> --verify [--verify-packages] [--repo <repository root>]
 //
 // <folder> holds the packages of one release (V2pn-windows-x64.zip, V2pn-macos-arm64.zip, ...).
 // The tool writes into it:
@@ -24,7 +25,9 @@
 // `openssl dgst -sha256 -verify pub.pem -signature <(base64 -d release.json.sig) release.json`
 // checks the same signature without this tool.
 
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -38,7 +41,11 @@ if (args.Length == 2 && args[0] == "--new-key")
         return 1;
     }
     using var fresh = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-    File.WriteAllText(args[1], fresh.ExportPkcs8PrivateKeyPem() + Environment.NewLine);
+    using (var file = CreatePrivateKey(args[1]))
+    {
+        using var writer = new StreamWriter(file);
+        writer.WriteLine(fresh.ExportPkcs8PrivateKeyPem());
+    }
     Console.WriteLine(Convert.ToBase64String(fresh.ExportSubjectPublicKeyInfo()));
     return 0;
 }
@@ -62,6 +69,18 @@ if (!Regex.IsMatch(version, @"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$"))
 {
     Console.Error.WriteLine($"'{version}' is not a version like 1.2.3 or 1.2.3-beta.1");
     return 2;
+}
+
+var targets = Path.Combine(repo, "v2rayN", "Directory.Build.targets");
+if (!File.Exists(targets))
+{
+    Console.Error.WriteLine($"{targets} not found; pass --repo <repository root>");
+    return 1;
+}
+var builtIn = Regex.Match(File.ReadAllText(targets), @"<V2pnUpdateKeys[^>]*>([^<]+)</V2pnUpdateKeys>").Groups[1].Value;
+if (args.Contains("--verify"))
+{
+    return VerifyManifest();
 }
 
 var packages = Directory.GetFiles(folder, "V2pn-*")
@@ -122,29 +141,8 @@ using var key = ECDsa.Create();
 key.ImportFromPem(pem);
 var signature = key.SignData(json, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
 
-var targets = Path.Combine(repo, "v2rayN", "Directory.Build.targets");
-if (!File.Exists(targets))
-{
-    Console.Error.WriteLine($"{targets} not found; pass --repo <repository root>");
-    return 1;
-}
 // --public replaces the built-in keys; only tools/update-e2e.ps1 uses it, for packages built to trust a test key.
-var builtIn = (Option("--public") ?? Regex.Match(File.ReadAllText(targets), @"<V2pnUpdateKeys[^>]*>([^<]+)</V2pnUpdateKeys>").Groups[1].Value)
-    .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-var known = builtIn.Any(candidate =>
-{
-    try
-    {
-        using var publicKey = ECDsa.Create();
-        publicKey.ImportSubjectPublicKeyInfo(Convert.FromBase64String(candidate), out _);
-        return publicKey.VerifyData(json, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
-    }
-    catch (Exception ex) when (ex is CryptographicException or FormatException)
-    {
-        return false;
-    }
-});
-if (!known)
+if (!HasValidSignature(json, signature, Option("--public") ?? builtIn))
 {
     Console.Error.WriteLine("The signing key does not match any key in V2pnUpdateKeys (v2rayN/Directory.Build.targets).");
     Console.Error.WriteLine("Installed V2pn would refuse this release. Nothing was written.");
@@ -155,3 +153,84 @@ File.WriteAllBytes(Path.Combine(folder, "release.json"), json);
 File.WriteAllText(Path.Combine(folder, "release.json.sig"), Convert.ToBase64String(signature) + "\n");
 Console.WriteLine($"release.json for V2pn {version}: {packages.Count} package(s), signed.");
 return 0;
+
+int VerifyManifest()
+{
+    try
+    {
+        var data = File.ReadAllBytes(Path.Combine(folder, "release.json"));
+        var proof = Convert.FromBase64String(File.ReadAllText(Path.Combine(folder, "release.json.sig")));
+        if (!HasValidSignature(data, proof, builtIn))
+        {
+            throw new InvalidDataException("release.json.sig does not match release.json and any trusted release key.");
+        }
+        using var document = JsonDocument.Parse(data);
+        if (document.RootElement.GetProperty("version").GetString() != version)
+        {
+            throw new InvalidDataException($"release.json is not for {version}.");
+        }
+        if (args.Contains("--verify-packages"))
+        {
+            foreach (var package in document.RootElement.GetProperty("files").EnumerateArray())
+            {
+                var name = package.GetProperty("name").GetString();
+                if (name is null || !Regex.IsMatch(name, @"\AV2pn-[A-Za-z0-9._-]+\z"))
+                {
+                    throw new InvalidDataException("release.json contains an invalid package name.");
+                }
+                using var stream = File.OpenRead(Path.Combine(folder, name));
+                if (stream.Length != package.GetProperty("size").GetInt64()
+                    || !string.Equals(Convert.ToHexStringLower(SHA256.HashData(stream)), package.GetProperty("sha256").GetString(),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException($"{name} does not match release.json.");
+                }
+            }
+        }
+        Console.Write(Encoding.UTF8.GetString(data));
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException or JsonException
+        or KeyNotFoundException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Cannot verify release {version}: {ex.Message}");
+        return 1;
+    }
+}
+
+static bool HasValidSignature(byte[] data, byte[] proof, string trustedKeys) =>
+    trustedKeys.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(candidate =>
+    {
+        try
+        {
+            using var publicKey = ECDsa.Create();
+            publicKey.ImportSubjectPublicKeyInfo(Convert.FromBase64String(candidate), out _);
+            return publicKey.VerifyData(data, proof, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+        }
+        catch (Exception ex) when (ex is CryptographicException or FormatException)
+        {
+            return false;
+        }
+    });
+
+static FileStream CreatePrivateKey(string path)
+{
+    if (OperatingSystem.IsWindows())
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        var owner = identity.User ?? throw new InvalidOperationException("Cannot determine the current Windows user.");
+        var security = new FileSecurity();
+        security.SetOwner(owner);
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.AddAccessRule(new FileSystemAccessRule(owner, FileSystemRights.FullControl, AccessControlType.Allow));
+        return new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.FullControl, FileShare.None, 4096,
+            FileOptions.None, security);
+    }
+    return new FileStream(path, new FileStreamOptions
+    {
+        Mode = FileMode.CreateNew,
+        Access = FileAccess.Write,
+        Share = FileShare.None,
+        UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+    });
+}

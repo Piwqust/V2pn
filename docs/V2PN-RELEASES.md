@@ -125,7 +125,7 @@ The whole script is inside a `main` function: if the download breaks off halfway
 
 `ArchiveBinariesDependOnPath: true` in the manifest keeps winget from starting V2pn through a link in another folder: the exe needs its DLLs next to it. It puts that folder on the PATH instead, so the two commands the manifest declares, `v2pn` and `v2pnctl`, work as they are named there.
 
-The installer (`V2pn-windows-<arch>-setup.exe`) also adds its folder to the user's PATH (`HKCU\Environment`, no administrator rights) for `v2pnctl`, and its uninstall takes it off; `install.ps1` and the portable zip do not.
+The Windows installer (`V2pn-windows-<arch>-setup.exe`) and `install.ps1` add the installation folder to the user's PATH (`HKCU\Environment`, no administrator rights) for `v2pnctl`. The Windows uninstaller removes that entry. For a portable zip, run `v2pnctl.exe` from the extracted folder.
 
 The first submission is made by hand, once a release with all of this is published:
 
@@ -159,7 +159,7 @@ To set up the tap: create the public repository `Piwqust/homebrew-tap` and put `
 Installing changes that are not in a release yet needs neither a release nor a sandbox. The installed V2pn does it itself (Windows only).
 
 1. Updates → "Developer mode" → "Choose…" → the repository folder that holds `tools/release.ps1`.
-2. "Build and install". V2pn runs `tools/release.ps1 -UpdateOnly -NoCores -NoManifest` for its own architecture. It builds the working tree as it is, uncommitted changes included. The connection keeps working during the build, and the window can be closed. It needs the .NET 10 SDK, like any build: 10.0.400 or newer, as `global.json` asks.
+2. "Build and install". V2pn runs `tools/release.ps1 -Version <local-version> -Arch <arch> -NoCores -UpdateOnly -OutDir <folder>`. It builds the working tree as it is, uncommitted changes included. The connection keeps working during the build, and the window can be closed. It needs .NET SDK 10.0.400 or newer, as specified in `global.json`.
 3. When the build is ready, V2pn installs it through AmazTool: a restart of a few seconds, and a rollback if the new version does not start. The build and install logs are in `guiTemps/V2pnDevBuild/` (`build.log`, `update.log`); the "Log" button opens the right one.
 
 The version of such a build is the next patch with a timestamp: `1.0.1-local.202611141320`. So:
@@ -169,7 +169,7 @@ The version of such a build is the next patch with a timestamp: `1.0.1-local.202
 - when the real 1.0.1 comes out, it replaces the local build by itself, as a normal update;
 - "Back to the release" downloads the latest published release, checks its signature and installs it, even though its number is lower. Only on that button: V2pn never moves to an older version on its own.
 
-For a local build the Updates window shows the commit it was built from, and a note if the tree had uncommitted changes. It has no manifest and no signature: the package was built on this computer and installed right away, it never travels over the network.
+For a local build the Updates window shows the source commit and flags any uncommitted changes. The script signs the manifest on this computer with `~/.v2pn/release-signing-key.pem` or the key supplied by `V2PN_SIGNING_KEY`. AmazTool verifies the signature before installing the local package. For V2pn 1.5.0 the script also supports the older `-NoManifest` invocation and copies the signed manifest next to the package where that version expects it.
 
 ## The signing key
 
@@ -177,7 +177,7 @@ Created on 13 November 2026 and kept outside the repository: `~/.v2pn/release-si
 
 - **Make a copy of the key** in a password manager or on a separate drive. Without it no update can be released that the installed copies will accept.
 - Never send it to anyone or put it in the repository. `.gitignore` keeps `*.pem` out.
-- By default the key stays on your computer only: GitHub builds the packages, and `tools/sign-release.ps1` signs them on your machine. If you want GitHub to sign by itself, put the key in the `V2PN_SIGNING_KEY` secret of the `release` environment.
+- By default GitHub builds the packages and `tools/sign-release.ps1` signs them and publishes the partner files to the draft using the keys on your computer. To sign in CI, configure `V2PN_SIGNING_KEY` and `V2PN_PARTNER_ROOT_KEY` in the `release` environment.
 
 To replace the key:
 
@@ -223,7 +223,7 @@ You need: the `Piwqust/V2pn` repository on GitHub with the main branch `v2pn`, a
 
 5. Open the draft on GitHub, check the files and publish it (the Publish button or the command the script printed). Until the release is published, installed copies do not see it. A published release cannot be changed: it takes a new version.
 
-If the key is in the `V2PN_SIGNING_KEY` secret of the `release` environment, step 4 happens by itself: the workflow signs the manifest and creates the draft. The key is then kept on GitHub; turn on required approval for that environment.
+When both `V2PN_SIGNING_KEY` and `V2PN_PARTNER_ROOT_KEY` are set in the `release` environment, the workflow signs the manifest, publishes the partner files and prepares the draft in step 4. Require a reviewer for that environment when storing the keys on GitHub.
 
 ### A beta first
 

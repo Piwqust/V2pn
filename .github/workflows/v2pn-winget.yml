@@ -25,6 +25,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
       - name: Write and submit the manifest
         shell: pwsh
         env:
@@ -41,7 +46,8 @@ jobs:
             exit 0
           }
           ./tools/winget-manifest.ps1 -Version $version
-          winget validate --manifest "dist/winget/$version" 2>$null
+          winget validate --manifest "dist/winget/$version"
+          if ($LASTEXITCODE -ne 0) { throw "winget validate failed with exit code $LASTEXITCODE." }
           # wingetcreate gets WINGET_TOKEN, so it is a fixed release checked by its hash, never
           # whatever aka.ms/wingetcreate/latest points at today. To move to a newer one, take the
           # hash from its release page (or Get-FileHash) and change both lines.

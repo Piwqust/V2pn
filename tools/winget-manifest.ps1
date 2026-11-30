@@ -39,20 +39,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot '_common.ps1')
 if (-not $OutDir) { $OutDir = Join-Path $repo "dist/winget/$Version" }
 $id = 'Piwqust.V2pn'
 $schema = '1.10.0'
 $releases = "https://github.com/$Repository/releases"
 
-if ($From) {
-    $manifest = Get-Content (Join-Path $From 'release.json') -Raw | ConvertFrom-Json
-}
-else {
-    $content = (Invoke-WebRequest -UseBasicParsing -Uri "$releases/download/v$Version/release.json").Content
-    if ($content -is [byte[]]) { $content = [Text.Encoding]::UTF8.GetString($content) }
-    $manifest = $content | ConvertFrom-Json
-}
-if ($manifest.version -ne $Version) { throw "release.json is for $($manifest.version), not $Version." }
+$manifest = Read-VerifiedReleaseManifest -Version $Version -From $From -Uri "$releases/download/v$Version"
 
 $installers = foreach ($arch in 'x64', 'arm64') {
     $name = "V2pn-windows-$arch.zip"

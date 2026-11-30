@@ -71,6 +71,10 @@ jobs:
           dotnet build v2rayN/v2rayN.Desktop/v2rayN.Desktop.csproj -c Release -v q -nologo
           dotnet build v2rayN/V2pnCtl/V2pnCtl.csproj -c Release -v q -nologo
 
+      - name: Build the Windows installer
+        if: runner.os == 'Windows'
+        run: dotnet build v2rayN/V2pnSetup/V2pnSetup.csproj -c Release -v q -nologo
+
   hub:
     name: Hub tests and its C# fixture
     runs-on: ubuntu-latest

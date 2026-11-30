@@ -5,7 +5,7 @@
 # Downloads the newest release, checks the signature of its list of files (release.json.sig, made
 # with V2pn's release key, whose public half is built into this script) and then the package against
 # that list (size and SHA-256), unpacks it to %LOCALAPPDATA%\Programs\V2pn, adds Start menu and
-# desktop shortcuts and starts V2pn. At that first start V2pn moves over a v2rayN with servers found on this computer:
+# desktop shortcuts, puts v2pnctl on the user's PATH and starts V2pn. At that first start V2pn moves over a v2rayN with servers found on this computer:
 # servers, subscriptions, routing and settings. v2rayN is closed and stops starting with Windows;
 # its own files are left as they are.
 #
@@ -298,6 +298,39 @@
         }
     }
 
+    function Add-InstallPath {
+        $folder = (Resolve-Path -LiteralPath $dir).ProviderPath.TrimEnd('\', '/')
+        $registry = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+        try {
+            $path = [string]$registry.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+            $present = $path.Split(';') | Where-Object {
+                [Environment]::ExpandEnvironmentVariables($_.Trim().Trim('"')).TrimEnd('\', '/') -eq $folder
+            } | Select-Object -First 1
+            if (-not $present) {
+                if ($path -and -not $path.EndsWith(';')) { $path += ';' }
+                $registry.SetValue('Path', ($path + $folder), 'ExpandString')
+                if (-not ('V2pnInstallerEnvironment' -as [type])) {
+                    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class V2pnInstallerEnvironment {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam,
+        string lParam, uint flags, uint timeout, out IntPtr result);
+}
+'@
+                }
+                $result = [IntPtr]::Zero
+                [void][V2pnInstallerEnvironment]::SendMessageTimeout([IntPtr]0xffff, 0x001a,
+                    [IntPtr]::Zero, 'Environment', 2, 1000, [ref]$result)
+            }
+        }
+        finally { $registry.Dispose() }
+
+        $present = $env:Path -split ';' | Where-Object { $_.Trim().Trim('"').TrimEnd('\', '/') -eq $folder } | Select-Object -First 1
+        if (-not $present) { $env:Path = ($env:Path, $folder | Where-Object { $_ }) -join ';' }
+    }
+
     # Unpacks straight into the install folder, V2pn.exe last: until it is there, an install cut
     # short is not taken for a finished one by the next run.
     function Install-Package([string]$zip, [string]$into) {
@@ -319,6 +352,7 @@
                 if (-not $target.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw "The package has a file outside its folder: $($f.FullName)" }
                 [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
                 Show-Progress 'Install' ($done / [Math]::Max(1, $total)) ('{0}/{1} files  {2}' -f $count, $files.Count, $f.Name) ('{0}/{1}' -f $count, $files.Count)
+                $ui.installed = $true
                 [IO.Compression.ZipFileExtensions]::ExtractToFile($f, $target, $true)
                 $done += $f.Length
                 $count++
@@ -338,6 +372,9 @@
         Show-Header
 
         if (Test-Path $exe) {
+            $ui.installed = $true
+            $ui.step = 'PATH'
+            Add-InstallPath
             $have = ''
             try { $have = ' ' + ([string]((Get-Item $exe).VersionInfo.ProductVersion) -split '\+')[0] } catch { }
             Step 'Installed' @("V2pn$have is already in ", '', $dir, 'bold')
@@ -395,9 +432,11 @@
 
         $ui.step = 'Install'
         $put = Install-Package $zip $dir
-        $ui.installed = $true
         $what = if ($put.cores.Count) { 'V2pn with ' + (Words $put.cores) } else { 'V2pn' }
         Step 'Install' @($what, '', "   $($put.count) files, $(MB $put.size)", 'dim')
+
+        $ui.step = 'PATH'
+        Add-InstallPath
 
         if ($env:V2PN_NO_SHORTCUTS) { Skip 'Shortcuts' 'none (V2PN_NO_SHORTCUTS)' }
         else {
@@ -429,15 +468,22 @@
         Start-V2pn
     }
     catch {
-        if (-not $live) { throw }
+        $global:LASTEXITCODE = 1
         $problem = $_.Exception
         while ($problem.InnerException) { $problem = $problem.InnerException }
-        Say @('   ', '', $g.bad, 'bad', " $($ui.step.PadRight(11))", '', $problem.Message, 'bad')
-        Say
-        if (-not $ui.installed) {
-            Say @('   Nothing was installed. Run the command again, or download V2pn from ', 'dim', "$source/latest", 'link')
-            Say
+        if (-not $live -and $Host.Name -eq 'ConsoleHost') {
+            [Console]::Error.WriteLine(('{0}: {1}' -f $ui.step, $problem.Message))
         }
+        else {
+            Say @('   ', '', $g.bad, 'bad', " $($ui.step.PadRight(11))", '', $problem.Message, 'bad')
+            Say
+            if (-not $ui.installed) {
+                Say @('   Nothing was installed. Run the command again, or download V2pn from ', 'dim', "$source/latest", 'link')
+                Say
+            }
+        }
+        if ($PSCommandPath) { exit 1 }
+        return
     }
     finally {
         if ($live) {

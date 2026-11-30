@@ -19,11 +19,13 @@ public static class V2pnSudo
             .Where(kv => kv.Value.IsNotEmpty())
             .Select(kv => $"{kv.Key}={kv.Value.AppendQuotes()}")
             .ToList();
-        // -S: the password comes on the input; --: nothing after it is read as sudo's own option.
-        return env.Count > 0 ? $"-S -- env {string.Join(" ", env)} {command}" : $"-S -- {command}";
+        // Even if sudo requires no password, the core starts with stdin closed to the password pipe.
+        var prefix = $"-k -S -- {Bash} -c \"exec \\\"$@\\\" </dev/null\" v2pn-sudo";
+        return env.Count > 0 ? $"{prefix} /usr/bin/env {string.Join(" ", env)} {command}" : $"{prefix} {command}";
     }
 
     /// <summary>The arguments for <see cref="Sudo"/> that run <paramref name="script"/> as root on process <paramref name="pid"/>.</summary>
     public static List<string> KillArguments(string script, int pid) =>
-        ["-S", "--", Bash, "-c", script.Replace("\r\n", "\n"), "kill_as_sudo", pid.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+        ["-k", "-S", "--", Bash, "-c", "exec </dev/null\n" + script.Replace("\r\n", "\n"), "kill_as_sudo",
+            pid.ToString(System.Globalization.CultureInfo.InvariantCulture)];
 }

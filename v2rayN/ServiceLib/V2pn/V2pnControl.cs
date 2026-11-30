@@ -71,7 +71,7 @@ public interface IV2pnControlApp
 
     Task<V2pnControlResult> ConnectAsync(V2pnControlText t);
 
-    Task<V2pnControlResult> DisconnectAsync(V2pnControlText t);
+    Task<V2pnControlResult> DisconnectAsync(bool confirmed, V2pnControlText t);
 
     Task<V2pnControlResult> UseAsync(string? server, bool fastest, string? country, V2pnControlText t);
 
@@ -122,7 +122,7 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
 
     // One change at a time: from the terminal, an assistant, and the revert itself.
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private Pending? _pending;
+    private volatile Pending? _pending;
 
     /// <summary>How long a change waits for the connection to settle (the core up, the check done) before answering.</summary>
     public TimeSpan SettleTimeout { get; init; } = TimeSpan.FromSeconds(20);
@@ -145,6 +145,8 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
 
     public async Task<V2pnControlAnswer> HandleAsync(V2pnControlRequest request)
     {
+        var command = V2pnControlProtocol.IsKnown(request.Command) ? request.Command : "(unknown command)";
+        var source = request.Source == V2pnControlProtocol.SourceMcp ? V2pnControlProtocol.SourceMcp : V2pnControlProtocol.SourceCli;
         V2pnControlAnswer answer;
         try
         {
@@ -152,18 +154,14 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
         }
         catch (Exception ex)
         {
-            log($"V2pn control: {request.Command} from {request.Source} failed: {ex.Message}");
+            log($"V2pn control: {command} from {source} failed: {ex.GetType().Name}");
             answer = V2pnControlAnswer.Failure(request.Id, V2pnControlProtocol.ErrFailed,
                 request.Text.T($"V2pn could not do it: {ex.Message}", $"V2pn не смог это сделать: {ex.Message}"));
         }
         // Every command reaches the log with its source, so a change nobody remembers making can be traced.
-        log($"V2pn control: {request.Source} {request.Command}{Describe(request.Args)}: {(answer.Ok ? "done" : answer.ErrorCode)}");
+        log($"V2pn control: {source} {command}: {(answer.Ok ? "done" : answer.ErrorCode)}");
         return answer;
     }
-
-    // The arguments a command takes are a server's name or id, a mode, a route, a country and a number: none secret.
-    private static string Describe(JsonObject args) => args.Count == 0 ? string.Empty
-        : " " + string.Join(", ", args.Select(a => $"{a.Key}={a.Value?.ToJsonString(V2pnControlProtocol.Compact)}"));
 
     private static string Unknown(V2pnControlRequest r) =>
         r.Text.T($"V2pn does not know the command {r.Command}.", $"V2pn не знает команду {r.Command}.");
@@ -232,7 +230,8 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
                 return await ChangeAsync(r, within, () => app.ConnectAsync(t), EV2pnControlNotice.Connected, settle: true);
 
             case V2pnControlProtocol.Disconnect:
-                return await ChangeAsync(r, within, () => app.DisconnectAsync(t), EV2pnControlNotice.Disconnected, settle: false);
+                var confirmed = V2pnControlJson.Bool(r.Args["confirm"]) == true;
+                return await ChangeAsync(r, within, () => app.DisconnectAsync(confirmed, t), EV2pnControlNotice.Disconnected, settle: false);
 
             case V2pnControlProtocol.Use:
                 var fastest = V2pnControlJson.Bool(r.Args["fastest"]) == true;
@@ -284,18 +283,22 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
         try
         {
             // Changes waiting together are put back together, to what was there before the first of them.
-            var before = _pending?.Before ?? await app.CaptureAsync();
+            var before = within.HasValue ? _pending?.Before ?? await app.CaptureAsync() : null;
             result = await change();
             if (!result.Ok)
             {
                 return V2pnControlAnswer.Failure(r.Id, result.Code ?? V2pnControlProtocol.ErrFailed, result.Message);
+            }
+            if (within == null)
+            {
+                _pending = null;
             }
             // How the change left the switches, before the core had its say.
             left = result.Changed ? await app.CaptureAsync() : null;
             // A change that changed nothing has nothing to put back, unless an earlier one waits.
             if (within is { } seconds && (result.Changed || _pending != null))
             {
-                _pending = new Pending(before, left ?? await app.CaptureAsync(), utcNow().AddSeconds(seconds), r.Source);
+                _pending = new Pending(before!, left ?? await app.CaptureAsync(), utcNow().AddSeconds(seconds), r.Source);
                 waiting = true;
             }
             if (result.Changed)

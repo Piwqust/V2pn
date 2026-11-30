@@ -336,24 +336,23 @@ public static class V2pnControlAddress
     /// <summary>The named pipe on Windows.</summary>
     public static string PipeName(string programFolder) => $"V2pn.control.{Key(programFolder)}";
 
-    /// <summary>
-    /// The socket on a Mac: in the user's own temporary folder, which only they can open. A socket's path may be at most
-    /// 104 bytes there, and the data folder in Library is often longer, so it does not live with the data.
-    /// </summary>
-    public static string SocketPath(string programFolder) => Path.Combine(UserTempFolder(), $"v2pn-{Key(programFolder)}.sock");
-
-    /// <summary>
-    /// The user's temporary folder as the system names it: on a Mac asked of the system itself, so V2pn (started by
-    /// launchd) and a terminal over ssh (which may not set TMPDIR) agree on it.
-    /// </summary>
-    public static string UserTempFolder()
+    /// <summary>The private runtime path shared by the app and CLI, independent of TMPDIR.</summary>
+    public static string? SocketPath(string programFolder)
     {
-        if (OperatingSystem.IsMacOS() && DarwinUserTempFolder() is { Length: > 0 } darwin)
+        if (OperatingSystem.IsLinux())
         {
-            return darwin;
+            var uid = EffectiveUid().ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var runtime = Path.Combine("/run/user", uid);
+            var privateDir = Directory.Exists(runtime) ? Path.Combine(runtime, "v2pn") : Path.Combine("/tmp", $"v2pn-{uid}");
+            return Path.Combine(privateDir, $"{Key(programFolder)}.sock");
         }
-        return Environment.GetEnvironmentVariable("TMPDIR") is { Length: > 0 } tmp ? tmp : Path.GetTempPath();
+        return OperatingSystem.IsMacOS() && DarwinUserTempFolder() is { Length: > 0 } darwin
+            ? Path.Combine(darwin, "v2pn", $"{Key(programFolder)}.sock")
+            : null;
     }
+
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "geteuid")]
+    internal static extern uint EffectiveUid();
 
     // _CS_DARWIN_USER_TEMP_DIR: the per-user folder under /var/folders that TMPDIR normally points to.
     private const int DarwinUserTempDir = 65537;

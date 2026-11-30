@@ -28,6 +28,9 @@
 	<!-- V2pn: the installer's stage/swap/rollback is covered by ServiceLib.Tests. -->
 	<ItemGroup>
 		<InternalsVisibleTo Include="ServiceLib.Tests" />
+		<Compile Include="..\ServiceLib\V2pn\V2pnManifest.cs" Link="Shared\V2pnManifest.cs" />
+		<Compile Include="..\ServiceLib\Models\Dto\SemanticVersion.cs" Link="Shared\SemanticVersion.cs" />
+		<Using Include="System.Text" />
 	</ItemGroup>
 
 	<Target Name="RemoveAotSatelliteOutputs" AfterTargets="ComputeFilesToPublish" Condition="'$(PublishAot)' == 'true'">

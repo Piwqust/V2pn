@@ -9,7 +9,7 @@ public class CoreAdminManager
     public static CoreAdminManager Instance => _instance.Value;
     private Config _config;
     private Func<bool, string, Task>? _updateFunc;
-    private int _linuxSudoPid = -1;
+    private readonly ConcurrentDictionary<int, ProcessService> _linuxSudoProcesses = new();
     private const string _tag = "CoreAdminHandler";
 
     public async Task Init(Config config, Func<bool, string, Task> updateFunc)
@@ -42,42 +42,49 @@ public class CoreAdminManager
             updateFunc: _updateFunc
         );
 
-        await procService.StartAsync(AppManager.Instance.LinuxSudoPwd);
-
-        if (procService is null or { HasExited: true })
+        try
         {
-            throw new Exception(ResUI.FailedToRunCore);
+            await procService.StartAsync(AppManager.Instance.LinuxSudoPwd);
+            if (procService.HasExited)
+            {
+                throw new Exception(ResUI.FailedToRunCore);
+            }
+            _linuxSudoProcesses[procService.Id] = procService;
+            return procService;
         }
-        _linuxSudoPid = procService.Id;
-
-        return procService;
+        catch
+        {
+            procService.Dispose();
+            throw;
+        }
     }
 
     public async Task KillProcessAsLinuxSudo()
     {
-        if (_linuxSudoPid < 0)
+        foreach (var (pid, process) in _linuxSudoProcesses.ToArray())
         {
-            return;
+            try
+            {
+                if (!process.HasExited)
+                {
+                    var shellFileName = Utils.IsMacOS() ? Global.KillAsSudoOSXShellFileName : Global.KillAsSudoLinuxShellFileName;
+                    var result = await Cli.Wrap(V2pnSudo.Sudo)
+                        .WithArguments(V2pnSudo.KillArguments(EmbedUtils.GetEmbedText(shellFileName), pid))
+                        .WithStandardInputPipe(PipeSource.FromString(AppManager.Instance.LinuxSudoPwd + "\n"))
+                        .ExecuteBufferedAsync();
+
+                    await UpdateFunc(false, result.StandardOutput);
+                }
+                _linuxSudoProcesses.TryRemove(KeyValuePair.Create(pid, process));
+            }
+            catch (InvalidOperationException) when (process.IsDisposed)
+            {
+                _linuxSudoProcesses.TryRemove(KeyValuePair.Create(pid, process));
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog(_tag, ex);
+            }
         }
-
-        try
-        {
-            var shellFileName = Utils.IsMacOS() ? Global.KillAsSudoOSXShellFileName : Global.KillAsSudoLinuxShellFileName;
-            // V2pn: the script goes to bash from memory (V2pnSudo); a file in V2pn's folder could be rewritten and run as root.
-            var result = await Cli.Wrap(V2pnSudo.Sudo)
-                .WithArguments(V2pnSudo.KillArguments(EmbedUtils.GetEmbedText(shellFileName), _linuxSudoPid))
-                .WithStandardInputPipe(PipeSource.FromString(AppManager.Instance.LinuxSudoPwd))
-                .ExecuteBufferedAsync();
-
-            await UpdateFunc(false, result.StandardOutput.ToString());
-
-            await Task.Delay(1000); // Wait for a second to ensure the process is killed
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog(_tag, ex);
-        }
-
-        _linuxSudoPid = -1;
     }
 }

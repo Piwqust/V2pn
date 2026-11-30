@@ -88,6 +88,7 @@ public sealed class V2pnPartners
     private V2pnPartnerIndex? _rootIndex;
     private V2pnPartnerIndex? _hubIndex;
     private V2pnPartnerIndex? _index;
+    private readonly Dictionary<V2pnPartnerSigner, (byte[] Json, string Signature)> _signedIndexes = [];
     // The source that served each signer's index: its packs are asked there first.
     private readonly ConcurrentDictionary<V2pnPartnerSigner, string> _servedBy = new();
     private DateTime _indexAsked = DateTime.MinValue;
@@ -198,8 +199,9 @@ public sealed class V2pnPartners
             }
             foreach (var file in new[] { V2pnPartnerTrust.IndexFile, HubIndexFile })
             {
-                var kept = V2pnPartnerTrust.ReadIndex(ReadOrNull(root, file, V2pnPartnerTrust.MaxIndexBytes),
-                    ReadTextOrNull(root, file + ".sig"), _rootKeys, _hubKeys, out var indexError);
+                var json = ReadOrNull(root, file, V2pnPartnerTrust.MaxIndexBytes);
+                var sig = ReadTextOrNull(root, file + ".sig");
+                var kept = V2pnPartnerTrust.ReadIndex(json, sig, _rootKeys, _hubKeys, out var indexError);
                 if (kept == null)
                 {
                     if (File.Exists(Path.Combine(root, file)))
@@ -211,6 +213,7 @@ public sealed class V2pnPartners
                 if (kept.Published >= (Kept(kept.Signer)?.Published ?? DateTimeOffset.MinValue))
                 {
                     SetKept(kept);
+                    _signedIndexes[kept.Signer] = (json!, sig!);
                 }
             }
             var index = _index = V2pnPartnerIndex.Merge(_hubIndex, _rootIndex);
@@ -364,6 +367,7 @@ public sealed class V2pnPartners
             await File.WriteAllBytesAsync(Path.Combine(root, file), json, cancellationToken);
             await File.WriteAllTextAsync(Path.Combine(root, file + ".sig"), sig, cancellationToken);
             SetKept(index);
+            _signedIndexes[signer] = (json, sig);
             _servedBy[signer] = source;
             Logging.SaveLog($"{Tag}: partner index from {HostOf(source)}, signed with the {signer.ToString().ToLowerInvariant()} key, published {index.Published:u}: {(index.Partners.Count == 0 ? "no partners" : string.Join(", ", index.Partners.Select(p => p.Id)))}");
         }
@@ -376,9 +380,18 @@ public sealed class V2pnPartners
         // The listings may have changed (grants, term, reviewed files, signer): the kept packs are read again under them.
         foreach (var kept in _partners.Values.Where(p => !_debugIds.ContainsKey(p.Id)).ToList())
         {
-            if (merged.Get(kept.Id) is { } listing && ReadFolder(kept.Folder, listing, out _) is { } again)
+            if (merged.Get(kept.Id) is not { } listing)
+            {
+                continue;
+            }
+            if (ReadFolder(kept.Folder, listing, out var error) is { } again)
             {
                 _partners[kept.Id] = again;
+            }
+            else
+            {
+                _partners.TryRemove(kept.Id, out _);
+                Logging.SaveLog($"{Tag}: {kept.Id} is no longer trusted: {error}");
             }
         }
         Changed?.Invoke();
@@ -432,6 +445,9 @@ public sealed class V2pnPartners
                     await File.WriteAllBytesAsync(Path.Combine(staging, name), content, cancellationToken);
                 }
                 await File.WriteAllBytesAsync(Path.Combine(staging, KeptZip), zip, cancellationToken);
+                var (index, signature) = _signedIndexes[listing.Signer];
+                await File.WriteAllBytesAsync(Path.Combine(staging, V2pnPartnerTrust.IndexFile), index, cancellationToken);
+                await File.WriteAllTextAsync(Path.Combine(staging, V2pnPartnerTrust.IndexFile + ".sig"), signature, cancellationToken);
                 pack = V2pnPartnerSlots.Fit(pack, name => files.GetValueOrDefault(name), out var notes);
                 _slotNotes[listing.Id] = notes;
                 var features = ReadFeatures(listing, pack, name => files.GetValueOrDefault(name));
@@ -598,8 +614,8 @@ public sealed class V2pnPartners
 
     /// <summary>
     /// The partner kept in <paramref name="dir"/>, checked again from its files under <paramref name="listing"/>: the kept zip
-    /// must unpack as a downloaded one does and every file beside it must be the zip's. A zip older than the listing's (its
-    /// download failed so far) still counts: the owner approved it when it was taken. Null with the reason when anything fails.
+    /// must unpack as a downloaded one does and every extracted file must match. An older zip needs its own signed
+    /// index; permissions and reviewed features still come from the current listing.
     /// </summary>
     public V2pnPartner? ReadFolder(string dir, V2pnPartnerListing listing, out string error)
     {
@@ -616,8 +632,19 @@ public sealed class V2pnPartners
                 error = "The kept pack is missing.";
                 return null;
             }
-            var kept = listing with { Zip = listing.Zip with { Size = zip.LongLength, Sha256 = Convert.ToHexStringLower(SHA256.HashData(zip)) } };
+            var kept = listing;
             var pack = V2pnPartnerTrust.Unpack(zip, kept, out var files, out error);
+            if (pack == null)
+            {
+                var file = V2pnPartnerTrust.IndexFile;
+                var signed = V2pnPartnerTrust.ReadIndex(ReadOrNull(dir, file, V2pnPartnerTrust.MaxIndexBytes),
+                    ReadTextOrNull(dir, file + ".sig"), _rootKeys, _hubKeys, out _);
+                if (signed?.Get(listing.Id) is { } previous && previous.Signer == listing.Signer && previous.Zip != listing.Zip)
+                {
+                    kept = listing with { Zip = previous.Zip };
+                    pack = V2pnPartnerTrust.Unpack(zip, kept, out files, out error);
+                }
+            }
             if (pack == null)
             {
                 return null;

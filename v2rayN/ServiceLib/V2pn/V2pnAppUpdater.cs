@@ -206,27 +206,39 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
     /// </summary>
     public async Task<bool> InstallAsync()
     {
-        var pending = ByWinGet ? null : FindPending();
-        if (pending == null)
+        await _gate.WaitAsync();
+        try
         {
-            return false;
+            var pending = ByWinGet ? null : FindPending();
+            if (pending == null)
+            {
+                return false;
+            }
+            var (version, file) = pending.Value;
+            if (new SemanticVersion(version) <= new SemanticVersion(CurrentVersion))
+            {
+                Fail($"V2pn {version} is not newer than installed V2pn {CurrentVersion}.");
+                return false;
+            }
+            var expected = PendingPackage(file, version);
+            if (expected == null || !V2pnInfo.VerifyPackage(file, expected, out _))
+            {
+                DeletePackage(file);
+                Fail("The downloaded package is damaged.", download: true);
+                _ = V2pnUpdateReport.SendAsync(ConfigTextHandler.Config, CurrentVersion, version, "verify", expected == null ? "no_manifest" : "damaged");
+                return false;
+            }
+            return await StartInstallerAsync(file, version, Fail);
         }
-        var (version, file) = pending.Value;
-        var expected = PendingPackage(file, version);
-        if (expected == null || !V2pnInfo.VerifyPackage(file, expected, out var error))
+        finally
         {
-            DeletePackage(file);
-            Fail("The downloaded package is damaged.", download: true);
-            _ = V2pnUpdateReport.SendAsync(ConfigTextHandler.Config, CurrentVersion, version, "verify", expected == null ? "no_manifest" : "damaged");
-            return false;
+            _gate.Release();
         }
-        return await StartInstallerAsync(file, version, Fail);
     }
 
     /// <summary>
-    /// Leaves a build made by the developer mode for the newest published release, even though that
-    /// release has a lower version number: downloads it, checks it against the signed manifest and
-    /// installs it. Returns false, with the reason in <see cref="Error"/>, when that did not happen.
+    /// Leaves a build made by the developer mode for a newer published release.
+    /// Returns false, with the reason in <see cref="Error"/>, when that did not happen.
     /// </summary>
     public async Task<bool> ReturnToReleaseAsync()
     {
@@ -365,12 +377,17 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
                     continue;
                 }
                 var signature = await V2pnHttp.GetAsync(url + V2pnInfo.SignatureSuffix, route, 4096, cancellationToken, limits: limits);
-                var signatureText = signature.Ok ? Encoding.ASCII.GetString(signature.Body!) : null;
+                if (!signature.Ok)
+                {
+                    yield return (null, false, $"{host}: could not read the release signature: {signature.Error}");
+                    continue;
+                }
+                var signatureText = Encoding.ASCII.GetString(signature.Body!);
                 var manifest = V2pnManifest.ReadVerified(json.Body, signatureText, Settings.Keys, out var why);
                 // Not worth asking the same source another way: it answered, with a release or with something that is not one.
                 yield return manifest == null
                     ? (null, false, $"{host}: {why}")
-                    : (new Release(source, viaProxy, manifest, json.Body!, signatureText!), false, null);
+                    : (new Release(source, viaProxy, manifest, json.Body!, signatureText), false, null);
                 break;
             }
         }
@@ -538,7 +555,7 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
             }
             // On Windows AmazTool cannot delete its own previous file while it runs.
             var leftover = Path.Combine(Utils.GetBaseDirectory(), ".v2pn-update");
-            if (Directory.Exists(leftover))
+            if (Directory.Exists(leftover) && !File.Exists(Path.Combine(leftover, "recovery")))
             {
                 Directory.Delete(leftover, true);
             }

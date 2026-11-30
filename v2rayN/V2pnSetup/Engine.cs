@@ -170,7 +170,22 @@ namespace V2pnSetup
 
         private static string Strip(string line) => line.Length > 26 && char.IsDigit(line[0]) ? line.Substring(26) : line;
 
-        private static string Quote(string value) => "\"" + value + "\"";
+        internal static string Quote(string value)
+        {
+            var quoted = new System.Text.StringBuilder().Append('"');
+            var backslashes = 0;
+            foreach (var c in value)
+            {
+                if (c == '\\')
+                {
+                    backslashes++;
+                    continue;
+                }
+                quoted.Append('\\', c == '"' ? 2 * backslashes + 1 : backslashes).Append(c);
+                backslashes = 0;
+            }
+            return quoted.Append('\\', 2 * backslashes).Append('"').ToString();
+        }
 
         private static void Cleanup(string work)
         {

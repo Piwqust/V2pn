@@ -170,31 +170,43 @@ public static class V2pnControlData
         code is { Length: 2 } && code.All(char.IsAsciiLetter) ? code.ToUpperInvariant() : null;
 
     /// <summary>
-    /// The name to show for a server: its remark without flag emoji. A remark that repeats the address, the user id or
-    /// the password gets them cut out; a server with no remark is named by its protocol, never by its address.
+    /// The remark with flag emoji and connection details removed, or a name based on the protocol.
     /// </summary>
     public static string ServerName(ProfileItem server)
     {
         var name = StripFlags(server.Remarks);
-        foreach (var secret in new[] { server.Address, server.Password, server.Username })
+        var transport = server.GetTransportExtra();
+#pragma warning disable CS0618 // Older profiles still use the legacy transport fields.
+        string?[] secrets =
+        [
+            server.Address, server.Password, server.Username, server.Sni, server.PublicKey, server.ShortId,
+            server.RequestHost, server.Path, transport.Host, transport.Path, transport.GrpcAuthority,
+            transport.GrpcServiceName, transport.KcpSeed, server.Port > 0 ? server.Port.ToString(CultureInfo.InvariantCulture) : null,
+        ];
+#pragma warning restore CS0618
+        foreach (var secret in secrets.Where(s => !string.IsNullOrEmpty(s)).OrderByDescending(s => s!.Length))
         {
-            if (secret is { Length: >= 4 } && name.Contains(secret, StringComparison.OrdinalIgnoreCase))
-            {
-                name = name.Replace(secret, "…", StringComparison.OrdinalIgnoreCase);
-            }
+            name = name.Replace(secret!, "…", StringComparison.OrdinalIgnoreCase);
         }
         name = name.Trim();
         return name.Length == 0 || name == "…" ? $"{server.ConfigType} server" : name;
     }
 
+    private static readonly Regex BareUrl = new(
+        @"(?<![\p{L}\p{N}-])(?:(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}|(?:[0-9]{1,3}\.){3}[0-9]{1,3}|\[[0-9a-f:.]*:[0-9a-f:.]*\]|localhost(?=[:/]))(?![\p{L}\p{N}-])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     /// <summary>A subscription's name: the person's or the provider's, never its link; "Subscription 2" when there is neither.</summary>
     public static string SubName(SubItem sub, SubInfoItem? info, int index)
     {
+        var url = sub.Url?.Trim();
+        var scheme = url?.IndexOf("://", StringComparison.Ordinal) ?? -1;
+        var bareUrl = scheme >= 0 ? url![(scheme + 3)..] : url;
         foreach (var candidate in new[] { sub.Remarks, info?.PanelName })
         {
             var name = candidate?.Trim();
-            if (name.IsNullOrEmpty() || name.Contains("://", StringComparison.Ordinal)
-                || (sub.Url is { Length: >= 8 } url && name.Contains(url, StringComparison.OrdinalIgnoreCase)))
+            if (string.IsNullOrEmpty(name) || name.Contains("://", StringComparison.Ordinal) || BareUrl.IsMatch(name)
+                || (!string.IsNullOrEmpty(bareUrl) && name.Contains(bareUrl, StringComparison.OrdinalIgnoreCase)))
             {
                 continue;
             }

@@ -136,7 +136,7 @@ public class V2pnAppUpdaterTests
     }
 
     [Test]
-    public async Task LocalBuild_GoesBackToTheReleaseOnlyWhenAsked()
+    public async Task LocalBuild_RefusesToInstallAnOlderReleaseEvenWhenRequested()
     {
         await using var server = Serve("1.0.0");
         TrustAs(LocalBuild, server.Source);
@@ -147,6 +147,8 @@ public class V2pnAppUpdaterTests
         await File.Exists(Path.Combine(PendingDir, "V2pn-1.0.0.zip")).Should().BeTrue();
         // Downloaded for that request only: the next start does not install it by itself.
         await Updater.FindPending().HasValue.Should().BeFalse();
+        await (await Updater.ReturnToReleaseAsync()).Should().BeFalse();
+        await Updater.Error.Should().Contain("not newer");
     }
 
     [Test]

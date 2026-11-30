@@ -442,6 +442,11 @@ public class V2pnPartnerTests
             await (again.Get("configra") != null).Should().BeTrue();
             await again.ReadFolder(Path.Combine(root, "configra"), again.Index!.Get("configra")!, out var error)!.Id.Should().BeEqualTo("configra");
             await error.Should().BeEqualTo(string.Empty);
+
+            var dir = Path.Combine(root, "configra");
+            // ZIP readers still extract the same files after a trailing byte. Only the signed digest detects the change.
+            await File.WriteAllBytesAsync(Path.Combine(dir, "pack.zip"), [.. zip, (byte)0]);
+            await again.ReadFolder(dir, again.Index.Get("configra")!, out _).Should().BeNull();
         }
         finally
         {
@@ -800,6 +805,10 @@ public class V2pnPartnerTests
             await manager.Get("configra")!.Pack.Accent.Should().BeEqualTo("#FF7A2F");
             await manager.ErrorFor("configra")!.Contains("not the one").Should().BeTrue();
             await File.Exists(Path.Combine(root, "configra", "logo.png")).Should().BeTrue();
+
+            var again = p.Manager(site, root, [Sub]);
+            await again.LoadAsync();
+            await again.Get("configra")!.Pack.Accent.Should().BeEqualTo("#FF7A2F");
 
             // Once the right zip is there, the new pack replaces the old one.
             site.Put("partner-configra.zip", next);

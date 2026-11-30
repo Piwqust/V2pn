@@ -50,9 +50,7 @@ public sealed class V2pnLocks
 
     private volatile IReadOnlyDictionary<string, V2pnLockState> _bySub = new Dictionary<string, V2pnLockState>();
     private volatile IReadOnlyDictionary<string, V2pnPartner> _partnerBySub = new Dictionary<string, V2pnPartner>();
-    private int _refreshing;
-    // Every request counts: one that comes while a refresh runs is never lost, as a flag set after the loop read it was.
-    private int _requests;
+    private readonly SemaphoreSlim _refreshGate = new(1, 1);
 
     /// <summary>Raised after the partners of the subscriptions or what they closed changed. May come from any thread.</summary>
     public event Action? Changed;
@@ -159,8 +157,12 @@ public sealed class V2pnLocks
     /// </summary>
     public async Task StripFromBackupAsync(string dbFile)
     {
-        await RefreshAsync();
-        var closed = _bySub.Where(kv => kv.Value.Any).ToList();
+        var closed = await RefreshLocksAsync();
+        StripBackup(dbFile, closed);
+    }
+
+    internal static void StripBackup(string dbFile, IReadOnlyDictionary<string, V2pnLockState> closed)
+    {
         if (closed.Count == 0 || !File.Exists(dbFile))
         {
             return;
@@ -177,63 +179,57 @@ public sealed class V2pnLocks
                 }
             }
         });
+        db.Execute("VACUUM");
     }
 
     public async Task RefreshAsync()
     {
-        Interlocked.Increment(ref _requests);
-        if (Interlocked.Exchange(ref _refreshing, 1) == 1)
-        {
-            return;
-        }
-        var seen = 0;
         try
         {
-            do
-            {
-                seen = Volatile.Read(ref _requests);
-                await SubInfoManager.Instance.LoadAsync();
-                await V2pnPartners.Instance.LoadAsync();
-                var subs = await ConfigDbQuery.SubItems() ?? [];
-                var map = new Dictionary<string, V2pnLockState>(StringComparer.Ordinal);
-                var partners = new Dictionary<string, V2pnPartner>(StringComparer.Ordinal);
-                foreach (var sub in subs.Where(s => s.Id.IsNotEmpty()))
-                {
-                    var partner = V2pnPartners.Instance.ForSubscription(sub);
-                    if (partner != null)
-                    {
-                        partners[sub.Id] = partner;
-                    }
-                    var state = V2pnLockState.For(partner, SubInfoManager.Instance.Get(sub.Id));
-                    if (state.Any)
-                    {
-                        map[sub.Id] = state;
-                    }
-                }
-                var changed = map.Count != _bySub.Count || map.Any(kv => !_bySub.TryGetValue(kv.Key, out var old) || old != kv.Value)
-                    || partners.Count != _partnerBySub.Count || partners.Any(kv => !_partnerBySub.TryGetValue(kv.Key, out var old) || !ReferenceEquals(old, kv.Value));
-                _bySub = map;
-                _partnerBySub = partners;
-                if (changed)
-                {
-                    Changed?.Invoke();
-                }
-            }
-            while (Volatile.Read(ref _requests) != seen);
+            await RefreshLocksAsync();
         }
         catch (Exception ex)
         {
             Logging.SaveLog(nameof(V2pnLocks), ex);
         }
+    }
+
+    private async Task<IReadOnlyDictionary<string, V2pnLockState>> RefreshLocksAsync()
+    {
+        await _refreshGate.WaitAsync();
+        try
+        {
+            await SubInfoManager.Instance.LoadAsync();
+            await V2pnPartners.Instance.LoadAsync();
+            var subs = await ConfigDbQuery.SubItems() ?? [];
+            var map = new Dictionary<string, V2pnLockState>(StringComparer.Ordinal);
+            var partners = new Dictionary<string, V2pnPartner>(StringComparer.Ordinal);
+            foreach (var sub in subs.Where(s => s.Id.IsNotEmpty()))
+            {
+                var partner = V2pnPartners.Instance.ForSubscription(sub);
+                if (partner != null)
+                {
+                    partners[sub.Id] = partner;
+                }
+                var state = V2pnLockState.For(partner, SubInfoManager.Instance.Get(sub.Id));
+                if (state.Any)
+                {
+                    map[sub.Id] = state;
+                }
+            }
+            var changed = map.Count != _bySub.Count || map.Any(kv => !_bySub.TryGetValue(kv.Key, out var old) || old != kv.Value)
+                || partners.Count != _partnerBySub.Count || partners.Any(kv => !_partnerBySub.TryGetValue(kv.Key, out var old) || !ReferenceEquals(old, kv.Value));
+            _bySub = map;
+            _partnerBySub = partners;
+            if (changed)
+            {
+                Changed?.Invoke();
+            }
+            return map;
+        }
         finally
         {
-            Volatile.Write(ref _refreshing, 0);
-        }
-        // A request counted after the last look but before the flag went down found the refresh still running and
-        // left it to this one: run once more for it.
-        if (Volatile.Read(ref _requests) != seen)
-        {
-            await RefreshAsync();
+            _refreshGate.Release();
         }
     }
 }

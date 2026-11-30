@@ -67,7 +67,7 @@ public static class V2pnControlCli
 
         Changing (Settings > General > Control from the command line and AI > Control):
           connect                        Connect with the chosen server, mode and route
-          disconnect                     Disconnect
+          disconnect [--confirm]         Disconnect. --confirm is required when the Kill Switch is enabled
           use <name or id>               Choose a server; a connected V2pn switches to it at once
           use --fastest [--country XX]   Test the servers and choose the quickest
           mode proxy|vpn                 Proxy mode or VPN mode
@@ -108,7 +108,7 @@ public static class V2pnControlCli
 
         Изменение (Настройки → Общие → «Управление из командной строки и ИИ» → «Управление»):
           connect                        Подключиться с выбранными сервером, режимом и маршрутом
-          disconnect                     Отключиться
+          disconnect [--confirm]         Отключиться. При включённом Kill Switch нужен --confirm
           use <название или id>          Выбрать сервер; подключённый V2pn сразу переключится на него
           use --fastest [--country XX]   Проверить серверы и выбрать самый быстрый
           mode proxy|vpn                 Режим прокси или режим VPN
@@ -144,6 +144,7 @@ public static class V2pnControlCli
         string? instance = null;
         string? country = null;
         int? confirmWithin = null;
+        var confirm = false;
         var json = false;
         var fastest = false;
         var words = new List<string>();
@@ -201,6 +202,10 @@ public static class V2pnControlCli
                     }
                     break;
 
+                case "--confirm" when inline == null:
+                    confirm = true;
+                    break;
+
                 case "--confirm-within":
                     if (!int.TryParse(Value(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)
                         || seconds < V2pnControlProtocol.MinConfirmWithin || seconds > V2pnControlProtocol.MaxConfirmWithin)
@@ -246,6 +251,11 @@ public static class V2pnControlCli
         {
             error = t.T("--confirm-within goes only with connect, disconnect, use, mode and route.",
                 "--confirm-within работает только с connect, disconnect, use, mode и route.");
+            return Fail();
+        }
+        if (confirm && command != V2pnControlProtocol.Disconnect)
+        {
+            error = t.T("--confirm goes only with disconnect.", "--confirm работает только с disconnect.");
             return Fail();
         }
         if (fastest && command != V2pnControlProtocol.Use)
@@ -323,6 +333,10 @@ public static class V2pnControlCli
         if (confirmWithin is { } within)
         {
             args["confirmWithin"] = within;
+        }
+        if (confirm)
+        {
+            args["confirm"] = true;
         }
         return new V2pnCtlCommandLine(command, args, instance, json);
 

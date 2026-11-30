@@ -50,6 +50,7 @@ public class ProcessService : IDisposable
     public int Id => _process.Id;
     public IntPtr Handle => _process.Handle;
     public bool HasExited => _process.HasExited;
+    internal bool IsDisposed => _isDisposed;
 
     /// <summary>V2pn: a stop was asked for, so the exit that follows is not a crash.</summary>
     public bool StopRequested { get; private set; }
@@ -133,8 +134,8 @@ public class ProcessService : IDisposable
 
         if (_process.StartInfo.RedirectStandardInput)
         {
-            await Task.Delay(10);
-            await _process.StandardInput.WriteLineAsync(pwd);
+            using var input = _process.StandardInput;
+            await input.WriteLineAsync(pwd);
         }
     }
 

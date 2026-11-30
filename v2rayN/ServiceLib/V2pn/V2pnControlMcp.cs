@@ -92,7 +92,8 @@ public sealed class V2pnControlMcp(Func<string, JsonObject, Task<V2pnControlAnsw
             Schema(("route", Choice("ru-direct, blocked-only or all.", "ru-direct", "blocked-only", "all"))), ReadOnly: false, Destructive: false, Idempotent: true),
         new("v2pn_disconnect", "Disconnect V2pn",
             "Disconnects V2pn. This may cut off your own network. Reverts after 60 seconds unless v2pn_confirm is called.",
-            Schema(), ReadOnly: false, Destructive: true, Idempotent: true),
+            Schema(("confirm", new JsonObject { ["type"] = "boolean", ["description"] = "Set to true to release the block when the Kill Switch is enabled." })),
+            ReadOnly: false, Destructive: true, Idempotent: true),
         new("v2pn_confirm", "Keep the last change",
             "Keeps the last change made by these tools, so V2pn does not put it back. Call it once you have checked that the network still works.",
             Schema(), ReadOnly: false, Destructive: false, Idempotent: true),
@@ -234,6 +235,10 @@ public sealed class V2pnControlMcp(Func<string, JsonObject, Task<V2pnControlAnsw
                 return (V2pnControlProtocol.Connect, guarded);
 
             case "v2pn_disconnect":
+                if (V2pnControlJson.Bool(arguments["confirm"]) == true)
+                {
+                    guarded["confirm"] = true;
+                }
                 return (V2pnControlProtocol.Disconnect, guarded);
 
             case "v2pn_confirm":

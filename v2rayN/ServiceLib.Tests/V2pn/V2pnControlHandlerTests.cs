@@ -80,9 +80,15 @@ public class V2pnControlHandlerTests
             return Change(State with { Connected = true }, V2pnControlMessages.Connecting(t));
         }
 
-        public Task<V2pnControlResult> DisconnectAsync(V2pnControlText t)
+        public bool KillSwitchEnabled;
+
+        public Task<V2pnControlResult> DisconnectAsync(bool confirmed, V2pnControlText t)
         {
             AskedIn = t;
+            if (V2pnControlApp.DisconnectRefusal(confirmed, KillSwitchEnabled, t) is { } refusal)
+            {
+                return Task.FromResult(refusal);
+            }
             return Change(State with { Connected = false }, V2pnControlMessages.Disconnected(t));
         }
 
@@ -236,13 +242,49 @@ public class V2pnControlHandlerTests
         var (handler, app, _, log) = Make();
 
         await Send(handler, "disconnect", source: "mcp");
-        await Send(handler, "status");
+        await Send(handler, "status", new JsonObject { ["private"] = new string('x', 16_384) });
 
         await log.Any(l => l.Contains("mcp disconnect") && l.Contains("done")).Should().BeTrue();
         await log.Any(l => l.Contains("cli status")).Should().BeTrue();
+        await log.Any(l => l.Contains("private") || l.Length > 120).Should().BeFalse();
         await app.Notices.Count.Should().BeEqualTo(1);
         await app.Notices[0].Notice.Should().BeEqualTo(EV2pnControlNotice.Disconnected);
         await app.Notices[0].Source.Should().BeEqualTo("mcp");
+    }
+
+    [Test]
+    public async Task CliDisconnectWithTheKillSwitch_RequiresExplicitConfirmation()
+    {
+        var (handler, app, _, _) = Make();
+        app.KillSwitchEnabled = true;
+
+        var bare = V2pnControlCli.Parse(["disconnect"], out var bareError);
+        var denied = await Send(handler, bare.Command, bare.Args);
+        await bareError.Should().BeNull();
+        await denied.ErrorCode.Should().BeEqualTo(V2pnControlProtocol.ErrNeedsConfirmation);
+        await denied.ErrorMessage.Should().Contain("v2pnctl disconnect --confirm");
+        await app.State.Connected.Should().BeTrue();
+
+        var confirmed = V2pnControlCli.Parse(["disconnect", "--confirm"], out var confirmError);
+        var accepted = await Send(handler, confirmed.Command, confirmed.Args);
+        await confirmError.Should().BeNull();
+        await accepted.Ok.Should().BeTrue();
+        await app.State.Connected.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task AnOrdinaryChangeClearsThePendingRevert()
+    {
+        var (handler, app, clock, _) = Make();
+        await Send(handler, "disconnect", new JsonObject { ["confirmWithin"] = 30 });
+        await handler.Waiting.Should().BeTrue();
+
+        var answer = await Send(handler, "mode", new JsonObject { ["mode"] = "vpn" });
+        await answer.Ok.Should().BeTrue();
+        await handler.Waiting.Should().BeFalse();
+        clock.Advance(31);
+        await handler.TickAsync();
+        await app.Restored.Count.Should().BeEqualTo(0);
     }
 
     [Test]

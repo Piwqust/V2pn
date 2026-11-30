@@ -229,7 +229,7 @@ public class V2pnControlProtocolTests
                  {
                      "route everywhere", "mode tunnel", "use", "use x --fastest", "status --confirm-within 30",
                      "disconnect --confirm-within 2", "disconnect --confirm-within soon", "servers --country Germany",
-                     "connect now", "teleport", "status --verbose", "--instance",
+                     "connect now", "teleport", "status --verbose", "--instance", "status --confirm", "disconnect --confirm=false",
                  })
         {
             Parse(text, out var error);
@@ -248,6 +248,7 @@ public class V2pnControlProtocolTests
         await e2.Should().BeNull();
         await help.Command.Should().BeEqualTo(V2pnControlCli.Help);
         await V2pnControlCli.Usage().Should().Contain("--confirm-within");
+        await V2pnControlCli.Usage().Should().Contain("disconnect [--confirm]");
     }
 
     [Test]

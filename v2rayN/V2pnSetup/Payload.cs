@@ -101,7 +101,7 @@ namespace V2pnSetup
                 }
                 sha.TransformFinalBlock(new byte[0], 0, 0);
                 var hash = BitConverter.ToString(sha.Hash).Replace("-", string.Empty).ToLowerInvariant();
-                if (Sha256.Length > 0 && hash != Sha256)
+                if (Sha256.Length != 64 || hash != Sha256)
                 {
                     throw new InvalidDataException(Text.Broken);
                 }

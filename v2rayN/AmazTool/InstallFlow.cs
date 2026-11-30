@@ -1,12 +1,14 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Xml;
+using System.Xml.Linq;
 
 namespace AmazTool;
 
 /// <summary>
 /// V2pn: the whole update, start to finish: wait for V2pn to close, install the package with
-/// <see cref="Installer"/>, start V2pn and watch that it stays up. Whatever happens, V2pn is
-/// started again: the new version, or the previous one after a rollback. A rollback leaves
-/// failed.txt next to the package so the app does not try that version again on its own.
+/// <see cref="Installer"/>, start V2pn and watch for startup failures. A successful rollback
+/// restarts the previous version. A failed update leaves failed.txt to prevent automatic retries.
 /// </summary>
 internal static class InstallFlow
 {
@@ -28,29 +30,30 @@ internal static class InstallFlow
         if (!File.Exists(zip))
         {
             Log(Resx.Resource.UpgradeFileNotFound);
-            Start(installer);
+            RestartIfStopped(installer);
             return;
         }
 
-        WaitForApp(appPid);
         var staged = false;
         try
         {
             // Held open with writing shut out from the check to the end of unpacking: what is checked is what is installed.
             using (var package = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                if (PackageCheck.Verify(package, zip, version, PackageCheck.Keys) is { } refused)
+                var platform = OperatingSystem.IsWindows() ? OSPlatform.Windows : OperatingSystem.IsMacOS() ? OSPlatform.OSX : OSPlatform.Linux;
+                if (PackageCheck.Verify(package, zip, version, InstalledVersion(installer), platform,
+                        RuntimeInformation.ProcessArchitecture, PackageCheck.Keys) is { } refused)
                 {
                     throw new InvalidDataException(refused);
                 }
                 installer.Stage(package);
             }
             staged = true;
+            WaitForApp(appPid, installer);
             installer.Swap();
         }
         catch (Exception ex)
         {
-            // Stage touches nothing and Swap puts everything back before throwing.
             Log($"{Resx.Resource.FailedUpgrade} {ex}");
             Fail(workDir, version, installer, staged ? "swap" : "stage", ex.GetType().Name);
             return;
@@ -67,9 +70,9 @@ internal static class InstallFlow
             Log($"The new version did not start: {ex.Message}");
             app = null;
         }
-        // Any exit this early counts, also a clean one: V2pn leaves with code 0 when it cannot
-        // read its settings, and a version that does that to everyone must not stay installed.
-        var died = app == null || app.WaitForExit((int)Probation.TotalMilliseconds);
+        using var started = app;
+        var exitCode = app != null && app.WaitForExit((int)Probation.TotalMilliseconds) ? app.ExitCode : (int?)null;
+        var died = app == null || IsFailedExit(exitCode);
         if (died && app != null)
         {
             // Unless it handed over to another copy of itself (a restart as administrator).
@@ -108,15 +111,48 @@ internal static class InstallFlow
         {
             Log($"Could not write {FailedMarker}: {ex.Message}");
         }
+        if (installer.RecoveryRequired)
+        {
+            Log("Update backup retained for recovery.");
+            return;
+        }
         installer.DeleteWork();
+        RestartIfStopped(installer);
+    }
+
+    internal static bool IsFailedExit(int? code) => code.HasValue && code.Value != 0;
+
+    private static void RestartIfStopped(Installer installer)
+    {
         try
         {
-            Start(installer);
+            if (!AppIsRunning(installer))
+            {
+                using var app = Start(installer);
+            }
         }
         catch (Exception ex)
         {
             Log($"Could not start V2pn: {ex.Message}");
         }
+    }
+
+    private static string? InstalledVersion(Installer installer)
+    {
+        var exe = installer.AppExecutable();
+        if (OperatingSystem.IsWindows())
+        {
+            return FileVersionInfo.GetVersionInfo(exe).ProductVersion;
+        }
+        if (!OperatingSystem.IsMacOS())
+        {
+            return null;
+        }
+        var plist = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(exe)!, "..", "Info.plist"));
+        using var reader = XmlReader.Create(plist, new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore });
+        var properties = XDocument.Load(reader).Root?.Element("dict");
+        return properties?.Elements("key").FirstOrDefault(key => key.Value == "CFBundleShortVersionString")
+            ?.ElementsAfterSelf().FirstOrDefault(e => e.Name == "string")?.Value;
     }
 
     private static Process? Start(Installer installer)
@@ -195,7 +231,7 @@ internal static class InstallFlow
     private static extern bool CloseHandle(IntPtr handle);
 
     /// <summary>V2pn closes itself after starting this program; anything left of it is stopped.</summary>
-    private static void WaitForApp(int? pid)
+    private static void WaitForApp(int? pid, Installer installer)
     {
         Log(Resx.Resource.TryTerminateProcess);
         try
@@ -203,7 +239,7 @@ internal static class InstallFlow
             if (pid is > 0)
             {
                 using var app = Process.GetProcessById(pid.Value);
-                if (!app.WaitForExit(30_000))
+                if (IsInstalledApp(app, installer) && !app.WaitForExit(30_000) && IsInstalledApp(app, installer))
                 {
                     app.Kill();
                     app.WaitForExit(5_000);
@@ -221,14 +257,15 @@ internal static class InstallFlow
 
         try
         {
-            var appDir = Utils.StartupPath();
             foreach (var process in Process.GetProcessesByName(Utils.V2rayN))
             {
-                var path = ProcessPath(process) ?? string.Empty;
-                if (path.StartsWith(appDir, Utils.GetPathComparison()))
+                using (process)
                 {
-                    process.Kill();
-                    process.WaitForExit(5_000);
+                    if (IsInstalledApp(process, installer))
+                    {
+                        process.Kill();
+                        process.WaitForExit(5_000);
+                    }
                 }
             }
         }
@@ -240,6 +277,10 @@ internal static class InstallFlow
         // Lets the system release the files of a process that has just ended.
         Thread.Sleep(500);
     }
+
+    private static bool IsInstalledApp(Process process, Installer installer) =>
+        string.Equals(process.ProcessName, Utils.V2rayN, Utils.GetPathComparison())
+        && string.Equals(ProcessPath(process), installer.AppExecutable(), Utils.GetPathComparison());
 
     private static void OpenLog(string workDir)
     {

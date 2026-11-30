@@ -1,3 +1,8 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ServiceLib.Models.Dto;
+
 namespace ServiceLib;
 
 /// <summary>One package of a release: its file name, size in bytes and SHA-256 in lower-case hex.</summary>
@@ -89,7 +94,7 @@ public sealed class V2pnManifest
         {
             var root = JsonNode.Parse(json) as JsonObject;
             var version = root?["version"]?.GetValue<string>();
-            if (version.IsNullOrEmpty() || root?["files"] is not JsonArray array)
+            if (string.IsNullOrEmpty(version) || root?["files"] is not JsonArray array)
             {
                 return null;
             }
@@ -105,7 +110,7 @@ public sealed class V2pnManifest
                 var size = node?["size"]?.GetValue<long>() ?? -1;
                 var hash = node?["sha256"]?.GetValue<string>()?.ToLowerInvariant();
                 // The name becomes part of a URL and of a file path: no folders, nothing but a plain file name.
-                if (name.IsNullOrEmpty() || name != Path.GetFileName(name) || name.Contains("..")
+                if (string.IsNullOrEmpty(name) || name != Path.GetFileName(name) || name.Contains("..")
                     || size <= 0 || hash is not { Length: 64 } || !hash.All(Uri.IsHexDigit))
                 {
                     return null;

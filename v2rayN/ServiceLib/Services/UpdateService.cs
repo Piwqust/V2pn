@@ -63,11 +63,10 @@ public partial class UpdateService(DownloadService downloadService, Config confi
         {
             if (args.Success)
             {
-                // V2pn: a core whose hash is not GitHub's is thrown away instead of unpacked over the one in use.
                 if (!V2pnCoreDigest.Matches(fileName, expectedDigest))
                 {
-                    Logging.SaveLog($"V2pn: the downloaded {type} core does not match GitHub's SHA-256; not installed");
-                    _ = UpdateFunc(false, $"V2pn: the downloaded {type} core does not match the SHA-256 GitHub gives for it; the core in use stays.");
+                    Logging.SaveLog($"V2pn: the downloaded {type} core does not match the expected SHA-256; not installed");
+                    _ = UpdateFunc(false, $"V2pn: the downloaded {type} core failed its SHA-256 check. The installed core is unchanged.");
                     try
                     {
                         File.Delete(fileName);
@@ -116,11 +115,12 @@ public partial class UpdateService(DownloadService downloadService, Config confi
             url = result.Url!;
             var ext = url.Contains(".tar.gz") ? ".tar.gz" : Path.GetExtension(url);
             fileName = Utils.GetTempPath(Utils.GetGuid() + ext);
-            // V2pn: the SHA-256 GitHub keeps for this file, checked before the core is unpacked (V2pnCoreDigest).
             expectedDigest = await V2pnCoreDigest.ExpectedAsync(url, cancellationToken);
             if (expectedDigest == null)
             {
-                Logging.SaveLog($"V2pn: no SHA-256 from GitHub for {V2pnLimits.Url(url)}; the {type} core is not checked");
+                Logging.SaveLog($"V2pn: no trusted SHA-256 for {V2pnLimits.Url(url)}; the {type} core was not updated");
+                await UpdateFunc(false, $"V2pn: no trusted SHA-256 is available for the {type} update from V2pn or GitHub. The installed core is unchanged.");
+                return;
             }
             await downloadService.DownloadFileAsync(new() { FileUrl = url, FilePath = fileName }, cancellationToken);
         }

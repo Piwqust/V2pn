@@ -1,5 +1,8 @@
+extern alias AmazToolAssembly;
+
 using System.IO.Compression;
-using AmazTool;
+using System.Runtime.InteropServices;
+using AmazToolAssembly::AmazTool;
 
 namespace ServiceLib.Tests.V2pn;
 
@@ -137,6 +140,58 @@ public class AmazToolInstallerTests
         await Read("AmazTool.exe").Should().BeEqualTo("old updater");
         await Read("ru", "V2pn.resources.dll").Should().BeEqualTo("old ru");
         await File.Exists(Path.Combine(App, "de", "V2pn.resources.dll")).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task IncompleteRollback_KeepsTheBackupUntilRecovery()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        InstallOld();
+        var installer = new Installer(App, _log.Add);
+        var zip = NewPackage();
+        installer.Stage(zip);
+        installer.Swap();
+
+        var target = Path.Combine(App, "ru", "V2pn.resources.dll");
+        using (File.Open(target, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            await Assert.That(() => installer.Rollback()).Throws<IOException>();
+            installer.DeleteWork();
+            var next = new Installer(App, _log.Add);
+            await next.RecoveryRequired.Should().BeTrue();
+            await Assert.That(() => next.Stage(zip)).Throws<IOException>();
+            var saved = Path.Combine(App, ".v2pn-update", "backup", "ru", "V2pn.resources.dll");
+            await File.ReadAllText(saved).Should().BeEqualTo("old ru");
+        }
+        installer.Rollback();
+        await installer.RecoveryRequired.Should().BeFalse();
+        await File.ReadAllText(target).Should().BeEqualTo("old ru");
+    }
+
+    [Test]
+    [Arguments("/tmp/elsewhere")]
+    [Arguments("../other")]
+    public async Task UnixSymbolicLinkWithAnUnsafeTarget_IsRefused(string target)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        InstallOld();
+        var zip = NewPackage();
+        using (var archive = ZipFile.Open(zip, ZipArchiveMode.Update))
+        {
+            var link = archive.CreateEntry("V2pn/link");
+            link.ExternalAttributes = unchecked((int)0xA1FF0000);
+            using var writer = new StreamWriter(link.Open());
+            writer.Write(target);
+        }
+        var installer = new Installer(App, _log.Add);
+        await Assert.That(() => installer.Stage(zip)).Throws<InvalidDataException>();
+        await Read(Exe).Should().BeEqualTo("old app");
     }
 
     [Test]
@@ -385,10 +440,11 @@ public class AmazToolPackageCheckTests
         return zip;
     }
 
-    private string? Check(string zip, string version)
+    private string? Check(string zip, string version, string installed = "1.5.0", OSPlatform? os = null,
+        Architecture architecture = Architecture.X64)
     {
         using var stream = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read);
-        return PackageCheck.Verify(stream, zip, version, [Public]);
+        return PackageCheck.Verify(stream, zip, version, installed, os ?? OSPlatform.Windows, architecture, [Public]);
     }
 
     [Test]
@@ -414,6 +470,26 @@ public class AmazToolPackageCheckTests
         var zip = Release("2.0.0", "the 1.0.0 package"u8.ToArray(), manifestVersion: "1.0.0");
 
         await (Check(zip, "2.0.0") != null).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task AValidSignature_StillRequiresANewerVersionAndTheSamePlatform()
+    {
+        var zip = Release("2.0.0", "the windows x64 package"u8.ToArray());
+
+        await Check(zip, "2.0.0", installed: "2.0.0").Should().Contain("not newer");
+        await Check(zip, "2.0.0", installed: "2.1.0").Should().Contain("not newer");
+        await Check(zip, "2.0.0", installed: "2.0.0-beta.2").Should().BeNull();
+        await Check(zip, "2.0.0", architecture: Architecture.Arm64).Should().NotBeNull();
+        await Check(zip, "2.0.0", os: OSPlatform.OSX).Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task CleanExitDuringProbation_DoesNotCountAsAnUpdateFailure()
+    {
+        await InstallFlow.IsFailedExit(0).Should().BeFalse();
+        await InstallFlow.IsFailedExit(null).Should().BeFalse();
+        await InstallFlow.IsFailedExit(1).Should().BeTrue();
     }
 
     [Test]

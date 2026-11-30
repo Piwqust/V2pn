@@ -14,7 +14,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\ServiceLib\ServiceLib.csproj" />
-        <ProjectReference Include="..\AmazTool\AmazTool.csproj" />
+        <ProjectReference Include="..\AmazTool\AmazTool.csproj" Aliases="AmazToolAssembly" />
     </ItemGroup>
 
     <ItemGroup>

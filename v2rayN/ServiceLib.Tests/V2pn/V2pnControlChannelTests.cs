@@ -14,9 +14,7 @@ public class V2pnControlChannelTests
     private static V2pnControlEndpoint TestEndpoint()
     {
         var name = "test-" + Guid.NewGuid().ToString("N")[..12];
-        return OperatingSystem.IsWindows()
-            ? new V2pnControlEndpoint($"V2pn.control.{name}", null)
-            : new V2pnControlEndpoint(null, Path.Combine(Path.GetTempPath(), $"v2pn-{name}.sock"));
+        return V2pnControlEndpoint.For(Path.Combine(Path.GetTempPath(), name));
     }
 
     private static (V2pnControlServer Server, V2pnControlHandler Handler, FakeApp App) Serve(V2pnControlEndpoint endpoint)
@@ -49,36 +47,57 @@ public class V2pnControlChannelTests
         }
     }
 
-    private static async Task<int> TwoOnOneConnectionAsync(V2pnControlEndpoint endpoint)
+    private static async Task<Stream> OpenRawAsync(V2pnControlEndpoint endpoint)
     {
-        Stream stream;
         if (OperatingSystem.IsWindows())
         {
             var pipe = new NamedPipeClientStream(".", endpoint.PipeName!, PipeDirection.InOut, PipeOptions.Asynchronous);
             await pipe.ConnectAsync(5000);
-            stream = pipe;
+            return pipe;
         }
-        else
+        var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        await socket.ConnectAsync(new UnixDomainSocketEndPoint(endpoint.SocketPath!));
+        return new NetworkStream(socket, ownsSocket: true);
+    }
+
+    private static async Task<int> TwoOnOneConnectionAsync(V2pnControlEndpoint endpoint)
+    {
+        await using var stream = await OpenRawAsync(endpoint);
+        var reader = new V2pnControlLineReader(stream, V2pnControlProtocol.MaxLineBytes);
+        using var timeout = new CancellationTokenSource(5000);
+        var answered = 0;
+        foreach (var id in new[] { 1, 2 })
         {
-            var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-            await socket.ConnectAsync(new UnixDomainSocketEndPoint(endpoint.SocketPath!));
-            stream = new NetworkStream(socket, ownsSocket: true);
-        }
-        await using (stream)
-        {
-            var reader = new V2pnControlLineReader(stream, V2pnControlProtocol.MaxLineBytes);
-            var answered = 0;
-            foreach (var id in new[] { 1, 2 })
+            await V2pnControlLineReader.WriteLineAsync(stream, new V2pnControlRequest(id, "status", new JsonObject(), "cli").ToLine(), timeout.Token);
+            var line = await reader.ReadLineAsync(timeout.Token);
+            if (V2pnControlAnswer.Parse(line!, id) is { Ok: true } answer && answer.Id == id)
             {
-                await V2pnControlLineReader.WriteLineAsync(stream, new V2pnControlRequest(id, "status", new JsonObject(), "cli").ToLine(), CancellationToken.None);
-                var line = await reader.ReadLineAsync(new CancellationTokenSource(5000).Token);
-                if (V2pnControlAnswer.Parse(line!, id) is { Ok: true } answer && answer.Id == id)
-                {
-                    answered++;
-                }
+                answered++;
             }
-            return answered;
         }
+        return answered;
+    }
+
+    [Test]
+    public async Task BlankLinesCloseTheirConnectionWithoutHoldingSlots()
+    {
+        var endpoint = TestEndpoint();
+        using var server = Serve(endpoint).Server;
+        if (!OperatingSystem.IsWindows())
+        {
+            await File.GetUnixFileMode(Path.GetDirectoryName(endpoint.SocketPath!)!).Should()
+                .BeEqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            await File.GetUnixFileMode(endpoint.SocketPath!).Should().BeEqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+        using var timeout = new CancellationTokenSource(5000);
+        for (var i = 0; i < 9; i++)
+        {
+            await using var stream = await OpenRawAsync(endpoint);
+            await V2pnControlLineReader.WriteLineAsync(stream, "", timeout.Token);
+            var reader = new V2pnControlLineReader(stream, V2pnControlProtocol.MaxLineBytes);
+            await (await reader.ReadLineAsync(timeout.Token)).Should().BeNull();
+        }
+        await (await TwoOnOneConnectionAsync(endpoint)).Should().BeEqualTo(2);
     }
 
     [Test]
@@ -216,9 +235,11 @@ public class V2pnControlChannelTests
     }
 
     [Test]
-    public async Task ALineTooLong_IsNotRead()
+    [Arguments(50_001)]
+    [Arguments(100_000)]
+    public async Task ALineTooLong_IsNotRead(int size)
     {
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(new string('x', 100_000) + "\n"));
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(new string('x', size) + "\n"));
         var reader = new V2pnControlLineReader(stream, 50_000);
 
         var refused = false;
@@ -281,6 +302,7 @@ public class V2pnControlChannelTests
         await tools.Count.Should().BeEqualTo(11);
         await V2pnControlJson.Bool(Tool("v2pn_status")["annotations"]?["readOnlyHint"]).Should().BeEqualTo(true);
         await V2pnControlJson.Bool(Tool("v2pn_disconnect")["annotations"]?["destructiveHint"]).Should().BeEqualTo(true);
+        await V2pnControlJson.String(Tool("v2pn_disconnect")["inputSchema"]?["properties"]?["confirm"]?["type"]).Should().BeEqualTo("boolean");
         await V2pnControlJson.Bool(Tool("v2pn_connect")["annotations"]?["destructiveHint"]).Should().BeEqualTo(false);
         await V2pnControlJson.Bool(Tool("v2pn_connect")["annotations"]?["readOnlyHint"]).Should().BeEqualTo(false);
         await V2pnControlJson.Bool(Tool("v2pn_set_mode")["annotations"]?["idempotentHint"]).Should().BeEqualTo(true);
@@ -288,6 +310,22 @@ public class V2pnControlChannelTests
         // Not offered on purpose.
         await tools.Any(t => V2pnControlJson.String(t?["name"])!.Contains("sub", StringComparison.Ordinal)
                              && V2pnControlJson.String(t?["name"]) != "v2pn_subscriptions").Should().BeFalse();
+    }
+
+    [Test]
+    public async Task McpDisconnectWithTheKillSwitch_RequiresABooleanConfirmation()
+    {
+        var (mcp, app, _) = Mcp();
+        app.KillSwitchEnabled = true;
+
+        var denied = await Rpc(mcp, """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"v2pn_disconnect","arguments":{"confirm":"true"}}}""");
+        await V2pnControlJson.Bool(denied["result"]?["isError"]).Should().BeEqualTo(true);
+        await V2pnControlJson.String(denied["result"]?["content"]?[0]?["text"]).Should().Contain("needs_confirmation");
+        await app.State.Connected.Should().BeTrue();
+
+        var accepted = await Rpc(mcp, """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"v2pn_disconnect","arguments":{"confirm":true}}}""");
+        await V2pnControlJson.Bool(accepted["result"]?["isError"]).Should().BeEqualTo(false);
+        await app.State.Connected.Should().BeFalse();
     }
 
     [Test]

@@ -76,8 +76,8 @@ namespace V2pnSetup
                 {
                     var copy = Path.Combine(Path.GetTempPath(), "V2pn-uninstall-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".exe");
                     File.Copy(self, copy, true);
-                    var langArg = lang != null ? $" --lang {lang}" : string.Empty;
-                    Process.Start(new ProcessStartInfo(copy, $"--uninstall --from-temp --dir \"{dir.TrimEnd('\\')}\" --parent {Process.GetCurrentProcess().Id}{langArg}") { UseShellExecute = false });
+                    var langArg = lang != null ? $" --lang {Engine.Quote(lang)}" : string.Empty;
+                    Process.Start(new ProcessStartInfo(copy, $"--uninstall --from-temp --dir {Engine.Quote(dir)} --parent {Process.GetCurrentProcess().Id}{langArg}") { UseShellExecute = false });
                     return 0;
                 }
                 WaitForParent(args);
@@ -186,12 +186,17 @@ namespace V2pnSetup
             }
             try
             {
-                Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c ping -n 3 127.0.0.1 >nul & del /f /q \"{self}\"")
+                // cmd expands the variable once, leaving literal percent signs in the file path.
+                var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                    "/d /v:off /c ping -n 3 127.0.0.1 >nul & del /f /q \"%V2PN_UNINSTALL_COPY%\"")
                 {
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     WindowStyle = ProcessWindowStyle.Hidden,
-                });
+                    WorkingDirectory = Environment.SystemDirectory,
+                };
+                start.EnvironmentVariables["V2PN_UNINSTALL_COPY"] = self;
+                using (Process.Start(start)) { }
             }
             catch (Exception ex)
             {
@@ -210,12 +215,12 @@ namespace V2pnSetup
         // Arguments come back unquoted; one with a space ("/DIR=D:\My Apps") needs its quotes again.
         private static string Quote(string arg)
         {
-            if (arg.IndexOf(' ') < 0 || arg.StartsWith("\""))
+            if (arg.Length > 0 && !arg.Any(c => char.IsWhiteSpace(c) || c == '"'))
             {
                 return arg;
             }
             var eq = arg.IndexOf('=');
-            return eq > 0 ? arg.Substring(0, eq + 1) + "\"" + arg.Substring(eq + 1) + "\"" : "\"" + arg + "\"";
+            return eq > 0 && arg[0] == '/' ? arg.Substring(0, eq + 1) + Engine.Quote(arg.Substring(eq + 1)) : Engine.Quote(arg);
         }
     }
 }

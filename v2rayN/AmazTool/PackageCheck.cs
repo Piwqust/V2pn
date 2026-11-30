@@ -1,90 +1,83 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Text.Json.Nodes;
+using System.Text;
+using ServiceLib;
+using ServiceLib.Models.Dto;
 
 namespace AmazTool;
 
-/// <summary>
-/// V2pn: AmazTool checks the package itself, against the signed manifest V2pn keeps beside it, while it holds the file
-/// open so that nobody can write to it. V2pn checked the package before starting AmazTool, but AmazTool opened it again
-/// up to half a minute later and, when V2pn ran as administrator, with its rights: a program of the same user could put
-/// another zip in its place in between.
-/// </summary>
 internal static class PackageCheck
 {
-    private const int MaxManifestBytes = 256 * 1024;
-
     /// <summary>The release keys built into this AmazTool ("|" between several).</summary>
     public static IReadOnlyList<string> Keys { get; } = (typeof(PackageCheck).Assembly
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(a => a.Key == "V2pnUpdateKeys")?.Value ?? string.Empty)
         .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    /// <summary>
-    /// Null when <paramref name="zip"/> (the open package at <paramref name="zipPath"/>) is the package of
-    /// <paramref name="version"/> that the manifest beside it lists and the release key signed; otherwise why not.
-    /// </summary>
-    public static string? Verify(Stream zip, string zipPath, string version, IReadOnlyList<string> keys)
+    /// <summary>Checks the open package before the installer unpacks the same stream.</summary>
+    public static string? Verify(Stream zip, string zipPath, string version, string? installedVersion,
+        OSPlatform platform, Architecture architecture, IReadOnlyList<string> keys)
     {
         var manifestPath = Path.ChangeExtension(zipPath, ".json");
         var signaturePath = manifestPath + ".sig";
-        if (!File.Exists(manifestPath) || !File.Exists(signaturePath) || new FileInfo(manifestPath).Length > MaxManifestBytes)
+        var json = ReadSmallFile(manifestPath, V2pnManifest.MaxBytes);
+        var signature = ReadSmallFile(signaturePath, 4096);
+        var manifest = V2pnManifest.ReadVerified(json, signature == null ? null : Encoding.ASCII.GetString(signature), keys, out var error);
+        if (manifest == null)
         {
-            return "There is no signed manifest beside the package.";
+            return error;
         }
-        var json = File.ReadAllBytes(manifestPath);
-        if (!SignedByAny(json, File.ReadAllText(signaturePath), keys))
+        if (manifest.Version != version)
         {
-            return "The manifest beside the package is not signed with V2pn's release key.";
+            return $"The signed manifest is not the one of version {version}.";
         }
-        try
+        if (string.IsNullOrEmpty(installedVersion) || new SemanticVersion(installedVersion).ToStandardVersionString() != installedVersion)
         {
-            if (JsonNode.Parse(json) is not JsonObject root || root["version"]?.GetValue<string>() != version || root["files"] is not JsonArray files)
-            {
-                return $"The signed manifest is not the one of version {version}.";
-            }
-            zip.Position = 0;
-            var size = zip.Length;
-            var hash = Convert.ToHexString(SHA256.HashData(zip)).ToLowerInvariant();
-            zip.Position = 0;
-            var listed = files.OfType<JsonObject>().Any(f =>
-                f["size"]?.GetValue<long>() == size
-                && string.Equals(f["sha256"]?.GetValue<string>(), hash, StringComparison.OrdinalIgnoreCase));
-            return listed ? null : "The package is not the one the signed manifest lists.";
+            return "The installed V2pn version could not be determined.";
         }
-        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or FormatException)
+        if (new SemanticVersion(manifest.Version) <= new SemanticVersion(installedVersion))
         {
-            return "The signed manifest is malformed.";
+            return $"V2pn {manifest.Version} is not newer than installed V2pn {installedVersion}.";
         }
+
+        var system = platform == OSPlatform.Windows ? "windows" : platform == OSPlatform.OSX ? "macos" : null;
+        var cpu = architecture switch
+        {
+            Architecture.X64 => "x64",
+            Architecture.Arm64 => "arm64",
+            _ => null,
+        };
+        if (system == null || cpu == null)
+        {
+            return "There is no update package for this platform.";
+        }
+        var prefix = $"V2pn-{system}-{cpu}";
+        var listed = manifest.File(prefix + "-update.zip") ?? manifest.File(prefix + ".zip");
+        if (listed == null || listed.Size != zip.Length)
+        {
+            return "The package does not match the signed manifest for this platform.";
+        }
+        zip.Position = 0;
+        var hash = Convert.ToHexStringLower(SHA256.HashData(zip));
+        zip.Position = 0;
+        return hash == listed.Sha256 ? null : "The package does not match the signed manifest for this platform.";
     }
 
-    private static bool SignedByAny(byte[] data, string signature, IReadOnlyList<string> keys)
+    private static byte[]? ReadSmallFile(string path, int maxBytes)
     {
-        byte[] signatureBytes;
-        try
+        if (!File.Exists(path))
         {
-            signatureBytes = Convert.FromBase64String(signature.Trim());
+            return null;
         }
-        catch (FormatException)
+        using var stream = File.OpenRead(path);
+        var length = stream.Length;
+        if (length > maxBytes)
         {
-            return false;
+            return null;
         }
-        foreach (var key in keys)
-        {
-            try
-            {
-                using var ecdsa = ECDsa.Create();
-                ecdsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(key), out _);
-                if (ecdsa.VerifyData(data, signatureBytes, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence))
-                {
-                    return true;
-                }
-            }
-            catch (Exception ex) when (ex is CryptographicException or FormatException)
-            {
-                // A key that does not parse verifies nothing; the next one may.
-            }
-        }
-        return false;
+        var bytes = new byte[length];
+        stream.ReadExactly(bytes);
+        return bytes;
     }
 }

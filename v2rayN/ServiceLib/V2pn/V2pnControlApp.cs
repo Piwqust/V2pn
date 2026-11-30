@@ -122,15 +122,26 @@ public sealed class V2pnControlApp(Config config, StatusBarViewModel status, V2p
             : V2pnControlResult.Fail(V2pnControlProtocol.ErrFailed, V2pnControlMessages.DidNotConnect(t));
     });
 
-    public Task<V2pnControlResult> DisconnectAsync(V2pnControlText t) => ui.InvokeAsync(() =>
+    public Task<V2pnControlResult> DisconnectAsync(bool confirmed, V2pnControlText t) => ui.InvokeAsync(() =>
     {
         if (!connection.IsConnected)
         {
             return Task.FromResult(V2pnControlResult.Already(V2pnControlMessages.AlreadyOff(t)));
         }
+        if (DisconnectRefusal(confirmed, V2pnKillSwitch.On(config), t) is { } refusal)
+        {
+            return Task.FromResult(refusal);
+        }
         connection.Disconnect();
         return Task.FromResult(V2pnControlResult.Done(V2pnControlMessages.Disconnected(t)));
     });
+
+    internal static V2pnControlResult? DisconnectRefusal(bool confirmed, bool killSwitchEnabled, V2pnControlText t) =>
+        !confirmed && killSwitchEnabled
+            ? V2pnControlResult.Fail(V2pnControlProtocol.ErrNeedsConfirmation, t.T(
+                "Disconnecting releases the Kill Switch block. Use v2pnctl disconnect --confirm or pass confirm: true to v2pn_disconnect.",
+                "Отключение снимает блокировку Kill Switch. Выполните v2pnctl disconnect --confirm или передайте confirm: true в v2pn_disconnect."))
+            : null;
 
     public Task<V2pnControlResult> UseAsync(string? server, bool fastest, string? country, V2pnControlText t) => ui.InvokeAsync(async () =>
     {

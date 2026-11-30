@@ -346,6 +346,36 @@ public class V2pnPartnerCatalogTests
     }
 
     [Test]
+    public async Task BackupOfALockedSubscription_RemovesTheSecretsFromTheFile()
+    {
+        const string key = "key-from-closed-subscription";
+        const string url = "url-from-closed-subscription";
+        var file = Path.GetTempFileName();
+        try
+        {
+            using (var db = new SQLiteConnection(file, false))
+            {
+                db.Execute("CREATE TABLE ProfileItem (Subid TEXT, Password TEXT)");
+                db.Execute("CREATE TABLE SubItem (Id TEXT, Url TEXT)");
+                db.Execute("INSERT INTO ProfileItem VALUES ('closed', ?), ('open', 'kept-key')", key);
+                db.Execute("INSERT INTO SubItem VALUES ('closed', ?), ('open', 'kept-url')", url);
+            }
+            var locks = new Dictionary<string, V2pnLockState> { ["closed"] = new(true, true, "Provider") };
+            V2pnLocks.StripBackup(file, locks);
+
+            var contents = Encoding.UTF8.GetString(await File.ReadAllBytesAsync(file));
+            await contents.Should().NotContain(key);
+            await contents.Should().NotContain(url);
+            await contents.Should().Contain("kept-key");
+            await contents.Should().Contain("kept-url");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Test]
     public async Task DelayHistory_KeepsTheLastTen_AndSurvivesARestart()
     {
         var file = Path.Combine(Path.GetTempPath(), "v2pn-delays-" + Guid.NewGuid().ToString("N") + ".json");

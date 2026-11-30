@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -20,6 +21,73 @@ public sealed record V2pnControlEndpoint(string? PipeName, string? SocketPath)
     public override string ToString() => PipeName != null ? $@"\\.\pipe\{PipeName}" : SocketPath ?? "(nowhere)";
 }
 
+internal static class V2pnControlUnix
+{
+    private const UnixFileMode PrivateDirectory = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+
+    [UnsupportedOSPlatform("windows")]
+    internal static void EnsurePrivateDirectory(string socketPath)
+    {
+        var path = Path.GetDirectoryName(socketPath)!;
+        // Restrict access before bind; changing the process-wide umask would race with unrelated file creation.
+        var directory = Directory.CreateDirectory(path, PrivateDirectory);
+        if (directory.LinkTarget != null || File.GetUnixFileMode(path) != PrivateDirectory
+            || (OperatingSystem.IsLinux() && !OwnLinuxDirectory(path)))
+        {
+            throw new UnauthorizedAccessException("The control socket directory is not private to this user.");
+        }
+    }
+
+    private static bool OwnLinuxDirectory(string path)
+    {
+        const int AtFdcwd = -100;
+        const int AtSymlinkNoFollow = 0x100;
+        const uint StatxTypeAndUid = 0x9;
+        return Statx(AtFdcwd, path, AtSymlinkNoFollow, StatxTypeAndUid, out var stat) == 0
+               && (stat.Mask & StatxTypeAndUid) == StatxTypeAndUid && (stat.Mode & 0xF000) == 0x4000
+               && stat.Uid == V2pnControlAddress.EffectiveUid();
+    }
+
+    internal static bool IsOwnPeer(Socket socket)
+    {
+        var uid = V2pnControlAddress.EffectiveUid();
+        if (OperatingSystem.IsLinux())
+        {
+            const int SolSocket = 1;
+            const int SoPeerCred = 17;
+            var length = (uint)Marshal.SizeOf<PeerCredentials>();
+            return GetSocketOption(socket.SafeHandle, SolSocket, SoPeerCred, out var peer, ref length) == 0
+                   && length == Marshal.SizeOf<PeerCredentials>() && peer.Uid == uid;
+        }
+        return OperatingSystem.IsMacOS() && GetPeerId(socket.SafeHandle, out var peerUid, out _) == 0 && peerUid == uid;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 256)]
+    private struct LinuxStatx
+    {
+        [FieldOffset(0)] public uint Mask;
+        [FieldOffset(20)] public uint Uid;
+        [FieldOffset(28)] public ushort Mode;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PeerCredentials
+    {
+        public int Pid;
+        public uint Uid;
+        public uint Gid;
+    }
+
+    [DllImport("libc", EntryPoint = "statx")]
+    private static extern int Statx(int directory, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags, uint mask, out LinuxStatx stat);
+
+    [DllImport("libc", EntryPoint = "getsockopt")]
+    private static extern int GetSocketOption(SafeSocketHandle socket, int level, int option, out PeerCredentials peer, ref uint length);
+
+    [DllImport("libc", EntryPoint = "getpeereid")]
+    private static extern int GetPeerId(SafeSocketHandle socket, out uint uid, out uint gid);
+}
+
 /// <summary>
 /// V2pn: the listening end of the control channel. No TCP port: a port on the loopback is open to every program and,
 /// through a browser, to every web page (DNS rebinding), while a pipe or a socket is a file the system guards. The
@@ -38,6 +106,7 @@ public sealed class V2pnControlServer : IDisposable
     private readonly Func<string, Task<string>> _handle;
     private readonly Action<string> _log;
     private readonly CancellationTokenSource _stop = new();
+    private readonly SemaphoreSlim _socketSlots = new(MaxPipes, MaxPipes);
     private Socket? _socket;
 
     private V2pnControlServer(V2pnControlEndpoint endpoint, Func<string, Task<string>> handle, Action<string> log)
@@ -61,7 +130,7 @@ public sealed class V2pnControlServer : IDisposable
                 var first = server.CreatePipe(first: true);
                 _ = Task.Run(() => OperatingSystem.IsWindows() ? server.AcceptPipesAsync(first) : Task.CompletedTask);
             }
-            else if (endpoint.SocketPath != null)
+            else if (endpoint.SocketPath != null && !OperatingSystem.IsWindows())
             {
                 server._socket = server.Bind(endpoint.SocketPath);
                 _ = Task.Run(server.AcceptSocketsAsync);
@@ -131,8 +200,10 @@ public sealed class V2pnControlServer : IDisposable
         }
     }
 
+    [UnsupportedOSPlatform("windows")]
     private Socket Bind(string path)
     {
+        V2pnControlUnix.EnsurePrivateDirectory(path);
         if (File.Exists(path))
         {
             // A socket file left by a V2pn that did not close: nobody answers on it. One that answers belongs to a
@@ -143,7 +214,7 @@ public sealed class V2pnControlServer : IDisposable
                 probe.Connect(new UnixDomainSocketEndPoint(path));
                 throw new IOException("another program answers on it");
             }
-            catch (SocketException)
+            catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionRefused)
             {
                 File.Delete(path);
             }
@@ -152,10 +223,7 @@ public sealed class V2pnControlServer : IDisposable
         try
         {
             socket.Bind(new UnixDomainSocketEndPoint(path));
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            }
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             socket.Listen(MaxPipes);
             return socket;
         }
@@ -189,7 +257,25 @@ public sealed class V2pnControlServer : IDisposable
                 await Delay(TimeSpan.FromSeconds(1));
                 continue;
             }
-            _ = Task.Run(() => ServeAsync(new NetworkStream(client, ownsSocket: true)));
+            if (!V2pnControlUnix.IsOwnPeer(client) || !_socketSlots.Wait(0))
+            {
+                client.Dispose();
+                continue;
+            }
+            _ = ServeSocketAsync(client);
+        }
+    }
+
+    private async Task ServeSocketAsync(Socket client)
+    {
+        try
+        {
+            await ServeAsync(new NetworkStream(client, ownsSocket: true));
+        }
+        finally
+        {
+            client.Dispose();
+            _socketSlots.Release();
         }
     }
 
@@ -205,16 +291,14 @@ public sealed class V2pnControlServer : IDisposable
                     using var idle = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
                     idle.CancelAfter(Idle);
                     var line = await reader.ReadLineAsync(idle.Token);
-                    if (line == null)
+                    if (string.IsNullOrWhiteSpace(line))
                     {
                         return;
                     }
-                    if (line.Length == 0)
-                    {
-                        continue;
-                    }
                     var answer = await _handle(line);
-                    await V2pnControlLineReader.WriteLineAsync(stream, answer, _stop.Token);
+                    using var write = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+                    write.CancelAfter(Idle);
+                    await V2pnControlLineReader.WriteLineAsync(stream, answer, write.Token);
                 }
             }
         }
@@ -228,7 +312,7 @@ public sealed class V2pnControlServer : IDisposable
         }
         catch (Exception ex)
         {
-            _log($"V2pn control: a connection failed: {ex.Message}");
+            _log($"V2pn control: a connection failed: {ex.GetType().Name}");
         }
     }
 
@@ -342,12 +426,21 @@ public static class V2pnControlClient
         {
             using var cancel = new CancellationTokenSource(timeout);
             await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), cancel.Token);
+            if (!V2pnControlUnix.IsOwnPeer(socket))
+            {
+                throw new UnauthorizedAccessException("The control socket belongs to another user of this computer.");
+            }
             return new NetworkStream(socket, ownsSocket: true);
         }
         catch (Exception ex) when (ex is SocketException or OperationCanceledException)
         {
             socket.Dispose();
             return null;
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
         }
     }
 }
@@ -365,6 +458,7 @@ public sealed class V2pnControlLineReader(Stream stream, int maxBytes)
         using var line = new MemoryStream();
         while (true)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var newline = Array.IndexOf(_buffer, (byte)'\n', _start, _end - _start);
             if (newline >= 0)
             {
@@ -387,7 +481,9 @@ public sealed class V2pnControlLineReader(Stream stream, int maxBytes)
         }
     }
 
-    private static string Decode(MemoryStream line) => Encoding.UTF8.GetString(line.GetBuffer(), 0, (int)line.Length).TrimEnd('\r');
+    private string Decode(MemoryStream line) => line.Length > maxBytes
+        ? throw new InvalidDataException("The line is too long.")
+        : Encoding.UTF8.GetString(line.GetBuffer(), 0, (int)line.Length).TrimEnd('\r');
 
     public static async Task WriteLineAsync(Stream stream, string line, CancellationToken cancellationToken)
     {

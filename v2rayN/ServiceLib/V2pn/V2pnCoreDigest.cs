@@ -1,14 +1,11 @@
 namespace ServiceLib;
 
 /// <summary>
-/// V2pn: a core updated from the Updates window (Xray, sing-box, mihomo) is checked against the SHA-256 GitHub keeps for
-/// that release file (the "digest" of the asset in GitHub's API) before it replaces the one in use. The archive used to
-/// be unpacked as it came: a download cut short, or changed on the way by a mirror or a proxy, became the program that
-/// carries all traffic (and runs as administrator or root in VPN mode). When GitHub's API does not answer, the core is
-/// taken as before and the log says it was not checked.
+/// Checks a core update against V2pn's signed core digest index or the digest of the exact asset in GitHub's API.
 /// </summary>
 public static class V2pnCoreDigest
 {
+    private const string IndexName = "core-digests.json";
     private static readonly Regex AssetUrl = new(@"^https://github\.com/([^/]+)/([^/]+)/releases/download/([^/]+)/([^/?#]+)$", RegexOptions.IgnoreCase);
 
     /// <summary>The API address of the release a download URL belongs to, and the file's name; null when it is not a GitHub release file.</summary>
@@ -33,8 +30,8 @@ public static class V2pnCoreDigest
             var digest = assets.OfType<JsonObject>()
                 .FirstOrDefault(a => a["name"]?.GetValue<string>() == asset)?["digest"]?.GetValue<string>();
             return digest is { } d && d.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
-                   && d[7..] is { Length: 64 } hex && hex.All(Uri.IsHexDigit)
-                ? hex.ToLowerInvariant()
+                   && IsDigest(d[7..])
+                ? d[7..].ToLowerInvariant()
                 : null;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
@@ -43,7 +40,44 @@ public static class V2pnCoreDigest
         }
     }
 
-    /// <summary>The SHA-256 GitHub keeps for the file at <paramref name="url"/>, asked directly and then through the connection; null when unknown.</summary>
+    internal static string? SignedDigestIn(byte[]? json, string? signature, IReadOnlyList<string> keys, string url)
+    {
+        if (json is not { Length: > 0 and <= V2pnManifest.MaxBytes } || !V2pnManifest.VerifySignature(json, signature, keys))
+        {
+            return null;
+        }
+        try
+        {
+            using var index = JsonDocument.Parse(json);
+            if (index.RootElement.ValueKind != JsonValueKind.Object
+                || !index.RootElement.TryGetProperty("files", out var files) || files.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+            string? digest = null;
+            foreach (var file in files.EnumerateArray())
+            {
+                if (file.ValueKind != JsonValueKind.Object || !file.TryGetProperty("url", out var asset)
+                    || asset.ValueKind != JsonValueKind.String || !asset.ValueEquals(url))
+                {
+                    continue;
+                }
+                if (digest != null || !file.TryGetProperty("sha256", out var hash) || hash.ValueKind != JsonValueKind.String
+                    || !IsDigest(hash.GetString()))
+                {
+                    return null;
+                }
+                digest = hash.GetString()!.ToLowerInvariant();
+            }
+            return digest;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The trusted SHA-256 for the exact asset URL, or null when neither source supplies one.</summary>
     public static async Task<string?> ExpectedAsync(string? url, CancellationToken cancellationToken)
     {
         if (Locate(url) is not { } where)
@@ -51,7 +85,32 @@ public static class V2pnCoreDigest
             return null;
         }
         var proxy = await V2pnHttp.LocalProxyAsync(cancellationToken);
-        foreach (var route in proxy == null ? new IWebProxy?[] { null } : [null, proxy])
+        IWebProxy?[] routes = proxy == null ? [null] : [null, proxy];
+        if (V2pnInfo.UpdateKeys.Count > 0)
+        {
+            foreach (var source in V2pnInfo.UpdateSources)
+            {
+                var indexUrl = $"{source}/latest/download/{IndexName}";
+                foreach (var route in routes)
+                {
+                    var index = await V2pnHttp.GetAsync(indexUrl, route, V2pnManifest.MaxBytes, cancellationToken, limits: V2pnHttp.Quick);
+                    if (index.NotFound)
+                    {
+                        break;
+                    }
+                    if (!index.Ok)
+                    {
+                        continue;
+                    }
+                    var signature = await V2pnHttp.GetAsync(indexUrl + V2pnInfo.SignatureSuffix, route, 4096, cancellationToken, limits: V2pnHttp.Quick);
+                    if (signature.Ok && SignedDigestIn(index.Body, Encoding.ASCII.GetString(signature.Body!), V2pnInfo.UpdateKeys, url!) is { } signed)
+                    {
+                        return signed;
+                    }
+                }
+            }
+        }
+        foreach (var route in routes)
         {
             var answer = await V2pnHttp.GetAsync(where.ApiUrl, route, 4 * 1024 * 1024, cancellationToken, limits: V2pnHttp.Quick);
             if (answer.Ok && DigestIn(Encoding.UTF8.GetString(answer.Body!), where.Asset) is { } digest)
@@ -62,7 +121,8 @@ public static class V2pnCoreDigest
         return null;
     }
 
-    /// <summary>Whether the downloaded file has the expected hash; true when none is known.</summary>
+    private static bool IsDigest(string? digest) => digest is { Length: 64 } && digest.All(Uri.IsHexDigit);
+
     public static bool Matches(string path, string? expected) =>
-        expected == null || (File.Exists(path) && V2pnGeoMirror.Sha256(path) == expected);
+        IsDigest(expected) && File.Exists(path) && V2pnGeoMirror.Sha256(path).Equals(expected, StringComparison.OrdinalIgnoreCase);
 }

@@ -89,7 +89,7 @@ public class V2pnControlDataTests
             Planted("s1", "Frankfurt 1"),
             Planted("s2", ""),
             Planted("s3", "secret-host.example.com"),
-            Planted("s4", "Amsterdam SECRET-0b3c5e1a-uuid"),
+            Planted("s4", "Amsterdam SECRET-0b3c5e1a-uuid SECRET-sni.example.com SECRET-public-key SECRET-sid SECRET-request-host.example.com /SECRET-path 443"),
         };
         var tests = new Dictionary<string, ProfileExItem>
         {
@@ -112,7 +112,7 @@ public class V2pnControlDataTests
         await V2pnControlJson.String(list[1]?["test"]).Should().BeEqualTo("failed");
         await V2pnControlJson.String(list[2]?["name"]).Should().BeEqualTo("VLESS server");
         await V2pnControlJson.String(list[2]?["test"]).Should().BeEqualTo("untested");
-        await V2pnControlJson.String(list[3]?["name"]).Should().BeEqualTo("Amsterdam …");
+        await V2pnControlJson.String(list[3]?["name"]).Should().BeEqualTo("Amsterdam … … … … … … …");
     }
 
     [Test]
@@ -135,6 +135,7 @@ public class V2pnControlDataTests
             new() { Id = "a", Remarks = "", Url = "https://secret-sub.example.com/api/SECRET-token" },
             new() { Id = "b", Remarks = "https://secret-sub.example.com/api/SECRET-token", Url = "https://secret-sub.example.com/api/SECRET-token" },
             new() { Id = "c", Remarks = "My provider", Url = "https://secret-sub.example.com/c/SECRET", UpdateTime = 1_790_000_000 },
+            new() { Id = "d", Remarks = "secret-sub.example.com/api/SECRET-token", Url = "https://other.example.com/sub" },
         };
         var infos = new Dictionary<string, SubInfoItem>
         {
@@ -154,6 +155,7 @@ public class V2pnControlDataTests
         await V2pnControlJson.String(list[0]?["lastResult"]).Should().BeEqualTo("Ok");
         await V2pnControlJson.String(list[1]?["name"]).Should().BeEqualTo("Subscription 2");
         await V2pnControlJson.String(list[2]?["name"]).Should().BeEqualTo("My provider");
+        await V2pnControlJson.String(list[3]?["name"]).Should().BeEqualTo("Subscription 4");
         await (list[2]?["updated"] != null).Should().BeTrue();
     }
 

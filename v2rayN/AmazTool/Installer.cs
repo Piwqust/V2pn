@@ -24,6 +24,7 @@ internal sealed class Installer
     private readonly bool _bundle;
     private readonly string _stage;
     private readonly string _backup;
+    private readonly string _recovery;
     private readonly Action<string> _log;
     private readonly List<(string Relative, bool HadOld)> _journal = [];
     private string? _stagedRoot;
@@ -38,6 +39,7 @@ internal sealed class Installer
         var work = Path.Combine(_bundle ? Path.GetDirectoryName(_root)! : _root, WorkFolder);
         _stage = Path.Combine(work, "stage");
         _backup = Path.Combine(work, "backup");
+        _recovery = Path.Combine(work, "recovery");
         _log = log;
     }
 
@@ -72,9 +74,18 @@ internal sealed class Installer
     /// <summary><see cref="Stage(string)"/> from a package already open, the very stream that was checked.</summary>
     public void Stage(Stream zip)
     {
+        if (RecoveryRequired)
+        {
+            throw new IOException($"An incomplete update still has a backup at {_backup}.");
+        }
         DeleteWork();
+        if (Directory.Exists(_stage))
+        {
+            throw new IOException($"The previous staging folder could not be cleared: {_stage}.");
+        }
         Directory.CreateDirectory(_stage);
         var stageFull = _stage + Path.DirectorySeparatorChar;
+        var links = new List<(string Path, string Target)>();
 
         using (var archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true))
         {
@@ -98,7 +109,12 @@ internal sealed class Installer
                 if (!OperatingSystem.IsWindows() && (mode & 0xF000) == 0xA000)
                 {
                     using var reader = new StreamReader(entry.Open());
-                    File.CreateSymbolicLink(target, reader.ReadToEnd());
+                    var link = reader.ReadToEnd();
+                    if (link.Length == 0 || Path.IsPathRooted(link) || link.Contains('\\') || link.Split('/').Contains(".."))
+                    {
+                        throw new InvalidDataException($"The package has an unsafe symbolic link: {entry.FullName}");
+                    }
+                    links.Add((target, link));
                     continue;
                 }
                 ExtractChecked(entry, target, name);
@@ -118,6 +134,15 @@ internal sealed class Installer
         if (_bundle != IsBundle(top[0]))
         {
             throw new InvalidDataException("The package is for another system.");
+        }
+        foreach (var (path, target) in links)
+        {
+            if (!Utils.IsPathUnderDirectory(top[0], path)
+                || !Utils.IsPathUnderDirectory(top[0], Path.Combine(Path.GetDirectoryName(path)!, target)))
+            {
+                throw new InvalidDataException($"The package has a symbolic link outside its folder: {path}");
+            }
+            File.CreateSymbolicLink(path, target);
         }
         if (!File.Exists(AppExecutable(top[0])))
         {
@@ -173,6 +198,7 @@ internal sealed class Installer
         }
         try
         {
+            File.WriteAllText(_recovery, string.Empty);
             if (_bundle)
             {
                 KeepPartnerMarker();
@@ -234,6 +260,7 @@ internal sealed class Installer
         {
             if (!_bundleSwapped)
             {
+                File.Delete(_recovery);
                 return;
             }
             var saved = Path.Combine(_backup, Path.GetFileName(_root));
@@ -243,9 +270,11 @@ internal sealed class Installer
             }
             Directory.Move(saved, _root);
             _bundleSwapped = false;
+            File.Delete(_recovery);
             return;
         }
 
+        var failed = false;
         for (var i = _journal.Count - 1; i >= 0; i--)
         {
             var (relative, hadOld) = _journal[i];
@@ -253,7 +282,7 @@ internal sealed class Installer
             try
             {
                 var saved = Path.Combine(_backup, relative);
-                if (hadOld && File.Exists(saved))
+                if (hadOld)
                 {
                     Retry(() => File.Move(saved, target, true));
                 }
@@ -261,13 +290,19 @@ internal sealed class Installer
                 {
                     File.Delete(target);
                 }
+                _journal.RemoveAt(i);
             }
             catch (Exception ex)
             {
                 _log($"Could not restore {relative}: {ex.Message}");
+                failed = true;
             }
         }
-        _journal.Clear();
+        if (failed)
+        {
+            throw new IOException($"The update could not be fully rolled back. Backup: {_backup}.");
+        }
+        File.Delete(_recovery);
     }
 
     /// <summary>The new version is in and runs: drop the backup and the staging folder.</summary>
@@ -275,11 +310,18 @@ internal sealed class Installer
     {
         _journal.Clear();
         _bundleSwapped = false;
+        File.Delete(_recovery);
         DeleteWork();
     }
 
+    public bool RecoveryRequired => File.Exists(_recovery);
+
     public void DeleteWork()
     {
+        if (RecoveryRequired)
+        {
+            return;
+        }
         var work = Path.GetDirectoryName(_stage)!;
         try
         {

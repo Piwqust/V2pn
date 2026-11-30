@@ -6,7 +6,7 @@ or a file), and the partner is live as soon as it is saved. Moderators can take 
 approve the special rights, mark a domain proved by hand, reset passwords and see complaints. The hub signs
 `partner-index.json` with its own key, builds each partner's `partner-<id>.zip` and page `/p/<id>/`, sends downloads
 (`/r/<name>`, `/releases/...`) to GitHub's release files, and counts downloads, update checks and failed updates. The
-flow is the owner's of 2026-11-19 (`docs/internal/PROVIDER-HUB.md`, the clickable prototype `docs/prototype.html`).
+flow is the owner's of 2026-11-19 (the clickable prototype `docs/prototype.html`).
 
 Node 24 or newer (the server runs 26), no npm packages: `node:http`, `node:sqlite`, `node:crypto`, `node:net`,
 `node:tls`, `node:dns`, `node:zlib`, `node:test`.
@@ -104,15 +104,16 @@ partner's domains.
 
 **Domain proof** (`lib/proof.mjs`). Before a new partner goes live, or a live one moves to another domain, its provider
 proves the subscription's domain is its own: a DNS TXT record `_v2pn.<domain>` with the value `v2pn-verify=<token>`,
-or a file `https://<domain>/.well-known/v2pn-verify.txt` that contains the token. The token is the account's (32 hex
-characters, made when first shown) and the cabinet shows the record and the file. The hub asks DNS first (the
+or a plain-text file `https://<domain>/.well-known/v2pn-verify.txt` with just the token or the full TXT value.
+The token is the account's (32 hex characters, made when first shown) and the cabinet shows the record and the file. The hub asks DNS first (the
 system's resolvers, 2 s a try, 5 s in all; a long value split into pieces is joined) and the file only when the record
 is not there (the request rules below: public addresses only, no redirect, 8 s, 4 KB). It checks on save when the
 domain is not proved, and on «Проверить» (`POST /api/partner/proof`), 30 checks an hour per account. Until the domain
 is proved a new partner is saved as `pending`: out of the index, no page, no complaints; «Проверить» with the record in
 place makes it live and publishes it. A live partner is never moved to a domain it has not proved: the save is refused
 (`domain_unproved`, with the record to add) and the partner stays as it was. A taken-down partner may move; restored,
-it waits for its domain. A proof stays with the account and the domain (`proofs`: how and when). Partners there before
+it waits for its domain. The hub rechecks DNS and HTTPS proofs for live partners after 30 days. A failed check starts
+a seven-day grace period. An unsuccessful recheck after that period returns the partner to `pending`. Partners there before
 proofs keep their domains: imported ones as proved by the owner, the others as `grandfathered`, live as before, and
 their cabinet asks gently for the record. A moderator can mark a domain proved by hand (`POST
 /api/mod/partners/<id>/proof`, an audit line). Every proof and every partner that went live on one is in the audit log.
@@ -305,7 +306,7 @@ useradd --system --home /var/lib/v2pn-hub --shell /usr/sbin/nologin v2pn-hub
 install -d -o v2pn-hub -g v2pn-hub -m 0700 /var/lib/v2pn-hub
 install -d -o v2pn-hub -g v2pn-hub -m 0755 /var/www/v2pn.angleford.co/partners /var/www/v2pn.angleford.co/p /var/www/v2pn.angleford.co/geo
 install -m 0640 -o root -g v2pn-hub /opt/v2pn-hub/deploy/v2pn-hub.env.example /etc/v2pn-hub.env   # then fill it in
-hub() { sudo -u v2pn-hub bash -c "set -a; . /etc/v2pn-hub.env; set +a; node /opt/v2pn-hub/hub.mjs $*"; }
+hub() { sudo -u v2pn-hub bash -c 'set -a; . /etc/v2pn-hub.env; set +a; exec node /opt/v2pn-hub/hub.mjs "$@"' hub "$@"; }
 hub keygen                                    # prints the public key for V2pnPartnerKeys
 hub import-partner /tmp/configra              # a copy of partners/configra; its account is "configra"
 cp /opt/v2pn-hub/deploy/v2pn-hub.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now v2pn-hub

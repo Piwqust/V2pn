@@ -227,7 +227,7 @@ function windowHtml({ theme, dark, name, files, dims = () => '' }) {
  * The one-line install commands name the release files on GitHub (<repo>) themselves, not the hub's /r/: what a
  * person pipes into a shell must not depend on this server.
  */
-export function buildPage({ id, name, look, theme, pictures, origin, repo = 'Piwqust/V2pn', home = '/' }) {
+export function buildPage({ id, name, domains = [], look, theme, pictures, origin, repo = 'Piwqust/V2pn', home = '/' }) {
   const { modes, failures } = pageTheme(theme);
   if (failures.length) throw new Error(`text would not read: ${failures.map(f => `${f.what} ${f.ratio.toFixed(2)}`).join('; ')}`);
   const logo = pictures.logo ? 'logo-light.png' : null;
@@ -257,7 +257,7 @@ export function buildPage({ id, name, look, theme, pictures, origin, repo = 'Piw
   const tokens = v => keys.map(k => `--${k}: ${v[k]}`).join('; ');
   const commands = { win: `irm ${releaseUrl(repo, 'install.ps1')} | iex`, mac: `curl -fsSL ${releaseUrl(repo, 'install.sh')} | bash` };
   const botHtml = bot ? `<a class="pp-btn pp-btn--quiet pp-btn--small" href="${esc(bot)}" data-t="bot">${ru.bot}</a>` : '';
-  const data = JSON.stringify({ id, name, text: { ru, en } }).replace(/</g, '\\u003c');
+  const data = JSON.stringify({ id, name, domains, text: { ru, en } }).replace(/</g, '\\u003c');
   const winLight = windowHtml({ theme, dark: false, name, files, dims });
   const winDark = windowHtml({ theme, dark: true, name, files, dims });
 

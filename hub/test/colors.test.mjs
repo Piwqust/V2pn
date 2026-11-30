@@ -114,6 +114,7 @@ test('a look and buttons are checked as V2pn checks them', () => {
   const look = parseLook({ name: 'K', background: 'map', layout: 'stickers', links: { support: 't.me/k' } });
   assert.deepEqual([look.background, look.layout, look.links.support], ['none', 'stickers', 'https://t.me/k']);
   assert.equal(parseLook({ background: 'picture' }).background, 'image');
+  assert.throws(() => parseLook({ background: '__proto__' }), e => e.status === 422 && Boolean(e.fields.background));
   const domains = ['kestrel.example'];
   const button = (o) => ({ label: 'Кнопка', icon: '', strategy: '', purpose: '', server: '', group: '', url: '', ...o });
   assert.match(actionProblem(button({ do: 'open.link', url: 'https://evil.example/' }), '', domains), /на домене вашей подписки/);

@@ -40,18 +40,32 @@ export function startServer(hub) {
   server.keepAliveTimeout = 5_000;
   server.maxHeadersCount = 64;
 
+  const shutdown = new AbortController();
+  const { signal } = shutdown;
   const flush = every(60_000, 'download counters', () => hub.counter.flush());
-  const maintain = every(10 * 60_000, 'maintenance', () => hub.maintain());
-  setImmediate(() => hub.maintain());
+  let rechecking = false;
+  const runMaintenance = () => {
+    if (signal.aborted) return;
+    hub.maintain();
+    if (rechecking) return;
+    rechecking = true;
+    hub.recheckProofs(signal).catch(e => {
+      log.error('domain proof recheck failed', { error: String(e.message || e) });
+    }).finally(() => { rechecking = false; });
+  };
+  const maintain = every(10 * 60_000, 'maintenance', runMaintenance);
+  setImmediate(runMaintenance);
   // The root-signed partner index: now, then every six hours (half an hour after a failure).
   let roots = null;
   const refreshRoots = async () => {
+    if (signal.aborted) return;
     let ok = false;
     try {
-      ok = await hub.refreshRoots();
+      ok = await hub.refreshRoots(signal);
     } catch (e) {
       log.error('root partner index failed', { error: String(e.message || e) });
     }
+    if (signal.aborted) return;
     roots = setTimeout(refreshRoots, ok ? ROOT_REFRESH_MS : ROOT_RETRY_MS);
     roots.unref();
   };
@@ -62,6 +76,7 @@ export function startServer(hub) {
     ? new GeoMirror({ dir: path.join(hub.config.publicDir, 'geo', 'runetfreedom'), source: hub.config.geoSource })
     : null;
   const refreshGeo = async () => {
+    if (signal.aborted) return;
     let ok = false;
     try {
       const { updated } = await mirror.refresh();
@@ -70,6 +85,7 @@ export function startServer(hub) {
     } catch (e) {
       log.error('rule list mirror failed', { error: String(e.message || e).slice(0, 500) });
     }
+    if (signal.aborted) return;
     geo = setTimeout(refreshGeo, ok ? GEO_REFRESH_MS : GEO_RETRY_MS);
     geo.unref();
   };
@@ -77,17 +93,18 @@ export function startServer(hub) {
   // The beta channel's tag: now, then every five minutes (refresh never throws; a failure keeps the last tag).
   let beta = null;
   const refreshBeta = async () => {
+    if (signal.aborted) return;
     await hub.beta.refresh();
+    if (signal.aborted) return;
     beta = setTimeout(refreshBeta, BETA_REFRESH_MS);
     beta.unref();
   };
   setImmediate(refreshBeta);
 
-  let stopping = false;
-  const stop = signal => {
-    if (stopping) return;
-    stopping = true;
-    log.info('stopping', { signal });
+  const stop = reason => {
+    if (signal.aborted) return;
+    shutdown.abort();
+    log.info('stopping', { signal: reason });
     clearInterval(flush);
     clearInterval(maintain);
     clearTimeout(roots);

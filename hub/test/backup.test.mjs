@@ -94,6 +94,27 @@ test('the daily script archives the database, keys/ and uploads/ and keeps 14 da
 
     const bad = spawnSync('sh', [script], { env: { ...process.env, HUB_DATA: data, HUB_BACKUP_DIR: out, HUB_BACKUP_KEEP_DAYS: 'x' }, encoding: 'utf8' });
     assert.equal(bad.status, 2);
+
+    const tar = spawnSync('sh', ['-c', 'command -v tar'], { encoding: 'utf8' }).stdout.trim();
+    const bin = path.join(root, 'bin');
+    fs.mkdirSync(bin);
+    tool(bin, 'tar', `
+case "$1" in
+  --version) echo "GNU tar (test shim)" ;;
+  --warning=no-file-changed) shift; "$HUB_TEST_TAR" "$@" || exit $?; exit "$HUB_TEST_TAR_STATUS" ;;
+  -czf) exit 99 ;;
+  *) exec "$HUB_TEST_TAR" "$@" ;;
+esac`);
+    for (const rc of [1, 2]) {
+      const target = path.join(root, `backups-tar-${rc}`);
+      const result = spawnSync('sh', [script], {
+        env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, HUB_DATA: data, HUB_BACKUP_DIR: target,
+          HUB_NODE: process.execPath, HUB_TEST_TAR: tar, HUB_TEST_TAR_STATUS: String(rc) },
+        encoding: 'utf8',
+      });
+      assert.equal(result.status, rc === 1 ? 0 : 2, result.stderr);
+      assert.equal(fs.readdirSync(target).length, rc === 1 ? 1 : 0);
+    }
   } finally {
     db.close();
     fs.rmSync(root, { recursive: true, force: true });

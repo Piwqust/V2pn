@@ -108,16 +108,17 @@ export class RootPartners {
   }
 
   /** Reads the index from <url> again; on any failure the copy in hand stays. True when a new one was taken. */
-  async refresh() {
+  async refresh(signal) {
     const get = async url => {
       const res = await safeFetch(url, {
-        ...this.net, maxBytes: MAX_ROOT_INDEX_BYTES, timeoutMs: 15_000, redirects: 5, headers: { 'user-agent': 'V2pn-Hub' },
+        ...this.net, signal, maxBytes: MAX_ROOT_INDEX_BYTES, timeoutMs: 15_000, redirects: 5, headers: { 'user-agent': 'V2pn-Hub' },
       });
       if (res.status !== 200) throw new Error(`${url.split('/').pop()}: HTTP ${res.status}`);
       return res.body;
     };
     try {
       const [bytes, sig] = await Promise.all([get(this.url), get(`${this.url}.sig`)]);
+      if (signal?.aborted) return false;
       const index = readRootIndex(bytes, sig.toString('utf8'), this.keys);
       const fetchedAt = new Date().toISOString();
       writeAtomic(this.file, JSON.stringify({ fetchedAt, url: this.url, sig: sig.toString('utf8'), index: bytes.toString('base64') }));
@@ -126,7 +127,7 @@ export class RootPartners {
       log.info('root partner index', { partners: index.partners.length, published: index.published });
       return true;
     } catch (e) {
-      log.warn('root partner index not refreshed; the last good copy stays', { error: String(e.message || e).slice(0, 300), kept: Boolean(this.index) });
+      if (!signal?.aborted) log.warn('root partner index not refreshed; the last good copy stays', { error: String(e.message || e).slice(0, 300), kept: Boolean(this.index) });
       return false;
     }
   }

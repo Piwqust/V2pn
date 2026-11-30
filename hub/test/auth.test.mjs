@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { test } from 'node:test';
 import { Client, register, signIn, signInOwner, startHub } from './helpers.mjs';
 
@@ -120,7 +121,23 @@ test('bodies are limited, bad JSON and unknown routes answer with stable codes',
   try {
     const c = new Client(env.base);
     const big = await c.request('POST', '/api/auth/login', Buffer.alloc(70 * 1024, 32), { 'content-type': 'application/json' });
+    assert.equal(big.status, 413);
     assert.equal(big.data.error.code, 'too_large');
+    const chunked = await new Promise((resolve, reject) => {
+      const req = http.request(new URL('/api/auth/login', env.base), {
+        method: 'POST', headers: { origin: env.origin, 'x-hub': '1', 'content-type': 'application/json' },
+      }, res => {
+        const chunks = [];
+        res.on('data', chunk => chunks.push(chunk));
+        res.on('error', reject);
+        res.on('end', () => resolve([res.statusCode, res.headers.connection, Buffer.concat(chunks).toString()]));
+      });
+      req.on('error', reject);
+      req.write(Buffer.alloc(64 * 1024, 32));
+      req.end(Buffer.alloc(8 * 1024, 32));
+    });
+    assert.deepEqual(chunked.slice(0, 2), [413, 'close']);
+    assert.equal(JSON.parse(chunked[2]).error.code, 'too_large');
     const bad = await c.request('POST', '/api/auth/login', Buffer.from('{nope'), { 'content-type': 'application/json' });
     assert.equal(bad.data.error.code, 'bad_json');
     assert.equal((await c.get('/api/nothing')).data.error.code, 'not_found');

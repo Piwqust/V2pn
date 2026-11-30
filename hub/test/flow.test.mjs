@@ -5,10 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { publicKeyOf, verify } from '../lib/keys.mjs';
-import { setQuiet } from '../lib/log.mjs';
+import { log, setQuiet } from '../lib/log.mjs';
 import { rollingUntil, verifyPack } from '../lib/publish.mjs';
 import { readZip } from '../lib/zip.mjs';
-import { Client, makePng, register, serve, signIn, signInOwner, startHub, txtRecords } from './helpers.mjs';
+import { Client, makePng, proveDomain, register, serve, signIn, signInOwner, startHub, testNet, txtRecords } from './helpers.mjs';
 
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const configraFolder = new URL('../../partners/configra', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
@@ -134,6 +134,7 @@ test('register, save = published, special rights wait for a moderator, take down
     const pageDir = path.join(env.config.publicDir, 'p', 'nordline');
     const page = fs.readFileSync(path.join(pageDir, 'index.html'), 'utf8');
     assert.match(page, /<script src="page.js"><\/script>/);
+    assert.deepEqual(JSON.parse(/<script type="application\/json" id="page-data">([^]*?)<\/script>/.exec(page)[1]).domains, ['sub.nordline.test']);
     assert.match(page, /id="report-open" data-t="report">Пожаловаться</);
     assert.doesNotMatch(page.replace(/<script type="application\/json"[^]*?<\/script>/, ''), /<script>/, 'no inline script (CSP script-src self)');
     assert.match(fs.readFileSync(path.join(pageDir, 'page.js'), 'utf8'), /\/api\/complaints/);
@@ -473,6 +474,121 @@ test("import-partner takes partners/configra as a live partner with Configra's l
   } finally {
     await env.close();
   }
+});
+
+test('import refuses traversal in asset names and invalid new account logins', async t => {
+  const env = await startHub();
+  t.after(() => env.close());
+  const folder = path.join(env.root, 'configra');
+  fs.cpSync(configraFolder, folder, { recursive: true });
+  assert.throws(() => env.hub.importPartner(folder, { login: 'invalid@example.test' }), /is not a login/);
+  const file = path.join(folder, 'partner.json');
+  const pack = JSON.parse(fs.readFileSync(file));
+  fs.writeFileSync(file, JSON.stringify({ ...pack, assets: [{ name: '../x' }] }));
+  assert.throws(() => env.hub.importPartner(folder), /an asset must be a file in the partner folder/);
+  assert.equal(env.hub.db.get('SELECT COUNT(*) AS n FROM partners').n, 0);
+});
+
+test('a missing upload keeps its verified prior listing and page while other publications proceed', async t => {
+  const env = await startHub({ net: { ...testNet, tcp: false } });
+  t.after(() => env.close());
+  const sub = await serve((req, res) => res.end('vless://id@server.partial.test:443?security=reality#S1'));
+  t.after(() => sub.close());
+  const { hub } = env;
+  const client = new Client(env.base);
+  await register(client, 'kept');
+  await proveDomain(client, 'kept.partial.test');
+  const accountId = hub.auth.accountByLogin('kept').id;
+  const { sha256 } = hub.upload(accountId, 'mark', makePng(64, 64));
+  const first = await client.put('/api/partner', {
+    name: 'Kept', brand: ['#2F6BFF'], subscription: `http://kept.partial.test:${sub.port}/sub`, mark: sha256,
+  });
+  assert.equal(first.status, 200, JSON.stringify(first.data));
+  assert.equal(first.data.partner.look.mark, sha256);
+  const original = published(env).index.partners[0];
+  const keptPage = path.join(env.config.publicDir, 'p', 'kept', 'index.html');
+  const originalPage = fs.readFileSync(keptPage);
+
+  const other = new Client(env.base);
+  await register(other, 'other');
+  await proveDomain(other, 'other.partial.test');
+  const otherForm = { name: 'Other', brand: ['#2F6BFF'], subscription: `http://other.partial.test:${sub.port}/sub` };
+  assert.equal((await other.put('/api/partner', otherForm)).data.partner.state, 'live');
+  const originalOther = published(env).index.partners.find(p => p.id === 'other');
+  const oldPagePath = fs.realpathSync(keptPage);
+  const otherDir = path.join(env.config.publicDir, 'p', 'other');
+  if (process.platform !== 'win32') {
+    const target = fs.realpathSync(otherDir);
+    fs.unlinkSync(otherDir);
+    fs.renameSync(target, otherDir);
+  }
+
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 86_400_000 });
+  const logged = t.mock.method(log, 'error', () => {});
+  fs.unlinkSync(path.join(env.config.uploadsDir, `${sha256}.png`));
+  assert.equal((await other.put('/api/partner', { ...otherForm, name: 'Other New' })).status, 200);
+  const partial = published(env);
+  assert.deepEqual(partial.index.partners[0], original);
+  assert.equal(partial.index.partners[1].name, 'Other New');
+  assert.ok(partial.index.partners[1].until > originalOther.until);
+  assert.deepEqual(fs.readFileSync(keptPage), originalPage);
+  assert.equal(fs.realpathSync(keptPage), oldPagePath);
+  assert.equal(hub.publicationState().error.partial, true);
+  assert.match(hub.publicationState().error.problems[0], /previous listing kept/);
+  assert.deepEqual(logged.mock.calls[0].arguments.map(arg => typeof arg === 'string' ? arg : arg.partner), ['partner publication failed', 'kept']);
+  const otherTarget = fs.realpathSync(otherDir);
+  if (process.platform !== 'win32') assert.ok(fs.lstatSync(otherDir).isSymbolicLink());
+
+  hub.db.run("UPDATE partners SET domains = '[\"kept.partial.test\"]' WHERE id = 'other'");
+  assert.throws(() => hub.publish('test'), { code: 'publish_failed' });
+  assert.deepEqual(published(env).index, partial.index);
+  hub.db.run("UPDATE partners SET domains = '[\"other.partial.test\"]' WHERE id = 'other'");
+
+  assert.equal(hub.takeDown('other', { reason: 'test' }, 'owner').state, 'down');
+  if (process.platform !== 'win32') assert.equal(fs.existsSync(otherTarget), false);
+  assert.deepEqual(published(env).index.partners, [original]);
+  const oldZip = path.join(partial.dir, original.pack.file);
+  const damaged = fs.readFileSync(oldZip);
+  damaged[0] ^= 1;
+  fs.writeFileSync(oldZip, damaged);
+  hub.publish('test');
+  assert.deepEqual(published(env).index.partners, []);
+  assert.equal(fs.existsSync(keptPage), false);
+  assert.match(hub.publicationState().error.problems[0], /skipped/);
+});
+
+test('a domain change drops the old approved API and actions while keeping valid approved actions', async t => {
+  const env = await startHub({ net: { ...testNet, tcp: false } });
+  t.after(() => env.close());
+  const sub = await serve((req, res) => res.end('vless://id@server.actions.test:443?security=reality#S1'));
+  t.after(() => sub.close());
+  const client = new Client(env.base);
+  await register(client, 'mover');
+  const form = host => ({
+    name: 'Mover', brand: ['#2F6BFF'], subscription: `http://${host}:${sub.port}/sub`, rights: {
+      account: { api: `https://${host}/api/`, login: true },
+      actions: [
+        { label: 'Plan', do: 'info.card' },
+        { label: 'Portal', do: 'open.link', url: `https://${host}/portal` },
+        { label: 'Help', do: 'open.link', url: 'https://t.me/mover' },
+      ],
+    },
+  });
+  await proveDomain(client, 'old.actions.test');
+  const first = await client.put('/api/partner', form('old.actions.test'));
+  assert.equal(first.status, 200, JSON.stringify(first.data));
+  for (const r of env.hub.rightsQueue()) env.hub.decideRight('mover', r.right, true, { hash: r.hash }, 'owner');
+  const pack = () => JSON.parse(packOf(published(env), 'mover').get('partner.json'));
+  assert.equal(pack().api, 'https://old.actions.test/api/');
+  assert.equal(pack().actions.length, 3);
+
+  await proveDomain(client, 'new.actions.test');
+  const warnings = t.mock.method(log, 'warn', () => {});
+  const moved = await client.put('/api/partner', form('new.actions.test'));
+  assert.equal(moved.status, 200, JSON.stringify(moved.data));
+  assert.deepEqual([pack().api, pack().login, pack().actions.map(a => a.label)], [undefined, undefined, ['Help']]);
+  assert.deepEqual(published(env).index.partners[0].grants, ['edition', 'actions']);
+  assert.deepEqual(warnings.mock.calls.map(c => c.arguments), [['published without', { partner: 'mover', links: ['api', 'actions'] }]]);
 });
 
 test('once a day the index is made again, and an imported partner whose term has ended drops out', async () => {

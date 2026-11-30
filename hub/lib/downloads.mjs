@@ -52,7 +52,7 @@ export function releaseUrl(repo, file, tag) {
 export function resolveDownload(pathname, repo, betaTag = null) {
   let m = /^\/r\/([A-Za-z0-9.-]{1,32})$/.exec(pathname);
   if (m) {
-    const file = SHORT_NAMES[m[1]];
+    const file = Object.hasOwn(SHORT_NAMES, m[1]) ? SHORT_NAMES[m[1]] : null;
     return file ? { location: releaseUrl(repo, file), count: m[1] } : null;
   }
   m = /^\/releases\/latest\/download\/([A-Za-z0-9._-]{1,80})$/.exec(pathname);
@@ -118,9 +118,6 @@ export class DownloadCounter {
     const downloads = [...this.pending];
     const checks = [...this.pendingChecks];
     const failures = [...this.pendingFailures];
-    this.pending.clear();
-    this.pendingChecks.clear();
-    this.pendingFailures.clear();
     this.db.tx(() => {
       for (const [key, n] of downloads) {
         const [day, name] = key.split('|');
@@ -136,6 +133,9 @@ export class DownloadCounter {
           ON CONFLICT (day, version, os, arch, stage, code) DO UPDATE SET count = count + excluded.count`, day, version, os, arch, stage, code, n);
       }
     });
+    this.pending.clear();
+    this.pendingChecks.clear();
+    this.pendingFailures.clear();
   }
 
   /** {days: [{day, name, count}], totals: {name: count}} for the last <days> days. */

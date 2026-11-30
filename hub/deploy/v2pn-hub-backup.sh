@@ -36,7 +36,13 @@ work=$(mktemp -d "$out/.v2pn-hub-$stamp.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 "$node" "$here/backup-db.mjs" "$data/hub.db" "$work/hub.db"
-tar -czf "$work/backup.tar.gz" -C "$work" hub.db -C "$data" keys uploads
+case $(tar --version) in
+  *"GNU tar"*) set -- --warning=no-file-changed; allowed_rc=1 ;;
+  *) set --; allowed_rc=0 ;;
+esac
+rc=0
+tar "$@" -czf "$work/backup.tar.gz" -C "$work" hub.db -C "$data" keys uploads || rc=$?
+[ "$rc" -le "$allowed_rc" ] || exit "$rc"
 tar -tzf "$work/backup.tar.gz" > /dev/null
 archive="$out/v2pn-hub-$stamp.tar.gz"
 mv "$work/backup.tar.gz" "$archive"

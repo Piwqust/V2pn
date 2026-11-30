@@ -84,6 +84,17 @@ export function isPublicV6(ip) {
   return true;
 }
 
+export function sameIp(a, b) {
+  const canonical = ip => {
+    if (net.isIPv4(ip)) return ip;
+    const g = v6Groups(ip);
+    if (!g) return null;
+    if (g.slice(0, 5).every(x => x === 0) && g[5] === 0xffff) return `${g[6] >> 8}.${g[6] & 255}.${g[7] >> 8}.${g[7] & 255}`;
+    return g.join(':');
+  };
+  return Boolean(a && b && canonical(a) && canonical(a) === canonical(b));
+}
+
 /**
  * What a visitor's limits are counted by: an IPv4 address as it is (an IPv4-mapped IPv6 one too), an IPv6 address by
  * its /64. One home or one server gets a whole /64, so counting single IPv6 addresses would let it walk round any limit.

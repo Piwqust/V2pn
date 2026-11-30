@@ -14,17 +14,20 @@ import { log } from './log.mjs';
 import { defaultLook, lookProblems, parseLook, themeOf, PICTURES, SLOT_OF } from './look.mjs';
 import { NetError, safeFetch } from './net.mjs';
 import { pageTheme } from './page.mjs';
-import { checkProof, proofPlaces } from './proof.mjs';
-import { GRANT_ORDER, ROOT_ONLY_GRANTS, buildPublication, publishedStamp, writePublication } from './publish.mjs';
+import { checkProof, proofPlaces, PROOF_TTL_MS } from './proof.mjs';
+import { GRANT_ORDER, ROOT_ONLY_GRANTS, buildPublication, previousListings, publishedStamp, writePublication } from './publish.mjs';
 import { RIGHTS, contentHash, parseRights, rightState, rightView } from './rights.mjs';
 import { RootPartners } from './roots.mjs';
 import { parseRouting } from './routing.mjs';
 import { RESERVED_IDS, domainAllowed, domainsOverlap, httpsUrl, multiLine, normalizeDomain, oneLine, validId, validName } from './validate.mjs';
 
 const HOUR = 3600 * 1000;
+const PROOF_GRACE_MS = 7 * 24 * HOUR;
 const sha256 = buf => crypto.createHash('sha256').update(buf).digest('hex');
 const nowIso = () => new Date().toISOString();
 const today = () => new Date().toISOString().slice(0, 10);
+const proofCutoff = () => new Date(Date.now() - PROOF_TTL_MS).toISOString();
+const hasCurrentProof = (proof, cutoff) => proof && (proof.at > cutoff || ['moderator', 'import', 'grandfathered'].includes(proof.how));
 const parseJson = (text, fallback) => { try { return text ? JSON.parse(text) : fallback; } catch { return fallback; } };
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -182,6 +185,7 @@ export class Hub {
     if (!url) throw new HubError('invalid', { fields: { subscription: 'Нужна ссылка на подписку: https://…, до 2048 символов.' } });
     const domain = normalizeDomain(new URL(url).hostname);
     if (!domain) throw new HubError('invalid', { fields: { subscription: 'Ссылка должна быть на домене, а не на IP-адресе.' } });
+    if (domain.startsWith('*.')) throw new HubError('invalid', { fields: { subscription: 'Укажите конкретный домен подписки, без *.' } });
     return { url, domain };
   }
 
@@ -261,8 +265,10 @@ export class Hub {
    * Reads the root-signed index again (startServer: at start and every six hours); the last good copy stays on failure.
    * A partner that now holds a root partner's id is taken down by a publication at once.
    */
-  async refreshRoots() {
-    const ok = await this.roots.refresh();
+  async refreshRoots(signal) {
+    if (signal?.aborted) return false;
+    const ok = await this.roots.refresh(signal);
+    if (signal?.aborted) return false;
     if (ok) {
       this.rootCollisions();
       if (this.db.all("SELECT id, source, domains FROM partners WHERE state != 'down'").some(p => this.holdsRootId(p) || this.rootDomainOwner(p))) {
@@ -302,8 +308,13 @@ export class Hub {
   }
 
   /** Of <domains>, those <accountId> has not proved. */
-  unproved(accountId, domains) {
-    return domains.filter(d => !this.db.get('SELECT 1 FROM proofs WHERE account_id = ? AND domain = ?', accountId, d));
+  unproved(accountId, domains, current = this.ownPartner(accountId)) {
+    const active = current?.state === 'live' ? parseJson(current.domains, []) : [];
+    const cutoff = proofCutoff();
+    return domains.filter(d => {
+      const proof = this.db.get('SELECT how, at FROM proofs WHERE account_id = ? AND domain = ?', accountId, d);
+      return !hasCurrentProof(proof, cutoff) && !(proof && active.includes(d));
+    });
   }
 
   /**
@@ -312,14 +323,16 @@ export class Hub {
    */
   proofView(accountId, domain) {
     const token = this.proofToken(accountId);
-    const proved = domain ? this.db.get('SELECT how, at FROM proofs WHERE account_id = ? AND domain = ?', accountId, domain) ?? null : null;
+    const proved = domain && !this.unproved(accountId, [domain]).length
+      ? this.db.get('SELECT how, at FROM proofs WHERE account_id = ? AND domain = ?', accountId, domain) : null;
     return { domain, token, ...proofPlaces(domain, token), proved: proved ? { how: proved.how, at: proved.at } : null };
   }
 
   /** Keeps <domain> as proved by <accountId> (<how>, <by> a moderator's login). */
   keepProof(accountId, domain, how, by = null) {
     this.db.run(`INSERT INTO proofs (account_id, domain, how, at, by) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT (account_id, domain) DO UPDATE SET how = excluded.how, at = excluded.at, by = excluded.by`, accountId, domain, how, nowIso(), by);
+      ON CONFLICT (account_id, domain) DO UPDATE SET how = excluded.how, at = excluded.at, by = excluded.by,
+      failed_at = NULL, checked_at = NULL`, accountId, domain, how, nowIso(), by);
   }
 
   /**
@@ -372,8 +385,11 @@ export class Hub {
       throw new HubError('invalid', { fields: { subscription: 'Вставьте ссылку на подписку: домен берётся из неё.' } });
     }
     // A domain proved only by being live before proofs is checked as well: its record replaces the grandfathering.
-    const missing = [...this.unproved(accountId, domains),
-      ...domains.filter(d => this.db.get("SELECT 1 FROM proofs WHERE account_id = ? AND domain = ? AND how = 'grandfathered'", accountId, d))];
+    const cutoff = proofCutoff();
+    const missing = domains.filter(d => {
+      const proof = this.db.get('SELECT how, at FROM proofs WHERE account_id = ? AND domain = ?', accountId, d);
+      return !hasCurrentProof(proof, cutoff) || proof.how === 'grandfathered';
+    });
     let proofCheck = { domain: domains[0], ok: true, how: null, already: true, dns: null, https: null };
     for (const domain of missing) {
       proofCheck = await this.proveDomain(accountId, domain, actor, row?.id ?? actor);
@@ -453,13 +469,14 @@ export class Hub {
       if (row?.state === 'live') throw this.domainUnproved(accountId, d, proofCheck);
       break;
     }
-    const proved = this.unproved(accountId, domains).length === 0;
-
     const id = this.db.tx(() => {
       const now = nowIso();
       let current = this.ownPartner(accountId);
       const owner = this.domainOwner(domains, current?.id);
       if (owner) throw this.domainTaken(owner, domain);
+      const missing = this.unproved(accountId, domains, current);
+      if (current?.state === 'live' && missing.length) throw this.domainUnproved(accountId, missing[0], proofCheck);
+      const proved = missing.length === 0;
       if (!current) {
         const newId = this.freeId(look.name);
         const state = proved ? 'live' : 'pending';
@@ -876,9 +893,12 @@ export class Hub {
   /** Rebuilds and re-signs everything; throws with the problems when nothing could be written. */
   publish(actor = 'system') {
     this.takeDownRootIds();
+    const day = today();
     const publication = buildPublication(this.publicationPartners(), {
-      readUpload: h => this.readUpload(h), today: today(), published: publishedStamp(), origin: this.config.origin, repo: this.config.githubRepo,
+      readUpload: h => this.readUpload(h), today: day, published: publishedStamp(), origin: this.config.origin, repo: this.config.githubRepo,
+      previousListing: previousListings(this.config.publicDir, this.key, day),
     });
+    for (const failure of publication.failed) log.error('partner publication failed', failure);
     if (publication.problems.length) {
       this.lastPublishError = { at: nowIso(), problems: publication.problems };
       log.error('publish refused', { problems: publication.problems });
@@ -888,14 +908,17 @@ export class Hub {
     const previous = parseJson(this.db.meta('pages'), []);
     const pages = writePublication(this.config.publicDir, publication, this.key, previous);
     const now = nowIso();
-    const live = publication.built.map(b => b.listing.id);
+    const rebuilt = publication.built.map(b => b.listing.id);
+    const live = [...rebuilt, ...publication.kept.map(listing => listing.id)].sort();
     this.db.tx(() => {
-      for (const id of live) this.db.run('UPDATE partners SET published_at = ? WHERE id = ?', now, id);
+      for (const id of rebuilt) this.db.run('UPDATE partners SET published_at = ? WHERE id = ?', now, id);
       this.db.setMeta('pages', JSON.stringify(pages));
       this.db.setMeta('published', JSON.stringify({ at: now, partners: live, index: sha256(publication.index) }));
-      this.db.setMeta('published_day', today());
+      this.db.setMeta('published_day', day);
     });
-    this.lastPublishError = null;
+    this.lastPublishError = publication.failed.length ? {
+      at: now, partial: true, problems: publication.failed.map(f => `${f.partner}: ${f.error} (${f.kept ? 'previous listing kept' : 'skipped'})`),
+    } : null;
     log.info('published', { partners: live.length, actor });
     return { partners: live, down: publication.down.map(d => d.id), at: now };
   }
@@ -925,6 +948,7 @@ export class Hub {
    * made without a password when new. transport and core stay with the root-signed index.
    */
   importPartner(folder, { login } = {}) {
+    const root = fs.realpathSync(folder);
     const read = name => JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8'));
     const listing = read('listing.json');
     const pack = read('partner.json');
@@ -955,11 +979,19 @@ export class Hub {
     } else if (bg?.type === 'image') {
       background = 'image';
     }
-    const files = new Map((pack.assets || []).map(a => [a.name, a]));
+    const files = new Map((pack.assets || []).map(asset => {
+      const file = asset.name;
+      if (typeof file !== 'string' || !file || file === '.' || file === '..' || /[\\/:]/.test(file)) {
+        throw new Error(`${file}: an asset must be a file in the partner folder`);
+      }
+      return [file, asset];
+    }));
     const fileOf = (file, what) => {
       const asset = files.get(file);
       if (!asset) throw new Error(`${file} is not in partner.json's assets`);
-      const bytes = fs.readFileSync(path.join(folder, file));
+      const filePath = fs.realpathSync(path.join(root, file));
+      if (path.dirname(filePath) !== root) throw new Error(`${file}: an asset must be a file in the partner folder`);
+      const bytes = fs.readFileSync(filePath);
       if (bytes.length !== asset.size || sha256(bytes) !== asset.sha256) throw new Error(`${file} does not match partner.json's assets (${what})`);
       return bytes;
     };
@@ -1004,12 +1036,15 @@ export class Hub {
       const owner = this.domainOwner(domains, listing.id);
       if (owner) throw new Error(`a domain of ${listing.id} belongs to ${owner.root ? 'the root-signed partner' : 'another live partner'} ${owner.id}`);
       let accountId = existing?.account_id;
-      if (login || !accountId) {
+      if (login !== undefined || !accountId) {
         const wanted = normalizeLogin(login ?? listing.id);
         if (!wanted) throw new Error(`${login} is not a login`);
         const account = this.auth.accountByLogin(wanted);
         if (account) accountId = account.id;
-        else accountId = Number(this.db.run("INSERT INTO accounts (login, role, created_at) VALUES (?, 'provider', ?)", wanted, now).lastInsertRowid);
+        else {
+          if (!validLogin(wanted)) throw new Error(`${wanted} is not a login`);
+          accountId = Number(this.db.run("INSERT INTO accounts (login, role, created_at) VALUES (?, 'provider', ?)", wanted, now).lastInsertRowid);
+        }
         const other = this.db.get('SELECT id FROM partners WHERE account_id = ? AND id != ?', accountId, listing.id);
         if (other) throw new Error(`${wanted} already has the partner ${other.id}`);
       }
@@ -1046,6 +1081,42 @@ export class Hub {
   }
 
   // ---------------------------------------------------------------- housekeeping
+
+  /** Checks up to ten due proofs. A live partner gets seven days to recover after the first failed check. */
+  async recheckProofs(signal) {
+    if (signal?.aborted) return;
+    const retryBefore = new Date(Date.now() - 24 * HOUR).toISOString();
+    const due = this.db.all(`SELECT f.account_id, f.domain, f.how, f.at, f.checked_at, p.id FROM proofs f
+      JOIN partners p ON p.account_id = f.account_id AND p.state = 'live'
+      JOIN json_each(p.domains) d ON d.value = f.domain
+      WHERE f.how IN ('dns', 'https') AND f.at <= ? AND (f.checked_at IS NULL OR f.checked_at <= ?)
+      ORDER BY COALESCE(f.checked_at, f.at) LIMIT 10`, proofCutoff(), retryBefore);
+    for (const proof of due) {
+      if (signal?.aborted) return;
+      const result = await checkProof(proof.domain, this.proofToken(proof.account_id), { ...this.net, signal });
+      if (signal?.aborted) return;
+      const unpublished = this.db.tx(() => {
+        const row = this.ownPartner(proof.account_id);
+        if (row?.id !== proof.id || row.state !== 'live' || !parseJson(row.domains, []).includes(proof.domain)) return false;
+        const current = this.db.get('SELECT how, at, failed_at, checked_at FROM proofs WHERE account_id = ? AND domain = ?', proof.account_id, proof.domain);
+        if (current?.how !== proof.how || current.at !== proof.at || current.checked_at !== proof.checked_at) return false;
+        if (result.ok) {
+          this.keepProof(proof.account_id, proof.domain, result.how);
+          return false;
+        }
+        const now = nowIso();
+        const detail = { domain: proof.domain, dns: result.dns, https: result.https };
+        this.db.run('UPDATE proofs SET failed_at = COALESCE(failed_at, ?), checked_at = ? WHERE account_id = ? AND domain = ?',
+          now, now, proof.account_id, proof.domain);
+        this.db.audit('system', 'domain.proof.recheck_failed', proof.id, detail);
+        if (!current.failed_at || current.failed_at > new Date(Date.parse(now) - PROOF_GRACE_MS).toISOString()) return false;
+        this.db.run("UPDATE partners SET state = 'pending', updated_at = ? WHERE id = ?", now, row.id);
+        this.db.audit('system', 'domain.proof.expired', proof.id, detail);
+        return true;
+      });
+      if (unpublished) this.publishSafely('system');
+    }
+  }
 
   /**
    * Whether the index is due to be signed and written again: not yet today, or the last one is a day old. Every

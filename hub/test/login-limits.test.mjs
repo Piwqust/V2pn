@@ -1,6 +1,7 @@
 // Sign-in under load and under guessing: hashes off the main thread, two at a time, limits per network (IPv6 by /64
 // and by /48), and a login that guessing from elsewhere cannot close to its owner.
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { test } from 'node:test';
 import {
   FAILS_PER_LOGIN, FAILS_PER_WIDE_NETWORK, MAX_HASHING, REGISTRATIONS_PER_WIDE_NETWORK, SIGNINS_PER_WIDE_NETWORK, TRUST_MS, hashPasswordSync,
@@ -10,6 +11,29 @@ import { Client, register, startHub } from './helpers.mjs';
 
 const HOUR = 3600 * 1000;
 const from = (c, ip, login, password) => c.request('POST', '/api/auth/login', { login, password }, { 'x-forwarded-for': ip });
+
+test('a trusted owner can sign in while all anonymous hash slots are occupied', async t => {
+  const env = await startHub();
+  t.after(() => env.close());
+  const { auth } = env.hub;
+  const password = auth.makeOwner('owner');
+  const address = '198.51.100.40';
+  assert.equal((await from(new Client(env.base), address, 'owner', password)).status, 200);
+  const queued = [];
+  const hash = crypto.scrypt;
+  const gate = t.mock.method(crypto, 'scrypt', (...args) => queued.push(args));
+  const anonymous = ['guest-one', 'guest-two'].map(login =>
+    assert.rejects(auth.signIn(login, 'unknown-pass', '198.51.100.41'), { code: 'password_invalid' }));
+  gate.mock.restore();
+  try {
+    assert.equal(queued.length, auth.maxHashing);
+    await assert.rejects(auth.signIn('owner', password, '198.51.100.42'), { code: 'rate_limited' });
+    assert.equal((await from(new Client(env.base), address, 'owner', password)).status, 200);
+  } finally {
+    for (const args of queued) hash(...args);
+    await Promise.all(anonymous);
+  }
+});
 
 test('limits count an IPv4 address as it is and an IPv6 address by its /64, and by its /48 as well', () => {
   assert.equal(ipKey('203.0.113.7'), '203.0.113.7');

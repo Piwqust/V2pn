@@ -41,29 +41,37 @@ v2pn.angleford.co {
 			redir /r/macos-x64 https://github.com/Piwqust/V2pn/releases/latest/download/V2pn-macos-x64.dmg 302
 			redir /r/install.ps1 https://github.com/Piwqust/V2pn/releases/latest/download/install.ps1 302
 			redir /r/install.sh https://github.com/Piwqust/V2pn/releases/latest/download/install.sh 302
-			@release path_regexp ^/releases/(latest/download|download/v[0-9][0-9A-Za-z.-]*)/[A-Za-z0-9._-]+$
+			@release path_regexp ^/releases/(latest/download|download/v[0-9][0-9A-Za-z.-]*)/[A-Za-z0-9][A-Za-z0-9._-]*$
 			redir @release https://github.com/Piwqust/V2pn{path} 302
 			# The beta channel has no address on GitHub: without the hub it is the latest release.
-			@beta path_regexp beta ^/releases/beta/download/([A-Za-z0-9._-]+)$
+			@beta path_regexp beta ^/releases/beta/download/([A-Za-z0-9][A-Za-z0-9._-]*)$
 			redir @beta https://github.com/Piwqust/V2pn/releases/latest/download/{re.beta.1} 302
 			header /api/* Content-Type "application/json; charset=utf-8"
 			respond /api/* `{"error":{"code":"unavailable","message":"Сервер V2pn сейчас недоступен. Попробуйте через минуту."}}` 503
 			respond "Сервер V2pn сейчас недоступен. Попробуйте через минуту." 503
 		}
-		# Every other error (a 404 of the static site) keeps its status: an error route that writes nothing would
-		# leave an empty 200.
+		@404 expression {err.status_code} == 404
+		handle @404 {
+			rewrite * /404.html
+			file_server {
+				status 404
+			}
+		}
 		handle {
 			respond "{err.status_code} {err.status_text}" {err.status_code}
 		}
 	}
 
 	header {
-		Content-Security-Policy "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
-		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
+		?Content-Security-Policy "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+		?X-Content-Type-Options nosniff
+		?Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
 	}
 	@partners path /partners/*
 	header @partners Cache-Control "no-cache"
 	@static path /assets/*
 	header @static Cache-Control "public, max-age=86400"
+	@astro path /_astro/*
+	header @astro Cache-Control "public, max-age=31536000, immutable"
 }

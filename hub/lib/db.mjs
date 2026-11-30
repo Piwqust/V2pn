@@ -318,6 +318,11 @@ const MIGRATIONS = [
     PRIMARY KEY (day, version, os, arch, stage, code)
   );
   `,
+  // 6: allow a grace period and space out retries when a live domain proof fails.
+  `
+  ALTER TABLE proofs ADD COLUMN failed_at TEXT;
+  ALTER TABLE proofs ADD COLUMN checked_at TEXT;
+  `,
 ];
 
 export class Db {

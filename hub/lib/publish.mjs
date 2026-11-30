@@ -1,18 +1,18 @@
 // Publication: partner-<id>.zip for every live partner, partner-index.json signed with the hub's key
 // (V2pnPartnerPublisher.IndexBytes / WriteOut, byte for byte in layout), the empty legacy partners.json
-// V2pnPartnerPublisher still writes, and each partner's page /p/<id>/. Everything is written atomically; an index is
-// never half right: any problem stops the whole publication and the files already out stay as they were.
+// V2pnPartnerPublisher still writes, and each partner's page /p/<id>/. A partner that fails to build can keep
+// its previous verified pack until that listing expires.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { dotnetJson } from './jsonfmt.mjs';
 import { colors as C } from './colors.mjs';
-import { linkAllowed, needsApi, packObject, packPictures, themeOf } from './look.mjs';
+import { actionProblem, linkAllowed, packObject, packPictures, themeOf } from './look.mjs';
 import { buildDownPage, buildPage } from './page.mjs';
 import { routingBytes } from './routing.mjs';
-import { domainsOverlap } from './validate.mjs';
+import { domainAllowed, domainsOverlap } from './validate.mjs';
 import { makeZip, readZip } from './zip.mjs';
-import { signature } from './keys.mjs';
+import { publicKeyOf, signature, verify } from './keys.mjs';
 
 export const INDEX_FILE = 'partner-index.json';
 export const LEGACY_INDEX_FILE = 'partners.json';
@@ -83,11 +83,13 @@ export function buildPack(partner, readUpload, today) {
       throw new Error(`${partner.id}: the picture ${p.key} does not fit its slot`);
     }
   }
-  const api = approved.account?.api ?? '';
-  // A button that needs the API goes out only with an approved API.
-  const actions = (approved.actions ?? []).filter(a => api || !needsApi(a));
-  const links = { cabinet: '', support: '' };
   const dropped = [];
+  const rawApi = approved.account?.api ?? '';
+  const api = rawApi && domainAllowed(partner.domains, rawApi) ? rawApi : '';
+  if (rawApi && !api) dropped.push('api');
+  const actions = (approved.actions ?? []).filter(a => !actionProblem(a, api, partner.domains));
+  if (actions.length !== (approved.actions?.length ?? 0)) dropped.push('actions');
+  const links = { cabinet: '', support: '' };
   for (const key of Object.keys(links)) {
     const link = look.links?.[key] || '';
     if (link && !linkAllowed(link, partner.domains)) dropped.push(key);
@@ -143,14 +145,15 @@ export function verifyPack(listing, zip) {
 }
 
 /**
- * Everything a publication writes, or {problems} when any partner cannot go out. <partners> are as buildPack takes
- * them, with their state: a partner taken down gets a page that says so instead of its pack. <notes> name what went
- * out without a part ({partner, links}).
+ * Builds a publication and reports global problems separately from failed partner builds.
+ * A partner taken down gets a page that says so instead of its pack.
  */
-export function buildPublication(partners, { readUpload, today, published, origin, repo }) {
+export function buildPublication(partners, { readUpload, today, published, origin, repo, previousListing }) {
   const problems = [];
   const notes = [];
+  const failed = [];
   const built = [];
+  const kept = [];
   const down = [];
   for (const partner of partners) {
     if (partner.until && partner.until <= today) continue;
@@ -162,42 +165,129 @@ export function buildPublication(partners, { readUpload, today, published, origi
     try {
       const pack = buildPack(partner, readUpload, today);
       verifyPack(pack.listing, pack.zip);
-      if (pack.dropped.length) notes.push({ partner: partner.id, links: pack.dropped });
       const pics = Object.fromEntries(pack.pictures.map(p => [p.key, p.content]));
-      const page = buildPage({ id: partner.id, name: pack.listing.name, look: pack.look, theme: themeOf(pack.look), pictures: pics, origin, repo });
+      const page = buildPage({ id: partner.id, name: pack.listing.name, domains: pack.listing.domains, look: pack.look,
+        theme: themeOf(pack.look), pictures: pics, origin, repo });
+      if (pack.dropped.length) notes.push({ partner: partner.id, links: pack.dropped });
       built.push({ ...pack, page });
     } catch (e) {
-      problems.push(String(e.message || e));
+      const listing = previousListing?.(partner.id);
+      if (listing) kept.push(listing);
+      failed.push({ partner: partner.id, error: String(e.message || e), kept: Boolean(listing) });
     }
   }
-  for (let i = 0; i < built.length; i++) {
-    for (let j = i + 1; j < built.length; j++) {
-      const clash = domainsOverlap(built[i].listing.domains, built[j].listing.domains);
-      if (clash) problems.push(`${built[i].listing.id} and ${built[j].listing.id} both claim ${clash}`);
+  const listings = [...built.map(b => b.listing), ...kept];
+  for (let i = 0; i < listings.length; i++) {
+    for (let j = i + 1; j < listings.length; j++) {
+      const clash = domainsOverlap(listings[i].domains, listings[j].domains);
+      if (clash) problems.push(`${listings[i].id} and ${listings[j].id} both claim ${clash}`);
     }
   }
-  const index = indexBytes(built.map(b => b.listing), published);
+  const index = indexBytes(listings, published);
   if (index.length > MAX_INDEX_BYTES) problems.push('partner-index.json would be larger than 256 KB');
-  return { problems, notes, built, down, index, legacy: indexBytes([], published) };
+  return { problems, notes, failed, built, kept, down, index, legacy: indexBytes([], published) };
+}
+
+const downloadDir = publicDir => path.join(publicDir, 'partners', 'latest', 'download');
+
+/** Reads the prior signed index on demand and checks each pack before keeping its listing. */
+export function previousListings(publicDir, key, today) {
+  const out = downloadDir(publicDir);
+  let listings;
+  return id => {
+    try {
+      if (!listings) {
+        listings = new Map();
+        const file = path.join(out, INDEX_FILE);
+        if (fs.statSync(file).size > MAX_INDEX_BYTES) return null;
+        const index = fs.readFileSync(file);
+        if (!verify(publicKeyOf(key), index, fs.readFileSync(`${file}.sig`, 'utf8'))) return null;
+        for (const listing of JSON.parse(index).partners) listings.set(listing.id, listing);
+      }
+      const listing = listings.get(id);
+      if (!listing || listing.until <= today || listing.pack.file !== `partner-${id}.zip` || !isPublishedName(listing.pack.file)) return null;
+      const zipFile = path.join(out, listing.pack.file);
+      const size = fs.statSync(zipFile).size;
+      if (size !== listing.pack.size || size > MAX_ZIP_BYTES || sha256(fs.readFileSync(zipFile)) !== listing.pack.sha256) return null;
+      return listing;
+    } catch {
+      return null;
+    }
+  };
+}
+
+function stageFile(file, content) {
+  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${crypto.randomBytes(4).toString('hex')}.tmp`);
+  try {
+    fs.writeFileSync(tmp, content, { mode: 0o644 });
+    return tmp;
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
 }
 
 function writeAtomic(file, content) {
-  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${crypto.randomBytes(4).toString('hex')}.tmp`);
-  fs.writeFileSync(tmp, content, { mode: 0o644 });
-  fs.renameSync(tmp, file);
+  const tmp = stageFile(file, content);
+  try {
+    fs.renameSync(tmp, file);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+function writeSignedIndex(file, content, key) {
+  const sigFile = `${file}.sig`;
+  const tmp = stageFile(file, content);
+  let tmpSig;
+  try {
+    tmpSig = stageFile(sigFile, signature(key, content));
+    fs.renameSync(tmp, file);
+    fs.renameSync(tmpSig, sigFile);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+    if (tmpSig) fs.rmSync(tmpSig, { force: true });
+  }
+}
+
+function pageTarget(dir) {
+  if (!fs.lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink()) return null;
+  const target = fs.readlinkSync(dir);
+  const prefix = `.${path.basename(dir)}.`;
+  return target.startsWith(prefix) && /^[0-9a-f]{8}\.page$/.test(target.slice(prefix.length))
+    ? path.join(path.dirname(dir), target) : null;
 }
 
 function replaceDir(dir, files) {
   const parent = path.dirname(dir);
+  const id = path.basename(dir);
   const tag = crypto.randomBytes(4).toString('hex');
-  const tmp = path.join(parent, `.${path.basename(dir)}.${tag}.tmp`);
-  fs.mkdirSync(tmp, { recursive: true });
-  for (const f of files) fs.writeFileSync(path.join(tmp, f.name), f.content, { mode: 0o644 });
-  fs.chmodSync(tmp, 0o755);
-  const old = path.join(parent, `.${path.basename(dir)}.${tag}.old`);
-  if (fs.existsSync(dir)) fs.renameSync(dir, old);
-  fs.renameSync(tmp, dir);
-  fs.rmSync(old, { recursive: true, force: true });
+  const tmp = path.join(parent, `.${id}.${tag}.page`);
+  const link = path.join(parent, `.${id}.${tag}.tmp`);
+  const old = path.join(parent, `.${id}.${tag}.old`);
+  const current = fs.lstatSync(dir, { throwIfNoEntry: false });
+  const oldTarget = pageTarget(dir);
+  const useLink = process.platform !== 'win32';
+  let moved = false;
+  fs.mkdirSync(tmp, { mode: 0o755 });
+  try {
+    for (const f of files) fs.writeFileSync(path.join(tmp, f.name), f.content, { mode: 0o644 });
+    fs.chmodSync(tmp, 0o755);
+    if (useLink) fs.symlinkSync(path.basename(tmp), link, 'dir');
+    // Existing real directories need one migration before they can be replaced with a single rename.
+    if (current && (!useLink || !current.isSymbolicLink())) {
+      fs.renameSync(dir, old);
+      moved = true;
+    }
+    fs.renameSync(useLink ? link : tmp, dir);
+  } catch (e) {
+    if (moved) fs.renameSync(old, dir);
+    fs.rmSync(link, { force: true });
+    fs.rmSync(tmp, { recursive: true, force: true });
+    throw e;
+  }
+  if (moved) fs.rmSync(old, { recursive: true, force: true });
+  if (oldTarget) fs.rmSync(oldTarget, { recursive: true, force: true });
 }
 
 export const isPublishedName = name => name === INDEX_FILE || name === `${INDEX_FILE}.sig` || name === LEGACY_INDEX_FILE
@@ -209,25 +299,23 @@ export const isPublishedName = name => name === INDEX_FILE || name === `${INDEX_
  * wrote before; the pages of the others are removed. Returns the ids of the pages now out.
  */
 export function writePublication(publicDir, publication, key, previousPages = []) {
-  const out = path.join(publicDir, 'partners', 'latest', 'download');
+  const out = downloadDir(publicDir);
   fs.mkdirSync(out, { recursive: true });
   const keep = new Set([INDEX_FILE, `${INDEX_FILE}.sig`, LEGACY_INDEX_FILE, `${LEGACY_INDEX_FILE}.sig`]);
   for (const b of publication.built) {
     writeAtomic(path.join(out, b.listing.pack.file), b.zip);
     keep.add(b.listing.pack.file);
   }
-  writeAtomic(path.join(out, LEGACY_INDEX_FILE), publication.legacy);
-  writeAtomic(path.join(out, `${LEGACY_INDEX_FILE}.sig`), signature(key, publication.legacy));
-  const indexSig = signature(key, publication.index);
-  writeAtomic(path.join(out, INDEX_FILE), publication.index);
-  writeAtomic(path.join(out, `${INDEX_FILE}.sig`), indexSig);
+  for (const listing of publication.kept) keep.add(listing.pack.file);
+  writeSignedIndex(path.join(out, LEGACY_INDEX_FILE), publication.legacy, key);
+  writeSignedIndex(path.join(out, INDEX_FILE), publication.index, key);
   for (const name of fs.readdirSync(out)) {
     if (isPublishedName(name) && !keep.has(name)) fs.rmSync(path.join(out, name), { force: true });
   }
 
   const pagesDir = path.join(publicDir, 'p');
   fs.mkdirSync(pagesDir, { recursive: true });
-  const pages = [];
+  const pages = publication.kept.map(listing => listing.id);
   for (const b of publication.built) {
     replaceDir(path.join(pagesDir, b.listing.id), b.page);
     pages.push(b.listing.id);
@@ -237,7 +325,11 @@ export function writePublication(publicDir, publication, key, previousPages = []
     pages.push(d.id);
   }
   for (const id of previousPages) {
-    if (!pages.includes(id) && /^[a-z0-9][a-z0-9-]{1,31}$/.test(id)) fs.rmSync(path.join(pagesDir, id), { recursive: true, force: true });
+    if (pages.includes(id) || !/^[a-z0-9][a-z0-9-]{1,31}$/.test(id)) continue;
+    const dir = path.join(pagesDir, id);
+    const target = pageTarget(dir);
+    fs.rmSync(dir, { recursive: true, force: true });
+    if (target) fs.rmSync(target, { recursive: true, force: true });
   }
   return pages;
 }

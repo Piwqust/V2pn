@@ -26,26 +26,40 @@ function send(res, status, body, headers = {}) {
 
 function readBody(req, limit) {
   return new Promise((resolve, reject) => {
+    req.once('error', reject);
     const declared = Number(req.headers['content-length']);
     if (declared > limit) {
       reject(new HubError('too_large'));
-      req.resume();
       return;
     }
     const chunks = [];
     let size = 0;
-    req.on('data', chunk => {
+    const onData = chunk => {
       size += chunk.length;
       if (size > limit) {
         reject(new HubError('too_large'));
-        req.destroy();
+        req.off('data', onData);
+        req.pause();
+        chunks.length = 0;
         return;
       }
       chunks.push(chunk);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', reject);
+    };
+    req.on('data', onData);
+    req.on('end', () => { if (size <= limit) resolve(Buffer.concat(chunks, size)); });
   });
+}
+
+function drainRejectedBody(req) {
+  if (req.destroyed || req.readableEnded) return;
+  let discarded = 0;
+  const timer = setTimeout(() => req.destroy(), 5000).unref();
+  req.once('close', () => clearTimeout(timer));
+  req.on('data', chunk => {
+    discarded += chunk.length;
+    if (discarded >= 1024 * 1024) req.destroy();
+  });
+  req.resume();
 }
 
 async function readJson(req, limit = JSON_LIMIT) {
@@ -213,7 +227,12 @@ export function createHandler(hub) {
         return;
       }
       if (e instanceof HubError) {
-        send(res, e.status, e.toJSON(), e.code === 'method' ? { allow: 'GET, POST, PUT' } : {});
+        if (e.code === 'too_large') {
+          send(res, e.status, e.toJSON(), { connection: 'close' });
+          drainRejectedBody(req);
+        } else {
+          send(res, e.status, e.toJSON(), e.code === 'method' ? { allow: 'GET, POST, PUT' } : {});
+        }
       } else {
         log.error('handler failed', { path: url.pathname.slice(0, 200), error: String(e?.stack || e).slice(0, 2000) });
         const err = new HubError('internal');

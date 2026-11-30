@@ -41,6 +41,27 @@ test('Xray JSON (a list of configs, as Remnawave gives it), sing-box and Clash',
   assert.equal(parseBody(Buffer.from('')).format, 'empty');
 });
 
+test('Clash reads quoted flow fields and bounds work on long malformed lines', () => {
+  const entry = `  - {name: "one, \\"two", type: vless, server: sample.test, port: 443}`;
+  for (const repeats of [30_000, 1_000_000]) {
+    const body = Buffer.from(`proxies:\n  - {${'a,'.repeat(repeats)}"}\n${entry}`);
+    const started = performance.now();
+    assert.deepEqual(parseBody(body).servers, [{ protocol: 'vless', host: 'sample.test', port: 443 }]);
+    assert.ok(performance.now() - started < 1000);
+  }
+  const plain = "proxies:\n  - {name: Bob's VPN, type: vless, server: sample.test, port: 443}";
+  assert.deepEqual(parseBody(Buffer.from(plain)).servers, [{ protocol: 'vless', host: 'sample.test', port: 443 }]);
+});
+
+test('unrecognized protocol names never resolve to inherited object properties', () => {
+  assert.deepEqual(parseBody(Buffer.from('constructor://sample.test:443')).servers, []);
+  for (const body of [
+    '{"outbounds":[{"protocol":"constructor","settings":{"address":"sample.test","port":443}}]}',
+    '{"outbounds":[{"type":"constructor","server":"sample.test","server_port":443}]}',
+    'proxies:\n  - {type: constructor, server: sample.test, port: 443}',
+  ]) assert.deepEqual(parseBody(Buffer.from(body)).servers, [{ protocol: 'constructor', host: 'sample.test', port: 443 }]);
+});
+
 test('panel headers: base64 and raw UTF-8 titles, userinfo in any order, milliseconds, links', () => {
   assert.equal(decodeText('base64:' + Buffer.from('Мой VPN 🚀').toString('base64')), 'Мой VPN 🚀');
   // UTF-8 sent raw in a header arrives as Latin-1.

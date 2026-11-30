@@ -8,6 +8,7 @@
 // GitHub fails, the last tag stays; with none at all the channel answers what /releases/latest does, so a beta copy
 // simply gets the stable release. Nothing here is trusted: V2pn checks the manifest's signature and every package.
 import { log } from './log.mjs';
+import { readResponseText } from './net.mjs';
 
 export const BETA_REFRESH_MS = 5 * 60 * 1000;
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -79,10 +80,11 @@ export class BetaChannel {
         this.checkedAt = new Date().toISOString();
         return true;
       }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      if (Number(res.headers.get('content-length')) > MAX_BYTES) throw new Error('the list of releases is too large');
-      const text = await res.text();
-      if (text.length > MAX_BYTES) throw new Error('the list of releases is too large');
+      if (!res.ok) {
+        await res.body?.cancel();
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const text = await readResponseText(res, MAX_BYTES, 'the list of releases is too large');
       const tag = newestTag(JSON.parse(text));
       if (tag !== this.tag) log.info('beta channel', { tag });
       this.tag = tag;

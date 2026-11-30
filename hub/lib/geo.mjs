@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { readResponseText } from './net.mjs';
 
 export const GEO_FILES = Object.freeze(['geoip.dat', 'geosite.dat']);
 export const GEO_REFRESH_MS = 6 * 60 * 60 * 1000;
@@ -57,18 +58,25 @@ export class GeoMirror {
 
   async text(url) {
     const res = await this.fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(30_000) });
-    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-    const body = await res.text();
-    if (body.length > 1024) throw new Error(`${url}: not a hash file`);
-    return body;
+    if (!res.ok) {
+      await res.body?.cancel();
+      throw new Error(`${url}: HTTP ${res.status}`);
+    }
+    return readResponseText(res, 1024, `${url}: not a hash file`);
   }
 
   /** Streams <url> to a part file beside <file>, checks size and hash, then renames it into place. */
   async download(url, file, hash) {
     const res = await this.fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(this.timeoutMs) });
-    if (!res.ok || !res.body) throw new Error(`${url}: HTTP ${res.status}`);
+    if (!res.ok || !res.body) {
+      await res.body?.cancel();
+      throw new Error(`${url}: HTTP ${res.status}`);
+    }
     const length = Number(res.headers.get('content-length'));
-    if (length > this.maxBytes) throw new Error(`${url}: larger than ${this.maxBytes} bytes`);
+    if (length > this.maxBytes) {
+      await res.body.cancel();
+      throw new Error(`${url}: larger than ${this.maxBytes} bytes`);
+    }
     const part = `${file}.part-${crypto.randomBytes(4).toString('hex')}`;
     const digest = crypto.createHash('sha256');
     let total = 0;

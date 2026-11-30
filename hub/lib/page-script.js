@@ -21,19 +21,22 @@
 
   // #sub=<subscription>: the provider's button sends its person here with the subscription after "#", which never
   // reaches the server. V2pn takes it with the provider's id (v2pn://add); without V2pn the person downloads it first.
-  const readSub = () => {
-    const m = /^#sub=(.+)$/.exec(location.hash || "");
+  function readSub(hash, domains) {
+    const m = /^#sub=(.+)$/.exec(hash || "");
     if (!m) return null;
     let value = m[1];
     try { if (/%[0-9A-Fa-f]{2}/.test(value)) value = decodeURIComponent(value); } catch (e) { return null; }
     if (value.length > 2048 || /\s/.test(value)) return null;
     try {
       const u = new URL(value);
-      return u.protocol === "https:" && u.hostname && !u.username && !u.password ? value : null;
+      if (u.protocol !== "https:" || !u.hostname || u.username || u.password) return null;
+      const host = u.hostname.replace(/\.$/, "").toLowerCase();
+      return domains.some(d => d.startsWith("*.") ? host.endsWith("." + d.slice(2)) : host === d) ? value : null;
     } catch (e) { return null; }
-  };
+  }
+  const currentSub = () => readSub(location.hash, data.domains ?? []);
   const showSub = () => {
-    const sub = readSub();
+    const sub = currentSub();
     const block = document.getElementById("open-block");
     const open = document.getElementById("open");
     if (!sub) { block.hidden = true; return; }
@@ -50,22 +53,24 @@
     const a = e.target.closest && e.target.closest("[data-dl-link]");
     if (!a) return;
     const after = document.getElementById("after");
-    document.getElementById("after-text").innerHTML = T[lang][readSub() ? "afterTextSub" : "afterText"];
+    document.getElementById("after-text").innerHTML = T[lang][currentSub() ? "afterTextSub" : "afterText"];
     after.hidden = false;
   });
 
   let lang = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ru";
+  const entities = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };
+  const decode = s => s.replace(/&(amp|lt|gt|quot|#39);/g, (_, key) => entities[key]);
   const apply = () => {
     const s = T[lang];
     document.documentElement.lang = lang;
-    document.title = s.title.replace(/&amp;/g, "&");
+    document.title = decode(s.title);
     document.querySelectorAll("[data-t]").forEach(el => {
       let key = el.dataset.t;
       if (key === "winNote" && arm) key = "winNoteArm";
       el.innerHTML = s[key];
     });
-    document.querySelectorAll("[data-t-label]").forEach(el => el.setAttribute("aria-label", s[el.dataset.tLabel].replace(/&amp;/g, "&")));
-    if (!document.getElementById("after").hidden) document.getElementById("after-text").innerHTML = s[readSub() ? "afterTextSub" : "afterText"];
+    document.querySelectorAll("[data-t-label]").forEach(el => el.setAttribute("aria-label", decode(s[el.dataset.tLabel])));
+    if (!document.getElementById("after").hidden) document.getElementById("after-text").innerHTML = s[currentSub() ? "afterTextSub" : "afterText"];
     document.querySelector(".pp-switch").setAttribute("aria-label", s.lang);
     document.querySelectorAll(".pp-switch button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
   };

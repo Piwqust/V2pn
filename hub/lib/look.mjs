@@ -58,7 +58,9 @@ export function parseLook(input) {
     if (!brand.includes(hex)) brand.push(hex);
   }
   if (brand.length > 3) bad(fields, 'brand', 'Не больше трёх цветов.');
-  const background = BACKGROUNDS[input.background ?? 'none'];
+  const backgroundKey = input.background ?? 'none';
+  const background = typeof backgroundKey === 'string' && Object.hasOwn(BACKGROUNDS, backgroundKey)
+    ? BACKGROUNDS[backgroundKey] : null;
   if (!background) bad(fields, 'background', 'Фон: карта мира, градиент или картинка.');
   const layout = input.layout ?? 'v2pn';
   if (!LAYOUTS.includes(layout)) bad(fields, 'layout', 'Раскладка: обычная V2pn или наклейки.');
@@ -115,8 +117,6 @@ export function actionProblem(a, api, domains) {
   }
   return null;
 }
-
-export const needsApi = a => NEEDS_API.has(a.do);
 
 /** Where a cabinet or support link of a partner on <domains> may lead, in the words of the refusal. */
 function linkPlaces(domains) {

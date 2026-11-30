@@ -235,7 +235,7 @@ function parseLinks(text) {
     const m = /^([a-z0-9+.-]+):\/\//i.exec(line);
     if (!m) continue;
     const scheme = m[1].toLowerCase();
-    const protocol = SCHEMES[scheme];
+    const protocol = Object.hasOwn(SCHEMES, scheme) ? SCHEMES[scheme] : null;
     if (!protocol) continue;
     // A line of https links is a list of subscriptions, not a server.
     if (scheme === 'https' || scheme === 'http') continue;
@@ -253,7 +253,7 @@ function xrayOutbounds(config) {
     const endpoint = ob.settings?.address ? hostPort(ob.settings.address, ob.settings.port)
       : vnext?.endpoint ? hostPort(String(vnext.endpoint).replace(/:\d+$/, ''), String(vnext.endpoint).split(':').pop())
         : vnext ? hostPort(vnext.address, vnext.port) : null;
-    out.push({ protocol: XRAY_PROTOCOLS[proto] || proto, ...endpoint });
+    out.push({ protocol: Object.hasOwn(XRAY_PROTOCOLS, proto) ? XRAY_PROTOCOLS[proto] : proto, ...endpoint });
   }
   return out;
 }
@@ -264,9 +264,49 @@ function singboxOutbounds(config) {
     const type = String(ob?.type || '').toLowerCase();
     if (!type || SINGBOX_SKIP.has(type)) continue;
     const peer = Array.isArray(ob.peers) ? ob.peers[0] : null;
-    out.push({ protocol: SINGBOX_PROTOCOLS[type] || type, ...(hostPort(ob.server ?? peer?.address, ob.server_port ?? peer?.port) || {}) });
+    out.push({ protocol: Object.hasOwn(SINGBOX_PROTOCOLS, type) ? SINGBOX_PROTOCOLS[type] : type, ...(hostPort(ob.server ?? peer?.address, ob.server_port ?? peer?.port) || {}) });
   }
   return out;
+}
+
+const MAX_CLASH_LINE = 64 * 1024;
+const MAX_CLASH_PROXIES = 10_000;
+const CLASH_FIELDS = new Set(['type', 'server', 'port', 'name']);
+const unquote = v => v.trim().replace(/^['"]|['"]$/g, '');
+
+function readClashField(fields, part) {
+  const c = part.indexOf(':');
+  const key = c > 0 ? part.slice(0, c).trim() : '';
+  if (CLASH_FIELDS.has(key) && !Object.hasOwn(fields, key)) fields[key] = unquote(part.slice(c + 1));
+}
+
+function clashFlow(text) {
+  const fields = {};
+  let start = 0;
+  let quote = '';
+  let depth = 0;
+  let previous = '';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (quote === '"' && ch === '\\') i++;
+      else if (quote === "'" && ch === "'" && text[i + 1] === "'") i++;
+      else if (ch === quote) quote = '';
+      continue;
+    }
+    if ((ch === '"' || ch === "'") && (!previous || ':{[,'.includes(previous))) quote = ch;
+    else if (ch === '{' || ch === '[') depth++;
+    else if (ch === '}' || ch === ']') {
+      if (--depth < 0) return null;
+    } else if (ch === ',' && depth === 0) {
+      readClashField(fields, text.slice(start, i));
+      start = i + 1;
+    }
+    if (!/\s/.test(ch)) previous = ch;
+  }
+  if (quote || depth) return null;
+  readClashField(fields, text.slice(start));
+  return fields;
 }
 
 function clashProxies(text) {
@@ -274,14 +314,14 @@ function clashProxies(text) {
   const servers = [];
   let inProxies = false;
   let current = null;
+  let items = 0;
   const flush = () => {
     if (current?.type) {
       const t = current.type.toLowerCase();
-      servers.push({ protocol: CLASH_PROTOCOLS[t] || t, ...(hostPort(current.server, current.port) || {}) });
+      servers.push({ protocol: Object.hasOwn(CLASH_PROTOCOLS, t) ? CLASH_PROTOCOLS[t] : t, ...(hostPort(current.server, current.port) || {}) });
     }
     current = null;
   };
-  const unquote = v => v.trim().replace(/^['"]|['"]$/g, '');
   for (const raw of lines) {
     if (/^\S/.test(raw)) {
       if (inProxies) flush();
@@ -289,32 +329,29 @@ function clashProxies(text) {
       continue;
     }
     if (!inProxies) continue;
+    if (raw.length > MAX_CLASH_LINE) {
+      if (/^\s*-/.test(raw)) flush();
+      continue;
+    }
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
     const flow = /^-\s*\{(.*)\}\s*$/.exec(line);
     if (flow) {
       flush();
-      current = {};
-      for (const part of flow[1].split(/,(?=(?:[^"']|"[^"]*"|'[^']*')*$)/)) {
-        const c = part.indexOf(':');
-        if (c > 0) current[part.slice(0, c).trim()] = unquote(part.slice(c + 1));
-      }
+      if (++items > MAX_CLASH_PROXIES) break;
+      current = clashFlow(flow[1]);
       flush();
       continue;
     }
     const item = /^-\s*(.*)$/.exec(line);
     if (item && /^\s{0,4}-/.test(raw)) {
       flush();
+      if (++items > MAX_CLASH_PROXIES) break;
       current = {};
-      const c = item[1].indexOf(':');
-      if (c > 0) current[item[1].slice(0, c).trim()] = unquote(item[1].slice(c + 1));
+      readClashField(current, item[1]);
       continue;
     }
-    if (current) {
-      const c = line.indexOf(':');
-      const key = c > 0 ? line.slice(0, c).trim() : '';
-      if (['type', 'server', 'port', 'name'].includes(key) && !(key in current)) current[key] = unquote(line.slice(c + 1));
-    }
+    if (current) readClashField(current, line);
   }
   if (inProxies) flush();
   return servers;

@@ -147,6 +147,7 @@ export class Auth {
     this.now = now;
     this.maxHashing = maxHashing;
     this.hashing = 0;
+    this.staffHashing = 0;
     // "<login>|<network>" → when that login last signed in from that network.
     this.trusted = new Map();
   }
@@ -157,14 +158,15 @@ export class Auth {
     return at !== undefined && this.now() - at < TRUST_MS;
   }
 
-  /** Runs <fn> (password hashing) as one of at most maxHashing at a time; rate_limited when all are busy. */
-  async withHashSlot(fn) {
-    if (this.hashing >= this.maxHashing) throw new HubError('rate_limited');
-    this.hashing++;
+  /** Password hashing has one extra slot reserved for staff from a trusted network or with a session. */
+  async withHashSlot(fn, staff = false) {
+    const counter = staff ? 'staffHashing' : 'hashing';
+    if (this[counter] >= (staff ? 1 : this.maxHashing)) throw new HubError('rate_limited');
+    this[counter]++;
     try {
       return await fn();
     } finally {
-      this.hashing--;
+      this[counter]--;
     }
   }
 
@@ -215,7 +217,8 @@ export class Auth {
     if (login && fails.some(([key, limit]) => this.limiter.count(key, HOUR) >= limit)) throw new HubError('rate_limited');
     const account = this.accountByLogin(login);
     const typed = typeof password === 'string' ? password.slice(0, MAX_PASSWORD) : '';
-    const ok = await this.withHashSlot(() => checkPassword(account?.password, typed));
+    const staff = trusted && (account?.role === 'owner' || account?.role === 'moderator');
+    const ok = await this.withHashSlot(() => checkPassword(account?.password, typed), staff);
     // A password reset while this one was being checked wins.
     if (!ok || this.accountByLogin(login)?.password !== account.password) {
       if (login) for (const [key] of fails) this.limiter.hit(key, Infinity, HOUR);
@@ -284,7 +287,7 @@ export class Auth {
       }
       if (why) throw new HubError('invalid', { fields: { newPassword: why } });
       return hashPassword(newPassword);
-    });
+    }, session.mod);
     this.db.run('UPDATE accounts SET password = ?, password_at = ? WHERE id = ?', hash, new Date(this.now()).toISOString(), session.account.id);
     this.db.run('DELETE FROM sessions WHERE account_id = ? AND token_hash != ?', session.account.id, session.tokenHash);
   }

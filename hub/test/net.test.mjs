@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isPublicIp } from '../lib/ip.mjs';
-import { NetError, safeFetch, tcpPing, vetHost } from '../lib/net.mjs';
+import { gzipSync } from 'node:zlib';
+import { isPublicIp, sameIp } from '../lib/ip.mjs';
+import { NetError, readResponseText, safeFetch, tcpPing, vetHost } from '../lib/net.mjs';
 import { serve } from './helpers.mjs';
 
 test('only public unicast addresses are public', () => {
@@ -109,4 +110,57 @@ test('the TCP check reaches public addresses only', async () => {
   } finally {
     await srv.close();
   }
+});
+
+test('streaming responses cap both wire and decompressed bytes and skip redirect bodies', async t => {
+  const compressed = gzipSync(Buffer.alloc(32 * 1024, 65));
+  const srv = await serve((req, res) => {
+    if (req.url === '/chunked') {
+      res.write(Buffer.alloc(800));
+      res.end(Buffer.alloc(800));
+    } else if (req.url === '/gzip') {
+      res.writeHead(200, { 'content-encoding': 'gzip', 'content-length': compressed.length });
+      res.end(compressed);
+    } else if (req.url === '/redirect') {
+      res.writeHead(302, { location: '/', 'content-length': 2 * 1024 * 1024 });
+      res.flushHeaders();
+    } else res.end('ok');
+  });
+  t.after(() => srv.close());
+  const opts = { allowHttp: true, allow: () => true, maxBytes: 1024, timeoutMs: 2000 };
+  for (const route of ['/chunked', '/gzip']) await refuses(safeFetch(srv.url + route, opts), 'too_large');
+  const raw = await safeFetch(srv.url + '/redirect', { ...opts, redirects: 0 });
+  assert.deepEqual([raw.status, raw.body.length], [302, 0]);
+  const followed = await safeFetch(srv.url + '/redirect', opts);
+  assert.deepEqual([followed.status, followed.redirects, followed.body.toString()], [200, 1, 'ok']);
+});
+
+test('a fetch response is cancelled once the streamed text crosses its limit', async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(7));
+      controller.enqueue(new Uint8Array(7));
+    },
+    cancel() { cancelled = true; },
+  });
+  await assert.rejects(readResponseText(new Response(body), 10, 'too much text'), /too much text/);
+  assert.equal(cancelled, true);
+  assert.equal(body.locked, false);
+  assert.equal(await readResponseText(new Response('тест'), 8, 'too much text'), 'тест');
+});
+
+test('vetted IPv4 can be used when the first IPv6 address cannot connect', async t => {
+  assert.ok(sameIp('::ffff:1.2.3.4', '1.2.3.4'));
+  assert.ok(sameIp('2001:db8::1', '2001:0db8:0:0::1'));
+  assert.equal(sameIp('2001:db8::1', '2001:db8::2'), false);
+  const srv = await serve((req, res) => res.end('ok'));
+  t.after(() => srv.close());
+  const opts = {
+    allowHttp: true, allow: () => true, timeoutMs: 2000,
+    resolve: async () => [{ address: '::1', family: 6 }, { address: '127.0.0.1', family: 4 }],
+  };
+  const result = await safeFetch(`http://dual.test:${srv.port}/`, opts);
+  assert.deepEqual([result.address, result.body.toString()], ['127.0.0.1', 'ok']);
+  assert.equal((await tcpPing('dual.test', srv.port, opts)).ok, true);
 });

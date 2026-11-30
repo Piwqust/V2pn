@@ -7,8 +7,9 @@ import dns from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
+import { pipeline, Transform, Writable } from 'node:stream';
 import zlib from 'node:zlib';
-import { isPublicIp } from './ip.mjs';
+import { isPublicIp, sameIp } from './ip.mjs';
 
 export class NetError extends Error {
   constructor(code, message, detail) {
@@ -51,14 +52,14 @@ function withDeadline(promise, signal) {
 }
 
 /**
- * The one address of <host> the hub may connect to: an IP literal must be public; a name must resolve, and every
+ * The addresses of <host> the hub may connect to: an IP literal must be public; a name must resolve, and every
  * address it resolves to must be public (a name with one private address is refused as a whole).
  */
-export async function vetHost(host, { resolve = defaultResolve, allow = isPublicIp, signal } = {}) {
+async function vetAddresses(host, { resolve = defaultResolve, allow = isPublicIp, signal } = {}) {
   const bare = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
   if (net.isIP(bare)) {
     if (!allow(bare)) throw fail('private', bare);
-    return { address: bare, family: net.isIP(bare) };
+    return [{ address: bare, family: net.isIP(bare) }];
   }
   let list;
   try {
@@ -71,12 +72,25 @@ export async function vetHost(host, { resolve = defaultResolve, allow = isPublic
   for (const a of list) {
     if (!a || !net.isIP(a.address) || !allow(a.address)) throw fail('private', a?.address);
   }
-  return { address: list[0].address, family: list[0].family || net.isIP(list[0].address) };
+  return list.map(({ address }) => ({ address, family: net.isIP(address) }));
 }
 
-const sameIp = (a, b) => (a || '').replace(/^::ffff:/i, '') === (b || '').replace(/^::ffff:/i, '');
+export async function vetHost(host, opts) {
+  return (await vetAddresses(host, opts))[0];
+}
 
-function oneRequest(u, address, family, { method, headers, body, maxBytes, signal }) {
+function vettedLookup(addresses) {
+  return {
+    autoSelectFamily: true,
+    autoSelectFamilyAttemptTimeout: 250,
+    lookup: (_name, options, cb) => {
+      if (options.all) cb(null, addresses);
+      else cb(null, addresses[0].address, addresses[0].family);
+    },
+  };
+}
+
+function oneRequest(u, addresses, { method, headers, body, maxBytes, signal }) {
   return new Promise((resolve, reject) => {
     const lib = u.protocol === 'https:' ? https : http;
     const hostname = u.hostname.startsWith('[') ? u.hostname.slice(1, -1) : u.hostname;
@@ -89,37 +103,55 @@ function oneRequest(u, address, family, { method, headers, body, maxBytes, signa
       headers,
       agent: false,
       signal,
-      // The connection goes to the address checked above, whatever DNS would say now.
-      lookup: (_name, options, cb) => {
-        if (options && options.all) cb(null, [{ address, family }]);
-        else cb(null, address, family);
-      },
+      ...vettedLookup(addresses),
       servername: net.isIP(hostname) ? undefined : hostname,
     }, res => {
-      if (!sameIp(res.socket?.remoteAddress, address)) {
+      const address = addresses.find(a => sameIp(res.socket?.remoteAddress, a.address))?.address;
+      if (!address) {
         req.destroy();
         reject(fail('private', res.socket?.remoteAddress));
         return;
       }
+      const { statusCode: status, headers } = res;
+      if (status >= 300 && status < 400) {
+        resolve({ status, headers, body: Buffer.alloc(0), address });
+        req.destroy();
+        return;
+      }
+      if (method !== 'HEAD' && Number(headers['content-length']) > maxBytes) {
+        reject(fail('too_large'));
+        req.destroy();
+        return;
+      }
+      const encoding = String(res.headers['content-encoding'] || '').toLowerCase().trim();
+      let decoder;
+      if (method !== 'HEAD' && status !== 204) {
+        if (encoding === 'gzip' || encoding === 'x-gzip') decoder = zlib.createGunzip();
+        else if (encoding === 'deflate') decoder = zlib.createInflate();
+        else if (encoding === 'br') decoder = zlib.createBrotliDecompress();
+      }
+      let wireBytes = 0;
+      const meter = new Transform({
+        transform(chunk, _encoding, done) {
+          wireBytes += chunk.length;
+          if (wireBytes > maxBytes) done(fail('too_large'));
+          else done(null, chunk);
+        },
+      });
       const chunks = [];
       let size = 0;
-      let stream = res;
-      const encoding = String(res.headers['content-encoding'] || '').toLowerCase().trim();
-      if (encoding === 'gzip' || encoding === 'x-gzip') stream = res.pipe(zlib.createGunzip({ maxOutputLength: maxBytes + 1 }));
-      else if (encoding === 'deflate') stream = res.pipe(zlib.createInflate({ maxOutputLength: maxBytes + 1 }));
-      else if (encoding === 'br') stream = res.pipe(zlib.createBrotliDecompress({ maxOutputLength: maxBytes + 1 }));
-      stream.on('data', chunk => {
-        size += chunk.length;
-        if (size > maxBytes) {
-          req.destroy();
-          reject(fail('too_large'));
-          return;
-        }
-        chunks.push(chunk);
+      const collect = new Writable({
+        write(chunk, _encoding, done) {
+          size += chunk.length;
+          if (size > maxBytes) return done(fail('too_large'));
+          chunks.push(chunk);
+          done();
+        },
       });
-      stream.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
-      stream.on('error', e => reject(e instanceof NetError ? e : e?.code === 'ERR_BUFFER_TOO_LARGE' ? fail('too_large') : fail('connect', e?.code)));
-      res.on('error', e => reject(fail('connect', e?.code)));
+      pipeline([res, meter, ...(decoder ? [decoder] : []), collect], e => {
+        if (e) reject(signal.aborted ? fail('timeout') : e instanceof NetError ? e : fail('connect', e.code));
+        else resolve({ status, headers, body: Buffer.concat(chunks, size), address });
+      });
     });
     req.on('error', e => {
       if (e instanceof NetError) reject(e);
@@ -160,8 +192,8 @@ export async function safeFetch(url, opts = {}) {
       }
       const okScheme = u.protocol === 'https:' || (allowHttp && u.protocol === 'http:');
       if (!okScheme || u.username || u.password) throw fail(hop ? 'redirect' : 'url');
-      const { address, family } = await vetHost(u.hostname, { resolve, allow, signal });
-      const res = await oneRequest(u, address, family, {
+      const addresses = await vetAddresses(u.hostname, { resolve, allow, signal });
+      const res = await oneRequest(u, addresses, {
         method: currentMethod,
         headers: { accept: '*/*', ...headers, ...(currentBody ? { 'content-length': Buffer.byteLength(currentBody) } : {}) },
         body: currentBody,
@@ -177,7 +209,7 @@ export async function safeFetch(url, opts = {}) {
         }
         continue;
       }
-      return { ...res, ms: Date.now() - started, url: u.toString(), redirects: hop, address };
+      return { ...res, ms: Date.now() - started, url: u.toString(), redirects: hop };
     }
   } catch (e) {
     if (e instanceof NetError) throw e;
@@ -195,10 +227,16 @@ export async function tcpPing(host, port, { timeoutMs = 3000, resolve, allow } =
   const timer = setTimeout(() => controller.abort(fail('timeout')), timeoutMs);
   timer.unref?.();
   try {
-    const { address } = await vetHost(host, { resolve, allow, signal: controller.signal });
+    const addresses = await vetAddresses(host, { resolve, allow, signal: controller.signal });
+    const hostname = host.replace(/^\[|\]$/g, '');
     await new Promise((resolveConn, reject) => {
-      const socket = net.connect({ host: address, port, signal: controller.signal });
-      socket.once('connect', () => { socket.destroy(); resolveConn(); });
+      const socket = net.connect({ host: hostname, port, signal: controller.signal, ...vettedLookup(addresses) });
+      socket.once('connect', () => {
+        const peer = socket.remoteAddress;
+        socket.destroy();
+        if (addresses.some(a => sameIp(peer, a.address))) resolveConn();
+        else reject(fail('private', peer));
+      });
       socket.once('error', e => { socket.destroy(); reject(controller.signal.aborted ? fail('timeout') : fail('connect', e?.code)); });
     });
     return { ok: true, ms: Date.now() - started };
@@ -207,4 +245,31 @@ export async function tcpPing(host, port, { timeoutMs = 3000, resolve, allow } =
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Reads at most <maxBytes> from a fetch response, whose body is already decompressed. */
+export async function readResponseText(res, maxBytes, message) {
+  if (Number(res.headers.get('content-length')) > maxBytes) {
+    await res.body?.cancel();
+    throw new Error(message);
+  }
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw new Error(message);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, size).toString('utf8');
 }

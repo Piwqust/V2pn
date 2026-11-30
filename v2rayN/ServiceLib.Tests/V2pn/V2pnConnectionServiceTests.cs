@@ -8,8 +8,30 @@ public class V2pnConnectionServiceTests
 {
     private sealed class State : IV2pnConnectionState
     {
-        public bool EnableTun { get; set; }
-        public int SystemProxySelected { get; set; } = (int)ESysProxyType.ForcedClear;
+        private bool _enableTun;
+        private int _systemProxySelected = (int)ESysProxyType.ForcedClear;
+
+        public Action? Changed { get; set; }
+
+        public bool EnableTun
+        {
+            get => _enableTun;
+            set
+            {
+                _enableTun = value;
+                Changed?.Invoke();
+            }
+        }
+
+        public int SystemProxySelected
+        {
+            get => _systemProxySelected;
+            set
+            {
+                _systemProxySelected = value;
+                Changed?.Invoke();
+            }
+        }
     }
 
     private sealed class Ui(bool tunAllowed) : IV2pnConnectionUi
@@ -17,11 +39,12 @@ public class V2pnConnectionServiceTests
         public int TunAsked;
         public int NoServer;
         public int Disconnects;
+        public TaskCompletionSource<bool>? PendingTunPermission;
 
         public Task<bool> EnsureTunAllowedAsync(bool connectAfterRestart)
         {
             TunAsked++;
-            return Task.FromResult(tunAllowed);
+            return PendingTunPermission?.Task ?? Task.FromResult(tunAllowed);
         }
 
         public void NoServerChosen() => NoServer++;
@@ -36,6 +59,7 @@ public class V2pnConnectionServiceTests
         config.IndexId = server;
         config.UiItem.V2pnPreferTun = preferTun;
         config.UiItem.V2pnProxyMethod = ESysProxyType.ForcedChange;
+        config.SystemProxyItem.SysProxyType = ESysProxyType.ForcedClear;
         var state = new State();
         var ui = new Ui(tunAllowed);
         var service = new V2pnConnectionService();
@@ -105,6 +129,42 @@ public class V2pnConnectionServiceTests
     }
 
     [Test]
+    public async Task Disconnect_WhileConnectWaitsForVpnRights_KeepsTheConnectionOff()
+    {
+        var (service, config, state, ui) = Make(preferTun: true);
+        var rights = new TaskCompletionSource<bool>();
+        ui.PendingTunPermission = rights;
+
+        var connecting = service.ConnectAsync();
+        service.Disconnect();
+        rights.SetResult(true);
+
+        await (await connecting).Should().BeFalse();
+        await service.IsConnected.Should().BeFalse();
+        await state.EnableTun.Should().BeFalse();
+        await config.TunModeItem.EnableTun.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task Disconnect_WhileModeChangeWaitsForVpnRights_KeepsTheConnectionOff()
+    {
+        var (service, config, state, ui) = Make();
+        await service.ConnectAsync();
+        var rights = new TaskCompletionSource<bool>();
+        ui.PendingTunPermission = rights;
+
+        var switching = service.SetModeAsync(true);
+        service.Disconnect();
+        rights.SetResult(true);
+
+        await (await switching).Should().BeFalse();
+        await service.IsConnected.Should().BeFalse();
+        await state.EnableTun.Should().BeFalse();
+        await config.UiItem.V2pnPreferTun.Should().BeFalse();
+        await config.SystemProxyItem.SysProxyType.Should().BeEqualTo(ESysProxyType.ForcedClear);
+    }
+
+    [Test]
     public async Task SetMode_WhileOff_OnlyRemembers()
     {
         var (service, config, state, ui) = Make();
@@ -132,6 +192,25 @@ public class V2pnConnectionServiceTests
         await (await refused.SetModeAsync(true)).Should().BeFalse();
         await refusedState.EnableTun.Should().BeFalse();
         await refusedConfig.UiItem.V2pnPreferTun.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task SetMode_UpdatesConfigBeforeObservingSwitches_AndKeepsProxyAndTunExclusive()
+    {
+        var (service, config, state, _) = Make();
+        await service.ConnectAsync();
+        var changes = new List<(bool ConfigTun, ESysProxyType ConfigProxy, bool Tun, ESysProxyType Proxy)>();
+        state.Changed = () => changes.Add((config.TunModeItem.EnableTun, config.SystemProxyItem.SysProxyType,
+            state.EnableTun, (ESysProxyType)state.SystemProxySelected));
+
+        await service.SetModeAsync(true);
+        await service.SetModeAsync(false);
+
+        await changes.Count.Should().BeEqualTo(4);
+        await changes[0].Should().BeEqualTo((true, ESysProxyType.ForcedClear, false, ESysProxyType.ForcedClear));
+        await changes[1].Should().BeEqualTo((true, ESysProxyType.ForcedClear, true, ESysProxyType.ForcedClear));
+        await changes[2].Should().BeEqualTo((false, ESysProxyType.ForcedChange, false, ESysProxyType.ForcedClear));
+        await changes[3].Should().BeEqualTo((false, ESysProxyType.ForcedChange, false, ESysProxyType.ForcedChange));
     }
 
     [Test]

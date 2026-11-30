@@ -16,11 +16,15 @@ public static class V2pnKillSwitch
 {
     public static readonly EventChannel<bool> HoldingChanged = new();
 
+    private static readonly Lock Gate = new();
+    private static volatile bool _holding;
+    private static volatile string? _firewallError;
+
     /// <summary>A connection failed and the kill switch keeps the internet closed instead of switching off.</summary>
-    public static bool Holding { get; private set; }
+    public static bool Holding => _holding;
 
     /// <summary>Why the VPN-mode block could not be put in place, if it could not.</summary>
-    public static string? FirewallError { get; private set; }
+    public static string? FirewallError => _firewallError;
 
     private static string? _appliedPlan;
 
@@ -30,12 +34,15 @@ public static class V2pnKillSwitch
 
     public static void SetHolding(bool holding)
     {
-        if (Holding == holding)
+        lock (Gate)
         {
-            return;
+            if (_holding == holding)
+            {
+                return;
+            }
+            _holding = holding;
+            HoldingChanged.Publish(holding);
         }
-        Holding = holding;
-        HoldingChanged.Publish(holding);
     }
 
     /// <summary>
@@ -62,24 +69,41 @@ public static class V2pnKillSwitch
     /// </summary>
     public static void Sync(Config config)
     {
-        if (!WantsFirewall(config))
+        lock (Gate)
         {
-            if (V2pnFirewall.IsActive)
+            if (!WantsFirewall(config))
             {
-                V2pnFirewall.Remove();
+                ClearFirewall();
+                return;
             }
-            _appliedPlan = null;
-            FirewallError = null;
-            return;
+            var plan = BuildPlan(config);
+            var signature = Signature(plan);
+            if (V2pnFirewall.IsActive && signature == _appliedPlan)
+            {
+                return;
+            }
+            _firewallError = V2pnFirewall.Apply(plan);
+            if (_firewallError == null)
+            {
+                _appliedPlan = signature;
+            }
         }
-        var plan = BuildPlan(config);
-        var signature = Signature(plan);
-        if (V2pnFirewall.IsActive && signature == _appliedPlan)
+    }
+
+    internal static void Release()
+    {
+        lock (Gate)
         {
-            return;
+            ClearFirewall();
+            SetHolding(false);
         }
-        FirewallError = V2pnFirewall.Apply(plan);
-        _appliedPlan = FirewallError == null ? signature : _appliedPlan;
+    }
+
+    private static void ClearFirewall()
+    {
+        V2pnFirewall.Remove();
+        _appliedPlan = null;
+        _firewallError = null;
     }
 
     public static V2pnFirewall.Plan BuildPlan(Config config)

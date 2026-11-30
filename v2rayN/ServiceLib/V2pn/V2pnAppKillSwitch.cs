@@ -26,8 +26,11 @@ public static class V2pnAppKillSwitch
     // Where V2pn remembers what it put in place, so it can be removed by an uninstaller that has no config to read.
     private const string MarkerKey = @"Software\V2pn";
     private const string MarkerValue = "AppKillSwitch";
+    private const string SignatureValue = "AppKillSwitchApplied";
+    private const string InvalidSignature = "invalid";
 
     private static readonly char[] NotInWindowsNames = ['<', '>', ':', '"', '|', '?', '*'];
+    private static readonly SemaphoreSlim SyncGate = new(1);
 
     /// <summary>"Claude.EXE", "C:\…\claude.exe" or "claude" → "claude.exe"; empty or path-like nonsense → null.</summary>
     public static string? Normalize(string? name)
@@ -118,20 +121,27 @@ public static class V2pnAppKillSwitch
         }
     }
 
-    private static void Record(IReadOnlyList<string> names)
+    private static void Record(IReadOnlyList<string> names, string? signature)
     {
         if (!OperatingSystem.IsWindows())
         {
             return;
         }
         using var key = Registry.CurrentUser.CreateSubKey(MarkerKey);
+        if (signature is null)
+        {
+            key.SetValue(SignatureValue, InvalidSignature);
+            return;
+        }
         if (names.Count == 0)
         {
             key.DeleteValue(MarkerValue, false);
+            key.DeleteValue(SignatureValue, false);
         }
         else
         {
             key.SetValue(MarkerValue, string.Join("|", names));
+            key.SetValue(SignatureValue, signature);
         }
     }
 
@@ -147,26 +157,40 @@ public static class V2pnAppKillSwitch
         {
             return null;
         }
-        var wanted = Wanted(config);
-        var tunnel = TunnelNetworks(config);
-        var signature = Signature(wanted, tunnel);
-        if (signature == AppliedSignature())
+        await SyncGate.WaitAsync();
+        try
+        {
+            var wanted = Wanted(config);
+            var tunnel = TunnelNetworks(config);
+            return await SyncFiltersAsync(
+                Signature(wanted, tunnel),
+                AppliedSignature,
+                signature => Record(wanted, signature),
+                () => Utils.IsAdministrator() ? Task.Run(() => Run(wanted, tunnel)) : RunElevatedAsync(wanted, tunnel));
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("V2pn: programs only through V2pn", ex);
+            return ex.Message;
+        }
+        finally
+        {
+            SyncGate.Release();
+        }
+    }
+
+    internal static async Task<string?> SyncFiltersAsync(string signature, Func<string?> readApplied, Action<string?> recordApplied, Func<Task<string?>> replace)
+    {
+        if (signature == readApplied())
         {
             return null;
         }
-        string? error;
-        if (Utils.IsAdministrator())
-        {
-            error = await Task.Run(() => Run(wanted, tunnel));
-        }
-        else
-        {
-            error = await RunElevatedAsync(wanted, tunnel);
-        }
+        // An interrupted or failed replacement must be retried, even if the settings are changed back.
+        recordApplied(null);
+        var error = await replace();
         if (error == null)
         {
-            Record(wanted);
-            SetAppliedSignature(signature);
+            recordApplied(signature);
         }
         return error;
     }
@@ -197,12 +221,8 @@ public static class V2pnAppKillSwitch
         try
         {
             engine = V2pnFirewall.Native.Open(dynamic: false);
-            // The old filters go first, in their own transaction: their keys are reused.
-            V2pnFirewall.Native.Delete(engine, AllKeys(), names.Count == 0 ? V2pnFirewall.Native.AppsSubLayer : null);
-            if (names.Count > 0)
-            {
-                V2pnFirewall.Native.Install(engine, Filters(names, tunnel), V2pnFirewall.Native.AppsSubLayer, "V2pn: programs only through V2pn", persistent: true);
-            }
+            V2pnFirewall.Native.Replace(engine, AllKeys(), Filters(names, tunnel),
+                V2pnFirewall.Native.AppsSubLayer, "V2pn: programs only through V2pn", persistent: true);
             Logging.SaveLog($"V2pn: programs only through V2pn: {(names.Count == 0 ? "none" : string.Join(", ", names))}");
             return null;
         }
@@ -275,43 +295,28 @@ public static class V2pnAppKillSwitch
         return true;
     }
 
-    // What was last put in place, so an unchanged setting asks Windows for nothing.
-    private const string SignatureValue = "AppKillSwitchApplied";
-
+    // Reapply filters whose signatures were saved before replacements were atomic.
     private static string Signature(IReadOnlyList<string> names, IReadOnlyList<(System.Net.IPAddress Address, int Prefix)> tunnel) =>
-        names.Count == 0 ? string.Empty : string.Join("|", names) + "#" + string.Join("|", tunnel.Select(n => $"{n.Address}/{n.Prefix}"));
+        names.Count == 0 ? string.Empty : "2:" + string.Join("|", names) + "#" + string.Join("|", tunnel.Select(n => $"{n.Address}/{n.Prefix}"));
 
-    private static string AppliedSignature()
+    private static string? AppliedSignature()
     {
         if (!OperatingSystem.IsWindows())
         {
-            return string.Empty;
+            return null;
         }
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(MarkerKey);
-            return key?.GetValue(SignatureValue) as string ?? string.Empty;
+            if (key?.GetValue(SignatureValue) is string signature)
+            {
+                return signature == InvalidSignature ? null : signature;
+            }
+            return key?.GetValue(MarkerValue) is string { Length: > 0 } ? null : string.Empty;
         }
         catch
         {
-            return string.Empty;
-        }
-    }
-
-    private static void SetAppliedSignature(string signature)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-        using var key = Registry.CurrentUser.CreateSubKey(MarkerKey);
-        if (signature.Length == 0)
-        {
-            key.DeleteValue(SignatureValue, false);
-        }
-        else
-        {
-            key.SetValue(SignatureValue, signature);
+            return null;
         }
     }
 }

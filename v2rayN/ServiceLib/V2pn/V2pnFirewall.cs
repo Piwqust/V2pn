@@ -26,7 +26,7 @@ public static class V2pnFirewall
 
     public enum Layer { ConnectV4, ConnectV6, AcceptV4, AcceptV6 }
 
-    public enum Field { AppId, AppNameSuffix, LoopbackFlag, LocalAddress, RemoteAddress, RemotePort, LocalPort, LocalInterface }
+    public enum Field { AppId, AppNameSuffix, LoopbackFlag, LocalAddress, RemoteAddress, RemotePort, LocalPort, LocalInterface, IpProtocol }
 
     public sealed record Condition(Field Field, object Value);
 
@@ -95,7 +95,7 @@ public static class V2pnFirewall
             // The computer keeps its address while the tunnel is down.
             var (server, client) = v6 ? ((ushort)547, (ushort)546) : ((ushort)67, (ushort)68);
             filters.Add(new("V2pn kill switch: DHCP", layer, WeightDhcp, true,
-                connect ? [new(Field.RemotePort, server), new(Field.LocalPort, client)] : [new(Field.LocalPort, client)]));
+                [new(Field.IpProtocol, (byte)ProtocolType.Udp), new(Field.RemotePort, server), new(Field.LocalPort, client)]));
 
             filters.Add(new("V2pn kill switch: block", layer, WeightBlockAll, false, []));
         }
@@ -156,7 +156,7 @@ public static class V2pnFirewall
             try
             {
                 engine = Native.Open(dynamic: true);
-                Native.Install(engine, Filters(plan), Native.KillSwitchSubLayer, "V2pn kill switch", persistent: false);
+                Native.Replace(engine, [], Filters(plan), Native.KillSwitchSubLayer, "V2pn kill switch", persistent: false);
             }
             catch (Exception ex)
             {
@@ -247,6 +247,7 @@ public static class V2pnFirewall
         private static readonly Guid ConditionRemotePort = new("c35a604d-d22b-4e1a-91b4-68f674ee674b");
         private static readonly Guid ConditionLocalPort = new("0c1ba1af-5765-453f-af22-a8f791ac775b");
         private static readonly Guid ConditionLocalInterface = new("4cd62a49-59c3-4969-b7f3-bda5d32890a4");
+        private static readonly Guid ConditionIpProtocol = new("3971ef2b-623e-4f9a-8cb1-6e79b806b9a7");
 
         private const uint SessionFlagDynamic = 0x1;
         private const uint RpcCAuthnWinNt = 10;
@@ -384,45 +385,59 @@ public static class V2pnFirewall
 
         public static void Close(IntPtr engine) => FwpmEngineClose0(engine);
 
-        /// <summary>Deletes filters by their keys and, when asked, the sublayer; missing ones are not an error.</summary>
-        public static void Delete(IntPtr engine, IEnumerable<Guid> filterKeys, Guid? subLayer)
+        /// <summary>Replaces filters in one WFP transaction. An empty list also removes the sublayer.</summary>
+        public static void Replace(IntPtr engine, IEnumerable<Guid> oldFilterKeys, IReadOnlyList<FilterSpec> filters, Guid subLayerKey, string subLayerName, bool persistent)
         {
-            Check(FwpmTransactionBegin0(engine, 0), "FwpmTransactionBegin0");
-            var committed = false;
+            var removeSubLayer = filters.Count == 0;
+            Replace(
+                () => Check(FwpmTransactionBegin0(engine, 0), "FwpmTransactionBegin0"),
+                () => DeleteFilters(engine, oldFilterKeys, removeSubLayer ? subLayerKey : null),
+                removeSubLayer ? null : () => AddFilters(engine, filters, subLayerKey, subLayerName, persistent),
+                () => Check(FwpmTransactionCommit0(engine), "FwpmTransactionCommit0"),
+                () => FwpmTransactionAbort0(engine));
+        }
+
+        internal static void Replace(Action begin, Action delete, Action? install, Action commit, Action abort)
+        {
+            begin();
             try
             {
-                foreach (var key in filterKeys)
-                {
-                    var k = key;
-                    var r = FwpmFilterDeleteByKey0(engine, ref k);
-                    if (r != 0 && r != FwpEFilterNotFound)
-                    {
-                        Check(r, "FwpmFilterDeleteByKey0");
-                    }
-                }
-                if (subLayer is { } sub)
-                {
-                    var r = FwpmSubLayerDeleteByKey0(engine, ref sub);
-                    if (r != 0 && r != FwpESubLayerNotFound)
-                    {
-                        Check(r, "FwpmSubLayerDeleteByKey0");
-                    }
-                }
-                Check(FwpmTransactionCommit0(engine), "FwpmTransactionCommit0");
-                committed = true;
+                delete();
+                install?.Invoke();
+                commit();
             }
-            finally
+            catch
             {
-                if (!committed)
+                abort();
+                throw;
+            }
+        }
+
+        private static void DeleteFilters(IntPtr engine, IEnumerable<Guid> filterKeys, Guid? subLayer)
+        {
+            foreach (var key in filterKeys)
+            {
+                var k = key;
+                var r = FwpmFilterDeleteByKey0(engine, ref k);
+                if (r != 0 && r != FwpEFilterNotFound)
                 {
-                    FwpmTransactionAbort0(engine);
+                    Check(r, "FwpmFilterDeleteByKey0");
+                }
+            }
+            if (subLayer is { } sub)
+            {
+                var r = FwpmSubLayerDeleteByKey0(engine, ref sub);
+                if (r != 0 && r != FwpESubLayerNotFound)
+                {
+                    Check(r, "FwpmSubLayerDeleteByKey0");
                 }
             }
         }
 
-        public static void Install(IntPtr engine, IReadOnlyList<FilterSpec> filters, Guid subLayerKey, string subLayerName, bool persistent)
+        private static void AddFilters(IntPtr engine, IReadOnlyList<FilterSpec> filters, Guid subLayerKey, string subLayerName, bool persistent)
         {
             var memory = new List<IntPtr>();
+            var appIds = new Dictionary<string, IntPtr>(StringComparer.OrdinalIgnoreCase);
             IntPtr Keep(IntPtr p)
             {
                 memory.Add(p);
@@ -430,8 +445,6 @@ public static class V2pnFirewall
             }
             IntPtr Text(string s) => Keep(Marshal.StringToHGlobalUni(s));
 
-            Check(FwpmTransactionBegin0(engine, 0), "FwpmTransactionBegin0");
-            var committed = false;
             try
             {
                 var subLayer = new SubLayer
@@ -448,7 +461,6 @@ public static class V2pnFirewall
                     Check(added, "FwpmSubLayerAdd0");
                 }
 
-                var appIds = new Dictionary<string, IntPtr>(StringComparer.OrdinalIgnoreCase);
                 foreach (var spec in filters)
                 {
                     var conditions = spec.Conditions.Select(c => Build(c, Keep, appIds)).ToArray();
@@ -476,19 +488,13 @@ public static class V2pnFirewall
                     };
                     Check(FwpmFilterAdd0(engine, ref filter, IntPtr.Zero, out _), $"FwpmFilterAdd0 ({spec.Name}, {spec.Layer})");
                 }
-                Check(FwpmTransactionCommit0(engine), "FwpmTransactionCommit0");
-                committed = true;
+            }
+            finally
+            {
                 foreach (var appId in appIds.Values)
                 {
                     var p = appId;
                     FwpmFreeMemory0(ref p);
-                }
-            }
-            finally
-            {
-                if (!committed)
-                {
-                    FwpmTransactionAbort0(engine);
                 }
                 foreach (var p in memory)
                 {
@@ -531,6 +537,8 @@ public static class V2pnFirewall
                     return new FilterCondition { FieldKey = ConditionAppId, MatchType = MatchSuffix, ConditionValue = new Value { Type = TypeByteBlob, Data = (ulong)suffixBlob.ToInt64() } };
                 case Field.LoopbackFlag:
                     return new FilterCondition { FieldKey = ConditionFlags, MatchType = MatchFlagsAllSet, ConditionValue = new Value { Type = TypeUint32, Data = (uint)condition.Value } };
+                case Field.IpProtocol:
+                    return new FilterCondition { FieldKey = ConditionIpProtocol, MatchType = MatchEqual, ConditionValue = new Value { Type = TypeUint8, Data = (byte)condition.Value } };
                 case Field.RemotePort:
                 case Field.LocalPort:
                     return new FilterCondition

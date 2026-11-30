@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 
 namespace ServiceLib.Tests.V2pn;
@@ -68,6 +69,22 @@ public class V2pnKillSwitchTests
         await closed.Any(f => f.Name.EndsWith("local network")).Should().BeFalse();
         var open = V2pnFirewall.Filters(Plan);
         await open.Count(f => f.Name.EndsWith("local network") && f.Permit).Should().BeEqualTo(4);
+    }
+
+    [Test]
+    public async Task Dhcp_AllowsOnlyUdpBetweenTheClientAndServerPorts()
+    {
+        var filters = V2pnFirewall.Filters(Plan with { AllowLan = false });
+        foreach (var layer in Enum.GetValues<V2pnFirewall.Layer>())
+        {
+            var dhcp = filters.Single(f => f.Layer == layer && f.Weight == V2pnFirewall.WeightDhcp);
+            var v6 = layer is V2pnFirewall.Layer.ConnectV6 or V2pnFirewall.Layer.AcceptV6;
+            await dhcp.Permit.Should().BeTrue();
+            await dhcp.Conditions.Count.Should().BeEqualTo(3);
+            await ((byte)dhcp.Conditions.Single(c => c.Field == V2pnFirewall.Field.IpProtocol).Value).Should().BeEqualTo((byte)ProtocolType.Udp);
+            await ((ushort)dhcp.Conditions.Single(c => c.Field == V2pnFirewall.Field.LocalPort).Value).Should().BeEqualTo(v6 ? (ushort)546 : (ushort)68);
+            await ((ushort)dhcp.Conditions.Single(c => c.Field == V2pnFirewall.Field.RemotePort).Value).Should().BeEqualTo(v6 ? (ushort)547 : (ushort)67);
+        }
     }
 
     [Test]

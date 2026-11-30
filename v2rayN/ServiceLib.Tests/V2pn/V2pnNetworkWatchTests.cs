@@ -92,4 +92,81 @@ public class V2pnNetworkWatchTests
         await reasons.Count.Should().BeEqualTo(1);
         await reasons[0].Should().StartWith("woke");
     }
+
+    [Test]
+    public async Task DisposeCancelsTheQuietPeriodAndIgnoresFurtherEvents()
+    {
+        var quiet = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delayCalls = 0;
+        var checks = 0;
+        CancellationToken quietToken = default;
+        using var watch = new V2pnNetworkWatch(_ =>
+        {
+            Interlocked.Increment(ref checks);
+            return Task.CompletedTask;
+        }, delay: (_, token) =>
+        {
+            delayCalls++;
+            quietToken = token;
+            return quiet.Task;
+        });
+
+        var pending = watch.SignalAsync("network changed");
+        watch.Dispose();
+        watch.Signal("late network notification");
+        watch.CheckForWake(DateTime.UtcNow.AddMinutes(5));
+        quiet.SetResult();
+        await pending;
+
+        await quietToken.IsCancellationRequested.Should().BeTrue();
+        await delayCalls.Should().BeEqualTo(1);
+        await checks.Should().BeEqualTo(0);
+    }
+
+    [Test]
+    public async Task DisposeSkipsAQuietBurstWaitingForTheRunningCheck()
+    {
+        var finishCheck = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reasons = new List<string>();
+        using var watch = new V2pnNetworkWatch(reason =>
+        {
+            reasons.Add(reason);
+            return finishCheck.Task;
+        }, delay: (_, _) => Task.CompletedTask);
+
+        var running = watch.SignalAsync("running");
+        var waiting = watch.SignalAsync("waiting");
+        watch.Dispose();
+        finishCheck.SetResult();
+        await Task.WhenAll(running, waiting);
+
+        await reasons.Count.Should().BeEqualTo(1);
+        await reasons[0].Should().BeEqualTo("running");
+    }
+
+    [Test]
+    public async Task DisposeDuringReplacementDoesNotFaultTheNewQuietPeriod()
+    {
+        var finishDelay = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Action onCancellation = () => { };
+        var checks = 0;
+        using var watch = new V2pnNetworkWatch(_ =>
+        {
+            Interlocked.Increment(ref checks);
+            return Task.CompletedTask;
+        }, delay: async (_, token) =>
+        {
+            using var registration = token.Register(() => onCancellation());
+            await finishDelay.Task;
+        });
+        onCancellation = watch.Dispose;
+
+        // Cancelling the first delay disposes the replacement before its delay starts.
+        var first = watch.SignalAsync("first");
+        var replacement = watch.SignalAsync("replacement");
+        finishDelay.SetResult();
+        await Task.WhenAll(first, replacement);
+
+        await checks.Should().BeEqualTo(0);
+    }
 }

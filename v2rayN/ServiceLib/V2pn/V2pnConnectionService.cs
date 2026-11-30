@@ -1,3 +1,5 @@
+using ServiceLib.ViewModels;
+
 namespace ServiceLib;
 
 /// <summary>The two switches that say whether and how V2pn is connected; StatusBarViewModel holds them.</summary>
@@ -39,6 +41,7 @@ public sealed class V2pnConnectionService
     private Config? _config;
     private IV2pnConnectionState? _state;
     private IV2pnConnectionUi? _ui;
+    private long _requests;
 
     /// <summary>Called once the window has its view model.</summary>
     public void Attach(Config config, IV2pnConnectionState state, IV2pnConnectionUi ui)
@@ -53,7 +56,7 @@ public sealed class V2pnConnectionService
     /// menu comes here) or a command. V2pn switching itself off after a failure does not come here, which is how the
     /// control channel's revert tells the two apart.
     /// </summary>
-    public long Requests { get; private set; }
+    public long Requests => Interlocked.Read(ref _requests);
 
     /// <summary>Whether V2pn is on: the tunnel, or a system proxy (or PAC, or the local port only) in Proxy mode.</summary>
     public bool IsConnected => _state is { } s && IsOn(s);
@@ -81,7 +84,7 @@ public sealed class V2pnConnectionService
     /// <summary>Connects with the chosen server, mode and way of the proxy. False when it did not (no server, no rights).</summary>
     public async Task<bool> ConnectAsync()
     {
-        Requests++;
+        var request = Interlocked.Increment(ref _requests);
         if (_config is not { } config || _state is not { } state || _ui is not { } ui)
         {
             return false;
@@ -96,24 +99,24 @@ public sealed class V2pnConnectionService
         {
             return false;
         }
-        Apply(state, config, tun);
+        if (request != Requests)
+        {
+            return false;
+        }
+        await ApplyModeAsync(state, config, tun);
         return true;
     }
 
     /// <summary>Stops the core; the system proxy is cleared only if V2pn set it (V2pnConnection).</summary>
     public void Disconnect()
     {
-        Requests++;
-        if (_state is not { } state)
+        Interlocked.Increment(ref _requests);
+        if (_config is not { } config || _state is not { } state)
         {
             return;
         }
         _ui?.Disconnecting();
-        if (state.EnableTun)
-        {
-            state.EnableTun = false;
-        }
-        state.SystemProxySelected = (int)ESysProxyType.ForcedClear;
+        _ = ApplySwitchesAsync(state, config, tun: false, ESysProxyType.ForcedClear);
     }
 
     /// <summary>
@@ -122,7 +125,7 @@ public sealed class V2pnConnectionService
     /// </summary>
     public async Task<bool> SetModeAsync(bool tun)
     {
-        Requests++;
+        var request = Interlocked.Increment(ref _requests);
         if (_config is not { } config || _state is not { } state || _ui is not { } ui)
         {
             return false;
@@ -132,11 +135,18 @@ public sealed class V2pnConnectionService
         {
             return false;
         }
-        config.UiItem.V2pnPreferTun = tun;
-        await ConfigTextHandler.SaveConfig();
-        if (connected && tun != state.EnableTun)
+        if (request != Requests)
         {
-            Apply(state, config, tun);
+            return false;
+        }
+        config.UiItem.V2pnPreferTun = tun;
+        if (connected && IsOn(state) && tun != state.EnableTun)
+        {
+            await ApplyModeAsync(state, config, tun);
+        }
+        else
+        {
+            await ConfigTextHandler.SaveConfig();
         }
         return true;
     }
@@ -165,18 +175,48 @@ public sealed class V2pnConnectionService
         }
     }
 
-    /// <summary>Sets the switches for a mode. TUN already carries everything; a system proxy left behind would outlive a crash.</summary>
-    public static void Apply(IV2pnConnectionState state, Config config, bool tun)
+    private static Task ApplyModeAsync(IV2pnConnectionState state, Config config, bool tun) =>
+        ApplySwitchesAsync(state, config, tun, tun ? ESysProxyType.ForcedClear : ProxyMethod(config));
+
+    private static Task ApplySwitchesAsync(IV2pnConnectionState state, Config config, bool tun, ESysProxyType proxy)
     {
+        var proxySelected = (int)proxy;
+        var proxyChanged = config.SystemProxyItem.SysProxyType != proxy || state.SystemProxySelected != proxySelected;
+        if (!proxyChanged && config.TunModeItem.EnableTun == tun && state.EnableTun == tun)
+        {
+            return Task.CompletedTask;
+        }
+
+        // Match the config before setting either property. The status bar's individual observers skip values the
+        // config already holds, so this transition requests one reload. The reload applies the OS proxy at the core boundary.
+        // Clear the previous mode first, so neither the config nor the status bar temporarily has TUN and proxy on.
         if (tun)
         {
+            config.SystemProxyItem.SysProxyType = proxy;
+            config.TunModeItem.EnableTun = true;
+            state.SystemProxySelected = proxySelected;
             state.EnableTun = true;
-            state.SystemProxySelected = (int)ESysProxyType.ForcedClear;
         }
         else
         {
-            state.SystemProxySelected = (int)ProxyMethod(config);
+            config.TunModeItem.EnableTun = false;
+            config.SystemProxyItem.SysProxyType = proxy;
             state.EnableTun = false;
+            state.SystemProxySelected = proxySelected;
         }
+
+        if (state is not StatusBarViewModel status)
+        {
+            return Task.CompletedTask;
+        }
+
+        status.InvalidateAvailability();
+        if (proxyChanged)
+        {
+            _ = status.ChangeSystemProxyAsync(proxy, blChange: true, applyNow: false);
+            NoticeManager.Instance.SendMessageEx($"{ResUI.TipChangeSystemProxy} - {proxy}");
+        }
+        status.ReloadRequested.Publish();
+        return ConfigTextHandler.SaveConfig();
     }
 }

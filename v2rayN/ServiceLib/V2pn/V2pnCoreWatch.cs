@@ -43,36 +43,56 @@ public static class V2pnCoreWatch
     /// <summary>The core exited without CoreStop asking for it. Carries the exit code.</summary>
     public static readonly EventChannel<int> CoreExited = new();
 
-    public static V2pnRestartPolicy Restarts { get; } = new();
+    private static readonly Lock Gate = new();
+    private static readonly V2pnRestartPolicy Restarts = new();
+    private static volatile EV2pnCoreState _state;
+    private sealed record FailureInfo(EV2pnFailure Failure = EV2pnFailure.None, string? Detail = null,
+        V2pnCoreError? Error = null, EV2pnFailureCause Cause = EV2pnFailureCause.Unknown);
+    private static volatile FailureInfo _failure = new();
 
     /// <summary>The exit code of the last core that stopped on its own; for the diagnostics report.</summary>
-    public static int? LastExitCode { get; set; }
+    public static int? LastExitCode
+    {
+        get { lock (Gate) { return field; } }
+        set { lock (Gate) { field = value; } }
+    }
 
-    public static EV2pnCoreState State { get; private set; }
+    public static EV2pnCoreState State => _state;
 
     /// <summary>Kept after V2pn switches off, until the next connection attempt.</summary>
-    public static EV2pnFailure Failure { get; private set; }
+    public static EV2pnFailure Failure => _failure.Failure;
 
     /// <summary>The core's own words about the failure, already in the app language, when it gave any.</summary>
-    public static string? FailureDetail { get; private set; }
+    public static string? FailureDetail => _failure.Detail;
 
     /// <summary>What the core itself said when it would not start, when V2pn could read it (<see cref="V2pnCoreError"/>).</summary>
-    public static V2pnCoreError? CoreError { get; private set; }
+    public static V2pnCoreError? CoreError => _failure.Error;
 
     /// <summary>Set only when V2pn saw the cause; otherwise Unknown, and the screen does not guess.</summary>
-    public static EV2pnFailureCause FailureCause { get; private set; }
+    public static EV2pnFailureCause FailureCause => _failure.Cause;
 
     private static string? _lastProblem;
     private static V2pnCoreError? _startError;
     private static EV2pnFailureCause _lastCause;
+
+    internal static EV2pnFailureCause ObservedCause
+    {
+        get { lock (Gate) { return _lastCause; } }
+    }
 
     /// <summary>The last message of a failed start, so the failure can be explained later.</summary>
     public static void NoteProblem(string? message, EV2pnFailureCause cause = EV2pnFailureCause.Unknown)
     {
         if (message.IsNotEmpty())
         {
-            _lastProblem = message;
-            _lastCause = cause;
+            lock (Gate)
+            {
+                _lastProblem = message;
+                if (cause != EV2pnFailureCause.Unknown)
+                {
+                    _lastCause = cause;
+                }
+            }
         }
     }
 
@@ -81,64 +101,91 @@ public static class V2pnCoreWatch
     {
         if (error != null)
         {
-            _startError = error;
+            lock (Gate)
+            {
+                _startError = error;
+            }
         }
     }
 
     public static void MarkStarting()
     {
-        _startError = null;
-        _lastProblem = null;
-        _lastCause = EV2pnFailureCause.Unknown;
-        Failure = EV2pnFailure.None;
-        FailureCause = EV2pnFailureCause.Unknown;
-        FailureDetail = null;
-        CoreError = null;
-        // A restart after a crash keeps saying "reconnecting" until the core is up.
-        if (State != EV2pnCoreState.Restarting)
+        lock (Gate)
         {
-            Restarts.Reset();
-            Set(EV2pnCoreState.Starting);
+            _startError = null;
+            _lastProblem = null;
+            _lastCause = EV2pnFailureCause.Unknown;
+            _failure = new();
+            // A restart after a crash keeps saying "reconnecting" until the core is up.
+            if (State != EV2pnCoreState.Restarting)
+            {
+                Restarts.Reset();
+                Set(EV2pnCoreState.Starting);
+            }
         }
     }
 
     public static void MarkRunning()
     {
-        Restarts.Started(DateTime.UtcNow);
-        Set(EV2pnCoreState.Running);
+        lock (Gate)
+        {
+            Restarts.Started(DateTime.UtcNow);
+            Set(EV2pnCoreState.Running);
+        }
     }
 
-    public static void MarkRestarting() => Set(EV2pnCoreState.Restarting);
+    // The core and its helper can exit together. Only the first exit of a running core consumes a retry.
+    internal static bool TryBeginRestart(out TimeSpan? delay)
+    {
+        lock (Gate)
+        {
+            if (State != EV2pnCoreState.Running)
+            {
+                delay = null;
+                return false;
+            }
+            delay = Restarts.NextDelay(DateTime.UtcNow);
+            Set(EV2pnCoreState.Restarting);
+            return true;
+        }
+    }
 
     /// <summary>A new attempt that never reached the core (VPN rights refused) replaces the old failure.</summary>
     public static void ClearFailure()
     {
-        Failure = EV2pnFailure.None;
-        FailureCause = EV2pnFailureCause.Unknown;
-        FailureDetail = null;
-        CoreError = null;
-        if (State == EV2pnCoreState.Failed)
+        lock (Gate)
+        {
+            _failure = new();
+            if (State == EV2pnCoreState.Failed)
+            {
+                Set(EV2pnCoreState.Stopped);
+            }
+        }
+    }
+
+    /// <summary>Off, by the user or after a failure; the failure stays readable.</summary>
+    public static void MarkStopped()
+    {
+        lock (Gate)
         {
             Set(EV2pnCoreState.Stopped);
         }
     }
 
-    /// <summary>Off, by the user or after a failure; the failure stays readable.</summary>
-    public static void MarkStopped() => Set(EV2pnCoreState.Stopped);
-
     /// <param name="error">What the core wrote before it stopped. A cause V2pn saw itself before the start comes first.</param>
     public static void MarkFailed(EV2pnFailure failure, string? detail = null, V2pnCoreError? error = null)
     {
-        Failure = failure;
-        CoreError = _startError ?? (failure == EV2pnFailure.KeepsStopping || _lastProblem == null ? error : null);
-        FailureCause = CoreError != null || detail.IsNotEmpty() ? EV2pnFailureCause.Unknown : _lastCause;
-        FailureDetail = CoreError?.Line ?? (detail.IsNotEmpty() ? detail : _lastProblem);
-        Set(EV2pnCoreState.Failed);
+        lock (Gate)
+        {
+            var coreError = _startError ?? (failure == EV2pnFailure.KeepsStopping || _lastProblem == null ? error : null);
+            _failure = new(failure, coreError?.Line ?? (detail.IsNotEmpty() ? detail : _lastProblem), coreError, _lastCause);
+            Set(EV2pnCoreState.Failed);
+        }
     }
 
     private static void Set(EV2pnCoreState state)
     {
-        State = state;
+        _state = state;
         StateChanged.Publish(state);
     }
 }

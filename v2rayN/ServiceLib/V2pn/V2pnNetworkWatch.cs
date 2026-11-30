@@ -24,6 +24,7 @@ public sealed class V2pnNetworkWatch : IDisposable
     private Timer? _timer;
     private DateTime _lastTick;
     private bool _subscribed;
+    private bool _disposed;
 
     /// <param name="settled">Runs once per burst, with the first reason of the burst.</param>
     public V2pnNetworkWatch(Func<string, Task> settled, TimeSpan? quiet = null,
@@ -37,11 +38,18 @@ public sealed class V2pnNetworkWatch : IDisposable
 
     public void Start()
     {
-        NetworkChange.NetworkAddressChanged += OnAddressChanged;
-        NetworkChange.NetworkAvailabilityChanged += OnAvailabilityChanged;
-        _subscribed = true;
-        _lastTick = DateTime.UtcNow;
-        _timer = new Timer(_ => CheckForWake(DateTime.UtcNow), null, Tick, Tick);
+        lock (_gate)
+        {
+            if (_disposed || _subscribed)
+            {
+                return;
+            }
+            NetworkChange.NetworkAddressChanged += OnAddressChanged;
+            NetworkChange.NetworkAvailabilityChanged += OnAvailabilityChanged;
+            _subscribed = true;
+            _lastTick = DateTime.UtcNow;
+            _timer = new Timer(_ => CheckForWake(DateTime.UtcNow), null, Tick, Tick);
+        }
     }
 
     private void OnAddressChanged(object? sender, EventArgs e) => Signal("network address changed");
@@ -52,8 +60,16 @@ public sealed class V2pnNetworkWatch : IDisposable
     /// <summary>Called by the tick timer; a gap far longer than the tick means the computer slept.</summary>
     internal void CheckForWake(DateTime now)
     {
-        var gap = now - _lastTick;
-        _lastTick = now;
+        TimeSpan gap;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            gap = now - _lastTick;
+            _lastTick = now;
+        }
         if (gap > WakeGap)
         {
             Signal($"woke after {gap.TotalMinutes:0} min");
@@ -61,49 +77,75 @@ public sealed class V2pnNetworkWatch : IDisposable
     }
 
     /// <summary>Starts or restarts the quiet period; the check runs when no new event came during it.</summary>
-    public void Signal(string reason)
+    public void Signal(string reason) => _ = SignalAsync(reason);
+
+    internal Task SignalAsync(string reason)
     {
+        CancellationTokenSource? previous;
         CancellationTokenSource next;
+        CancellationToken token;
         lock (_gate)
         {
-            if (_pending == null)
+            if (_disposed)
+            {
+                return Task.CompletedTask;
+            }
+            previous = _pending;
+            if (previous == null)
             {
                 _reason = reason;
             }
-            _pending?.Cancel();
-            _pending?.Dispose();
             next = _pending = new CancellationTokenSource();
+            token = next.Token;
         }
-        _ = RunAfterQuietAsync(next);
+        CancelPending(previous);
+        return RunAfterQuietAsync(next, token);
     }
 
-    private async Task RunAfterQuietAsync(CancellationTokenSource cts)
+    private async Task RunAfterQuietAsync(CancellationTokenSource source, CancellationToken token)
     {
+        string reason;
+        bool isCurrent;
         try
         {
-            await _delay(_quiet, cts.Token);
+            await _delay(_quiet, token);
         }
         catch (OperationCanceledException)
         {
             return;
         }
-
-        string reason;
-        lock (_gate)
+        finally
         {
-            if (!ReferenceEquals(_pending, cts) || cts.IsCancellationRequested)
+            lock (_gate)
             {
-                return;
+                reason = _reason;
+                isCurrent = ReferenceEquals(_pending, source);
+                if (isCurrent)
+                {
+                    _pending = null;
+                    source.Dispose();
+                }
             }
-            _pending = null;
-            reason = _reason;
+        }
+        if (!isCurrent)
+        {
+            return;
         }
 
         // A check still running from the previous burst finishes first; this one then reflects the newest network.
         await _running.WaitAsync();
         try
         {
-            await _settled(reason);
+            Task check;
+            lock (_gate)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+                check = _settled(reason);
+            }
+            await check;
         }
         catch (Exception ex)
         {
@@ -112,21 +154,36 @@ public sealed class V2pnNetworkWatch : IDisposable
         finally
         {
             _running.Release();
-            cts.Dispose();
         }
     }
 
     public void Dispose()
     {
-        if (_subscribed)
-        {
-            NetworkChange.NetworkAddressChanged -= OnAddressChanged;
-            NetworkChange.NetworkAvailabilityChanged -= OnAvailabilityChanged;
-        }
-        _timer?.Dispose();
+        CancellationTokenSource? pending;
         lock (_gate)
         {
-            _pending?.Cancel();
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            if (_subscribed)
+            {
+                NetworkChange.NetworkAddressChanged -= OnAddressChanged;
+                NetworkChange.NetworkAvailabilityChanged -= OnAvailabilityChanged;
+            }
+            _timer?.Dispose();
+            pending = _pending;
+            _pending = null;
+        }
+        CancelPending(pending);
+    }
+
+    private static void CancelPending(CancellationTokenSource? source)
+    {
+        using (source)
+        {
+            source?.Cancel();
         }
     }
 }

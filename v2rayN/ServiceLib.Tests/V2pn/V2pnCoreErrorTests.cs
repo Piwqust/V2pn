@@ -4,7 +4,7 @@ namespace ServiceLib.Tests.V2pn;
 
 /// <summary>Why a core would not start, read from what it wrote, with nothing secret left in what is shown.</summary>
 // The last tests share V2pnCoreWatch's state.
-[NotInParallel(nameof(V2pnCoreErrorTests))]
+[NotInParallel(V2pnCoreWatchTests.SharedState)]
 public class V2pnCoreErrorTests
 {
     private static V2pnCoreError? Read(params string[] output) => V2pnCoreError.Read(output);

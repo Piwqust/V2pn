@@ -762,7 +762,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         StatusBarViewModel.InvalidateAvailability();
         // With the kill switch the internet stays closed instead (V2pnKillSwitch): the VPN-mode block stays in place,
         // or the system proxy stays on V2pn's port with no core behind it. Disconnect or a new connection ends it.
-        var hold = V2pnKillSwitch.CanHold(_config, V2pnCoreWatch.FailureCause);
+        var hold = V2pnKillSwitch.CanHold(_config, V2pnCoreWatch.ObservedCause);
         V2pnKillSwitch.SetHolding(hold);
         V2pnCoreWatch.MarkFailed(failure, detail, error);
         if (hold)
@@ -798,29 +798,35 @@ public partial class MainWindowViewModel : MyReactiveObject
             // A reload in flight restarts or checks the core itself; look again once it is done.
             await _reloadSemaphore.WaitAsync();
             _reloadSemaphore.Release();
+            var requestsAtExit = Volatile.Read(ref _reloadRequests);
             if (V2pnConnection.IsOff(_config)
                 || CoreManager.Instance.IsCoreAlive
-                || V2pnCoreWatch.State == EV2pnCoreState.Failed)
+                || !V2pnCoreWatch.TryBeginRestart(out var delay))
             {
                 return;
             }
 
-            var delay = V2pnCoreWatch.Restarts.NextDelay(DateTime.UtcNow);
+            bool StillRecovering() => requestsAtExit == Volatile.Read(ref _reloadRequests)
+                && V2pnCoreWatch.State == EV2pnCoreState.Restarting
+                && !V2pnConnection.IsOff(_config) && !CoreManager.Instance.IsCoreAlive;
+
             if (delay == null)
             {
-                await StopAfterFailureAsync(EV2pnFailure.KeepsStopping, $"exit code {exitCode}", await CoreManager.Instance.ReadCoreErrorAsync());
+                var error = await CoreManager.Instance.ReadCoreErrorAsync();
+                if (StillRecovering())
+                {
+                    await StopAfterFailureAsync(EV2pnFailure.KeepsStopping, $"exit code {exitCode}", error);
+                }
                 return;
             }
 
             StatusBarViewModel.InvalidateAvailability();
-            V2pnCoreWatch.MarkRestarting();
             NoticeManager.Instance.SendMessageEx($"V2pn: the core stopped (exit code {exitCode}); restarting in {delay.Value.TotalSeconds:0} s");
             await Task.Delay(delay.Value);
-            if (V2pnConnection.IsOff(_config) || CoreManager.Instance.IsCoreAlive)
+            if (StillRecovering())
             {
-                return;
+                await Reload();
             }
-            await Reload();
         }
         catch (Exception ex)
         {
@@ -859,27 +865,23 @@ public partial class MainWindowViewModel : MyReactiveObject
             });
             // V2pn: disconnected means off, not "still proxying on the local port". Checked before the
             // server lookup so Disconnect stops the core even when no server is selected.
-            if (V2pnConnection.IsOff(_config))
-            {
-                await Task.Run(async () =>
-                {
-                    await CoreManager.Instance.CoreStop();
-                    await SysProxyHandler.UpdateSysProxy(_config, false);
-                    V2pnKillSwitch.Sync(_config);
-                });
-                V2pnKillSwitch.SetHolding(false);
-                V2pnCoreWatch.MarkStopped();
-                return;
-            }
-            var profileItem = await ConfigTextHandler.GetDefaultServer();
+            var disconnected = V2pnConnection.IsOff(_config);
+            var profileItem = disconnected ? null : await ConfigTextHandler.GetDefaultServer();
             if (profileItem == null)
             {
                 // V2pn: no servers means off. Pointing Windows at a port no core listens on would cut the
                 // internet while the UI says Unprotected. forceDisable leaves "keep system settings" alone.
                 await Task.Run(async () =>
                 {
-                    await CoreManager.Instance.CoreStop();
-                    await SysProxyHandler.UpdateSysProxy(_config, true);
+                    try
+                    {
+                        await CoreManager.Instance.CoreStop();
+                        await SysProxyHandler.UpdateSysProxy(_config, !disconnected);
+                    }
+                    finally
+                    {
+                        V2pnKillSwitch.Release();
+                    }
                 });
                 V2pnCoreWatch.MarkStopped();
                 return;
@@ -911,6 +913,11 @@ public partial class MainWindowViewModel : MyReactiveObject
             {
                 // The VPN-mode block goes up before the core starts: nothing leaves directly while the tunnel comes up.
                 V2pnKillSwitch.Sync(_config);
+                if (availabilityTarget.Tun && _config.TunModeItem.EnableTun
+                    && _config.SystemProxyItem.SysProxyType == ESysProxyType.ForcedClear)
+                {
+                    await SysProxyHandler.UpdateSysProxy(_config, true);
+                }
                 await LoadCore(context with { AvailabilityProbe = probe }, allResult.PreSocksResult?.Context);
                 // V2pn: a core that is not running gets no system proxy; a second look after the pause
                 // catches a core that started and exited at once (a config it rejects).

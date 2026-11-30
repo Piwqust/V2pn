@@ -83,6 +83,83 @@ public class V2pnAppKillSwitchTests
     }
 
     [Test]
+    [Arguments(true, "begin,delete,install,commit")]
+    [Arguments(false, "begin,delete,commit")]
+    public async Task Replacement_UsesOneTransaction(bool installFilters, string expected)
+    {
+        var steps = new List<string>();
+        V2pnFirewall.Native.Replace(
+            () => steps.Add("begin"),
+            () => steps.Add("delete"),
+            installFilters ? () => steps.Add("install") : null,
+            () => steps.Add("commit"),
+            () => steps.Add("abort"));
+
+        await string.Join(",", steps).Should().BeEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("begin", "begin")]
+    [Arguments("delete", "begin,delete,abort")]
+    [Arguments("install", "begin,delete,install,abort")]
+    [Arguments("commit", "begin,delete,install,commit,abort")]
+    public async Task Replacement_AbortsWhenAnOpenTransactionFails(string failAt, string expected)
+    {
+        var failure = new InvalidOperationException(failAt);
+        var steps = new List<string>();
+        void Step(string name)
+        {
+            steps.Add(name);
+            if (name == failAt)
+            {
+                throw failure;
+            }
+        }
+
+        InvalidOperationException? error = null;
+        try
+        {
+            V2pnFirewall.Native.Replace(
+                () => Step("begin"),
+                () => Step("delete"),
+                () => Step("install"),
+                () => Step("commit"),
+                () => Step("abort"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            error = ex;
+        }
+
+        await (error == failure).Should().BeTrue();
+        await string.Join(",", steps).Should().BeEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("old", "new", "old")]
+    [Arguments("old", "", "")]
+    [Arguments("", "new", "")]
+    public async Task Sync_RetriesAfterFailure_AndSkipsOnlyOnceApplied(string previous, string wanted, string retry)
+    {
+        string? applied = previous;
+        var attempts = 0;
+        Task<string?> Sync(string signature) => V2pnAppKillSwitch.SyncFiltersAsync(
+            signature,
+            () => applied,
+            value => applied = value,
+            () => Task.FromResult<string?>(++attempts == 1 ? "WFP failed" : null));
+
+        await (await Sync(wanted)).Should().BeEqualTo("WFP failed");
+        await (applied == null).Should().BeTrue();
+
+        await (await Sync(retry) == null).Should().BeTrue();
+        await applied.Should().BeEqualTo(retry);
+
+        await (await Sync(retry) == null).Should().BeTrue();
+        await attempts.Should().BeEqualTo(2);
+    }
+
+    [Test]
     public async Task TunnelNetworks_CoverEveryAddressV2pnMayGiveItsTunnel()
     {
         var config = new Config { TunModeItem = new() { IPv4Address = "10.99.0.1/30" } };

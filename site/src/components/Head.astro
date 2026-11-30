@@ -1,8 +1,8 @@
 ---
 // <head> lines every page shares: title, description, canonical, Open Graph, fonts, the flags script.
 import { site } from '../data/site';
-interface Props { title?: string; description?: string; image?: string; ground?: 'tunnel' | 'paper'; noindex?: boolean; jsonLd?: object | null }
-const { title, description = site.description, image = '/share.png', ground = 'tunnel', noindex = false, jsonLd = null } = Astro.props;
+interface Props { title?: string; description?: string; image?: string; ground?: 'tunnel' | 'paper'; noindex?: boolean; jsonLd?: object | null; lang?: 'ru' | 'en' }
+const { title, description = site.description, image = '/share.png', ground = 'tunnel', noindex = false, jsonLd = null, lang = 'ru' } = Astro.props;
 const fullTitle = title ? `${title} · V2pn` : `V2pn · ${site.tagline}`;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).href;
 const ogImage = new URL(image, Astro.site ?? site.url).href;
@@ -20,7 +20,7 @@ const ogImage = new URL(image, Astro.site ?? site.url).href;
 <link rel="sitemap" href="/sitemap-index.xml" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="V2pn" />
-<meta property="og:locale" content="ru_RU" />
+<meta property="og:locale" content={lang === 'en' ? 'en_US' : 'ru_RU'} />
 <meta property="og:title" content={fullTitle} />
 <meta property="og:description" content={description} />
 <meta property="og:url" content={canonical} />

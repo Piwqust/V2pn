@@ -23,7 +23,7 @@ const { ground = 'tunnel', footer = 'full', lang = 'ru', ...head } = Astro.props
 <!doctype html>
 <html lang={lang} data-ground={ground} transition:animate="none">
   <head>
-    <Head ground={ground} {...head} />
+    <Head ground={ground} lang={lang} {...head} />
     <ClientRouter fallback="swap" />
   </head>
   <body>

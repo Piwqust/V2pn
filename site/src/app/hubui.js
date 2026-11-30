@@ -117,7 +117,7 @@ export function confirmStep({ title, text, action, danger = false, field = null 
     dlg.setAttribute('aria-labelledby', `${id}-t`);
     dlg.innerHTML = `<form method="dialog" novalidate>
       <h2 id="${id}-t">${esc(title)}</h2>
-      ${text ? `<p>${text}</p>` : ''}
+      ${text ? `<p>${esc(text)}</p>` : ''}
       ${field ? `<div class="field"><label for="${id}-f">${esc(field.label)}</label>${input}
         ${field.hint ? `<span class="field__hint">${esc(field.hint)}</span>` : ''}
         <span class="field__error" id="${id}-e" hidden></span></div>` : ''}
@@ -243,7 +243,7 @@ export function windowHtml({ root, mode = 'light', name = 'Провайдер', 
     return scrim + bg;
   };
   const head = `<div class="v2w__bar">${MENU}${bar}<span class="v2w__sp"></span></div>`;
-  const open = `<div class="v2w ui-v2pn${stickers ? ' v2w--stk' : ''}"${dark ? ' data-theme="dark"' : ''} style="${style.join('; ')}" aria-hidden="true">`;
+  const open = `<div class="v2w ui-v2pn${stickers ? ' v2w--stk' : ''}"${dark ? ' data-theme="dark"' : ''} style="${esc(style.join('; '))}" aria-hidden="true">`;
 
   if (stickers) {
     // The sticker book: the partner's picture (or its colours) full height, the name as a meme caption, Connect as a
@@ -251,7 +251,7 @@ export function windowHtml({ root, mode = 'light', name = 'Провайдер', 
     const bg = scene() || `linear-gradient(160deg, ${c.accent || '#E8391B'} 0%, #16161B 78%)`;
     const cards = SERVERS.map(([cc, country]) => `<span class="v2-stk__card"><img src="${root}assets/v2pn/flags/${cc}.png" alt="" width="24" height="18">${country}</span>`).join('');
     return `${open}${head}
-      <div class="v2w__body v2w__body--stk"><div class="v2-stk" style="--w-scene: ${bg}">
+      <div class="v2w__body v2w__body--stk"><div class="v2-stk" style="--w-scene: ${esc(bg)}">
         <span class="v2-stk__cap">${n}</span>
         <span class="v2-pill v2-pill--off">Не защищено</span>
         <span class="v2-stk__sticker"><span class="v2-stk__bubble">погнали!</span>${markHtml}
@@ -272,7 +272,7 @@ export function windowHtml({ root, mode = 'light', name = 'Провайдер', 
   let main;
   if (stage) {
     const sceneLogo = stage.ink && stage.ink.toUpperCase() === '#FFFFFF' ? (logo || logoOnLight) : (logoOnLight || logo);
-    main = `<div class="v2-main v2-main--scene" style="--w-scene: ${scene()}">
+    main = `<div class="v2-main v2-main--scene" style="--w-scene: ${esc(scene())}">
       <div class="v2-panel-dark"><div class="v2-head" style="margin-top: 10px"><span class="v2-pill v2-pill--off">Не защищено</span><span class="v2-title">Германия</span></div>
       <span class="v2-connect v2-connect--go" style="color: ${esc(c.onAccent || '#0B0B0D')}">${POWER}Подключиться</span>${chips}</div>
       <div class="v2-scene-plan" style="color: ${esc(stage.ink)}">

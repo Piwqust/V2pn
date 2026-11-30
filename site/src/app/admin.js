@@ -119,7 +119,7 @@ async function decide(btn, approve) {
   const name = $('h3', card).textContent;
   let reason = null;
   if (!approve) {
-    reason = await confirmStep({ title: `Отказать ${name}?`, text: `${esc(RIGHT_NAMES[right] || right)}. Провайдер увидит причину у себя. Партнёр останется опубликованным.`,
+    reason = await confirmStep({ title: `Отказать ${name}?`, text: `${RIGHT_NAMES[right] || right}. Провайдер увидит причину у себя. Партнёр останется опубликованным.`,
       action: 'Отказать', danger: true, field: { label: 'Причина', multiline: true, required: true, empty: 'Напишите причину: провайдер увидит эти слова.' } });
     if (!reason) return;
   }
@@ -212,7 +212,7 @@ $('#partners-list').addEventListener('click', async e => {
     await act(btn, () => api.post(`/api/mod/partners/${id}/restore`), 'Возвращён');
   } else if (btn.hasAttribute('data-prove')) {
     const domain = (partners.find(p => p.id === id)?.proof?.missing || []).join(', ');
-    const ok = await confirmStep({ title: `Подтвердить домен ${domain}?`, text: `Записи в DNS или файла от провайдера не будет: подтвердите, только если знаете, что ${esc(domain)} его. Партнёр ${esc(name)} сразу опубликуется, решение попадёт в журнал.`, action: 'Подтвердить' });
+    const ok = await confirmStep({ title: `Подтвердить домен ${domain}?`, text: `Записи в DNS или файла от провайдера не будет: подтвердите, только если знаете, что ${domain} его. Партнёр ${name} сразу опубликуется, решение попадёт в журнал.`, action: 'Подтвердить' });
     if (!ok) return;
     await act(btn, () => api.post(`/api/mod/partners/${id}/proof`, {}), 'Домен подтверждён');
   } else if (btn.hasAttribute('data-reset')) {
@@ -251,14 +251,17 @@ async function toggleComplaints(btn, item, id) {
   const open = btn.getAttribute('aria-expanded') === 'true';
   btn.setAttribute('aria-expanded', String(!open));
   more.hidden = open;
-  if (open) return;
+  if (!open) await loadComplaints(more, id);
+}
+
+async function loadComplaints(more, id) {
   loading(more);
   try {
     const { complaints } = await api.get(`/api/mod/partners/${id}/complaints`);
     more.innerHTML = `<ul class="complaints">${complaints.map(c => `<li><span class="hint">${esc(date(c.createdAt, { time: true }))}</span>${c.text ? esc(c.text) : '<span class="hint">без текста</span>'}</li>`).join('')}</ul>
       <button class="btn btn--secondary btn--sm" type="button" data-clear>Очистить жалобы</button>`;
   } catch (e) {
-    failed(more, e, () => toggleComplaints(btn, item, id));
+    failed(more, e, () => loadComplaints(more, id));
   }
 }
 

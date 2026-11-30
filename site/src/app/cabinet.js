@@ -319,27 +319,31 @@ async function toPng(file, slot) {
   if (file.size > 30 * MAX_BYTES) throw new Error('Файл больше 30 МБ. Возьмите картинку поменьше.');
   let img;
   try { img = await createImageBitmap(file); } catch { throw new Error('Не получилось открыть картинку. Нужен PNG или JPG.'); }
-  const { width: w, height: h } = img;
-  const png = file.type === 'image/png';
-  if (slot === 'mark') {
-    const side = Math.min(w, h);
-    if (side < 64) throw new Error(`Картинка ${w}×${h} px, а нужно от 64 px по меньшей стороне.`);
-    if (png && w <= 512 && Math.abs(w - h) <= Math.trunc(w / 20) && file.size <= MAX_BYTES) return file;
-    // The middle square, at most 512 px: a wide picture loses its sides rather than being squeezed.
-    const out = Math.min(side, 512);
-    const blob = await canvasPng(img, (w - side) / 2, (h - side) / 2, side, side, out, out);
-    if (blob.size > MAX_BYTES) throw new Error('Даже в 512 px картинка больше 1 МБ. Возьмите проще.');
-    return blob;
-  }
-  if (Math.max(w, h) > Math.min(w, h) * 3) throw new Error(`Картинка ${w}×${h} px: нужна не шире 3:1.`);
-  if (Math.min(w, h) < 640) throw new Error(`Картинка ${w}×${h} px, а нужно от 640 px по каждой стороне.`);
-  if (png && w <= 3200 && h <= 3200 && file.size <= MAX_BYTES) return file;
-  let scale = Math.min(1, 2400 / Math.max(w, h));
-  for (;;) {
-    const blob = await canvasPng(img, 0, 0, w, h, Math.round(w * scale), Math.round(h * scale));
-    if (blob.size <= MAX_BYTES) return blob;
-    scale *= 0.8;
-    if (Math.min(w, h) * scale < 640) throw new Error('В PNG до 1 МБ эта картинка не помещается. Возьмите картинку попроще.');
+  try {
+    const { width: w, height: h } = img;
+    const png = file.type === 'image/png';
+    if (slot === 'mark') {
+      const side = Math.min(w, h);
+      if (side < 64) throw new Error(`Картинка ${w}×${h} px, а нужно от 64 px по меньшей стороне.`);
+      if (png && w <= 512 && Math.abs(w - h) <= Math.trunc(w / 20) && file.size <= MAX_BYTES) return file;
+      // The middle square, at most 512 px: a wide picture loses its sides rather than being squeezed.
+      const out = Math.min(side, 512);
+      const blob = await canvasPng(img, (w - side) / 2, (h - side) / 2, side, side, out, out);
+      if (blob.size > MAX_BYTES) throw new Error('Даже в 512 px картинка больше 1 МБ. Возьмите проще.');
+      return blob;
+    }
+    if (Math.max(w, h) > Math.min(w, h) * 3) throw new Error(`Картинка ${w}×${h} px: нужна не шире 3:1.`);
+    if (Math.min(w, h) < 640) throw new Error(`Картинка ${w}×${h} px, а нужно от 640 px по каждой стороне.`);
+    if (png && w <= 3200 && h <= 3200 && file.size <= MAX_BYTES) return file;
+    let scale = Math.min(1, 2400 / Math.max(w, h));
+    for (;;) {
+      const blob = await canvasPng(img, 0, 0, w, h, Math.round(w * scale), Math.round(h * scale));
+      if (blob.size <= MAX_BYTES) return blob;
+      scale *= 0.8;
+      if (Math.min(w, h) * scale < 640) throw new Error('В PNG до 1 МБ эта картинка не помещается. Возьмите картинку попроще.');
+    }
+  } finally {
+    img.close();
   }
 }
 

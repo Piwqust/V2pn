@@ -14,7 +14,7 @@ const here = (href: string) => (href === '/' ? current === '/' : current.startsW
     <nav class="hdr__nav" aria-label="Разделы">
       {nav.map((n) => <a class="draw" href={n.href} aria-current={here(n.href) ? 'page' : undefined}>{n.label}</a>)}
       <a class="draw" href={site.repo} rel="noopener">GitHub</a>
-      <a class="draw" href="/providers/cabinet/" data-nav-cabinet hidden>Мой партнёр</a>
+      <a class="draw" href="/providers/cabinet/" data-nav-cabinet data-astro-reload hidden>Мой партнёр</a>
     </nav>
     {tool ? (
       <div class="hdr__who">
@@ -35,6 +35,7 @@ const here = (href: string) => (href === '/' ? current === '/' : current.startsW
     <li><a href="/download/" aria-current={here('/download/') ? 'page' : undefined}>Скачать</a></li>
     {nav.map((n) => <li><a href={n.href} aria-current={here(n.href) ? 'page' : undefined}>{n.label}</a></li>)}
     <li><a href={site.repo} rel="noopener">GitHub</a></li>
+    <li><a href="/providers/cabinet/" data-nav-cabinet data-astro-reload hidden>Мой партнёр</a></li>
   </ul>
   <div class="menu__foot">
     {tool ? <button class="btn btn--ghost" type="button" data-signout>Выйти</button>

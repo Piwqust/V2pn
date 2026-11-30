@@ -61,6 +61,7 @@ export function fork() {
       dpr = Math.min(devicePixelRatio || 1, mobile ? 1 : 2);
       W = Math.round(r.width * dpr);
       H = Math.round(r.height * dpr);
+      if (W === 0 || H === 0) return;
       cv!.width = scene.width = W;
       cv!.height = scene.height = H;
       // The branches (the top 72 units) always fit; the stem runs on past the bottom edge.
@@ -264,6 +265,7 @@ export function fork() {
     }
 
     function draw() {
+      if (W === 0 || H === 0) return;
       sx.drawImage(base, 0, 0);
       markings(sx);
       chips(sx);

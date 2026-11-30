@@ -88,7 +88,7 @@ export function initMenu(onToggle?: (open: boolean) => void) {
   const menu = document.getElementById('menu');
   if (!btn || !menu) return () => {};
   const html = document.documentElement;
-  const focusables = () => [...menu.querySelectorAll<HTMLElement>('a, button')];
+  const focusables = () => [...menu.querySelectorAll<HTMLElement>('a:not([hidden]), button')];
   let timer = 0;
   const set = (open: boolean) => {
     btn.setAttribute('aria-expanded', String(open));

@@ -3,8 +3,8 @@ import { gsap } from 'gsap';
 import { prefersReducedMotion } from './env';
 
 export type Transition = {
-  leave: (curtain: HTMLElement) => Promise<unknown> | gsap.core.Animation;
-  enter: (curtain: HTMLElement) => Promise<unknown> | gsap.core.Animation;
+  leave: (curtain: HTMLElement) => gsap.core.Animation;
+  enter: (curtain: HTMLElement) => gsap.core.Animation;
 };
 
 let current: Transition = {
@@ -22,5 +22,28 @@ export const setTransition = (t: Transition) => { current = t; };
 const pick = () => (prefersReducedMotion() ? reduced : current);
 const curtain = () => document.getElementById('curtain') as HTMLElement;
 
-export const playLeave = () => Promise.resolve(pick().leave(curtain()));
-export const playEnter = () => Promise.resolve(pick().enter(curtain()));
+let interrupt: (() => void) | undefined;
+
+function play(phase: keyof Transition) {
+  interrupt?.();
+  const animation = pick()[phase](curtain());
+  return new Promise<boolean>(resolve => {
+    const finish = (completed: boolean) => {
+      if (interrupt === cancel) interrupt = undefined;
+      resolve(completed);
+    };
+    const cancel = () => {
+      animation.kill();
+      finish(false);
+    };
+    interrupt = cancel;
+    void animation.then(() => finish(true));
+  });
+}
+
+export const playLeave = () => play('leave');
+export const playEnter = () => play('enter');
+export function hideCurtain() {
+  interrupt?.();
+  gsap.set(curtain(), { autoAlpha: 0 });
+}

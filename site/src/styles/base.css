@@ -278,6 +278,7 @@ html.hdr-away .hdr { translate: 0 -105%; }
 }
 .menu.is-open { clip-path: inset(0 0 0 0); visibility: visible; transition: clip-path 0.6s var(--e-glass), visibility 0s; }
 .menu ul { list-style: none; padding: 0; display: grid; gap: 0.25rem; }
+.menu li:has(> a[hidden]) { display: none; }
 .menu a { display: block; font: 600 clamp(2.2rem, 10vw, 3.4rem)/1.05 var(--f-display); letter-spacing: -0.04em; padding-block: 0.3rem; }
 .menu a[aria-current='page'] { color: var(--signal); }
 .menu__foot { display: grid; gap: 1rem; }

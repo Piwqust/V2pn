@@ -28,5 +28,9 @@ export function guideLinks() {
     const [file, hash] = href.split('#');
     if (MAP[file]) node.properties.href = MAP[file] + (hash ? `#${hash}` : '');
     else if (href.startsWith('https://v2pn.angleford.co/')) node.properties.href = href.slice('https://v2pn.angleford.co'.length);
+    // Pages the hub serves (sign-in, a partner's page) and the schema are not Astro pages: the router must not fetch them.
+    if (/^\/(providers\/(login|cabinet)\/|admin\/|p\/)/.test(String(node.properties.href)) || node.properties.href === MAP['partner.schema.json']) {
+      node.properties.dataAstroReload = '';
+    }
   }));
 }

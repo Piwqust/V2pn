@@ -7,9 +7,9 @@
 // No loader and no WebGL on this site: the signature is a 2D canvas (motion/fork.ts).
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { initScroll, resetScroll, startScroll, stopScroll } from './scroll';
+import { initScroll, startScroll, stopScroll } from './scroll';
 import { initReveals } from './reveal';
-import { playEnter, playLeave } from './transition';
+import { hideCurtain, playEnter, playLeave } from './transition';
 import { prefersReducedMotion } from './env';
 
 export { onScroll, scrollState, scrollToTarget, stopScroll, startScroll } from './scroll';
@@ -74,6 +74,11 @@ export async function leave() {
   await playLeave();
 }
 
+export function cancelLeave() {
+  hideCurtain();
+  startScroll();
+}
+
 /** Tear down the current page: reverts every tween, ScrollTrigger and split. */
 export function cleanup() {
   if (!ready) return;
@@ -83,13 +88,12 @@ export function cleanup() {
   ctx = null;
 }
 
-/** Init the new page. `transition: false` for back/forward, where no leave ran. */
-export async function enter({ transition = true, scrollTop = true } = {}) {
+/** Init the new page. A newer navigation owns the curtain when `transition` is false. */
+export async function enter({ transition = true } = {}) {
   if (!booted) return;
   cleanup();
-  if (scrollTop) resetScroll();
   initPage();
-  if (transition) await playEnter();
-  startScroll();
-  intro?.play();
+  const pageIntro = intro;
+  if (transition && await playEnter()) startScroll();
+  pageIntro?.play();
 }

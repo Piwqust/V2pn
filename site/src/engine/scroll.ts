@@ -45,12 +45,6 @@ export const onScroll = (fn: (s: ScrollState) => void) => {
 export const scrollState = () => state;
 export const stopScroll = () => lenis?.stop();
 export const startScroll = () => lenis?.start();
-export function resetScroll() {
-  if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
-  else scrollTo(0, 0);
-  state.y = 0;
-  state.velocity = 0;
-}
 export function scrollToTarget(target: string | HTMLElement | number, offset = -96) {
   if (lenis) lenis.scrollTo(target, { duration: 1.2, offset, easing: (t) => 1 - Math.pow(1 - t, 4) });
   else if (typeof target === 'number') scrollTo({ top: target });

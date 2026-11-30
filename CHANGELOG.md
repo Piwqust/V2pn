@@ -2,25 +2,43 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
-## Unreleased
+## 1.6.2
 
-Fixes for the moments when V2pn acts on its own: when a server cannot start or stops answering, and when a script or an AI assistant drives V2pn.
+Fixes for the moments when V2pn acts on its own — when a server cannot start or stops answering, and when a script or an AI assistant drives V2pn — along with security and reliability hardening across updates, Kill Switch, config filters, and the desktop app.
+
+<p align="center"><img src="docs/images/changelog/1.6.2-hero.png" width="800" alt="V2pn 1.6.2 highlights"></p>
 
 ### When a server fails
 
-- When the core cannot start, V2pn says why: a broken REALITY key, server settings the core cannot read, a missing rule list, a taken port or refused rights. For a server's own settings the card offers to update the subscription or to try another server. Before, it said the reason was unknown.
+<p align="center"><img src="docs/images/changelog/1.6.2-recovery.png" width="800" alt="When a server fails: named core failure reasons, subscription-scoped recovery and hidden servers excluded"></p>
+
+- When the core cannot start, V2pn drains its output completely even if it exits within 100 ms and says why: a broken REALITY key, server settings the core cannot read, a missing rule list, a taken port or refused rights. For a server's own settings the card offers to update the subscription, try another server, or copy diagnostics. Before, it said the reason was unknown.
 - Switching by itself stays within the server's own subscription. "Find a working server" looks there first, and when nothing there answers, it names the other subscription and asks before using its server. Servers your provider hides are never offered.
 
 ### Command line and AI assistants
 
+<p align="center"><img src="docs/images/changelog/1.6.2-cli.png" width="800" alt="v2pnctl and MCP: rollback on failed start, core_failed exit code, and Kill Switch disconnect guard"></p>
+
 - A change made with `--confirm-within` is now put back also when the core cannot start with it. Before, V2pn switched itself off, took that for your own change and stayed offline.
-- While such a change waits for its confirmation, V2pn does not switch servers by itself.
-- A change whose core does not start now answers as a failure (`core_failed`, exit code 1) with the reason, not "Switched".
+- While such a change waits for its confirmation, V2pn does not switch servers by itself, and once confirmation clears, it rechecks a failed server it had skipped.
+- A change whose core does not start now answers as a failure (`core_failed`, exit code 1) with the named `failureReason`, not "Switched".
+- Disconnecting while Kill Switch is active now requires `v2pnctl disconnect --confirm` (or `confirm: true` via MCP), returning exit code `2` with instructions otherwise.
+- Core launch arguments, proxy credentials, tokens, and IDs are scrubbed from diagnostics and logs.
 
 ### Subscriptions
 
 - A failed automatic update is tried again after 15 minutes, then after an hour, then at the usual interval. Before, it waited the whole interval and the list said "updated" as if it had worked.
 - In Russian, a subscription's line in the sidebar is no longer cut off.
+
+### Security and reliability
+
+<p align="center"><img src="docs/images/changelog/1.6.2-safety.png" width="800" alt="Security and reliability hardening: config filters, atomic Kill Switch, fail-closed updates and translations"></p>
+
+- Core config filters match JSON keys case-insensitively, reject duplicate or non-ASCII keys, and lock Clash/mihomo proxy and rule providers down to public HTTPS URLs under `./providers/`.
+- Kill Switch keeps port-in-use errors ahead of generic fallback, replaces Windows Filtering Platform app rules atomically in one transaction, narrows DHCP allowances to UDP ports 67/547, and serializes core and network watcher races.
+- Core, installer, and app updates fail closed on missing or invalid SHA-256 digests; shared manifest verification rejects downgrades, wrong architectures, and symlinks; Unix control sockets and signed partner catalog cache enforce `0600` permissions.
+- Exiting the app runs a unified shutdown coordinator with SQLite `VACUUM`, validates external links before opening them, and fixes onboarding, QR, and UAC race conditions.
+- V2pn's own UI strings are translated across 7 additional locales: `zh-Hans`, `zh-Hant`, `fa`, `fr`, `hu`, `id`, and `az`.
 
 ## 1.6.1
 

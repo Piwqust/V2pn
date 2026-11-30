@@ -845,6 +845,7 @@ public class CoreConfigSingboxServiceTests
     }
 
     [Test]
+<<<<<<< HEAD
     public async Task GenerateClientConfigContent_RoutingItemIPOnDemand_ShouldResolveBeforeRules()
     {
         // V2pn's Russian presets set IPOnDemand on the routing item while the global strategy stays AsIs;
@@ -856,12 +857,46 @@ public class CoreConfigSingboxServiceTests
         var context = CoreConfigTestFactory.CreateContext(config, node, ECoreType.sing_box);
         context.RoutingItem.DomainStrategy = Global.IPOnDemand;
         context.RoutingItem.RuleSet = """[{"outboundTag":"direct","ip":["10.0.0.0/8"]},{"outboundTag":"proxy","port":"0-65535"}]""";
+=======
+    public async Task GenerateClientConfigContent_CustomOutboundArray_ShouldReplaceWithOrderedOutbounds()
+    {
+        var config = CoreConfigTestFactory.CreateConfig(ECoreType.sing_box);
+        CoreConfigTestFactory.BindAppManagerConfig(config);
+
+        var customNode = CoreConfigTestFactory.CreateCustomOutboundNode(ECoreType.sing_box, "n-custom-array", "custom-array");
+        var customJsonContent = """
+        [
+          {
+            "type": "socks",
+            "server": "1.2.3.4",
+            "server_port": 1080
+          },
+          {
+            "type": "direct",
+            "tag": "custom-direct-hop"
+          }
+        ]
+        """;
+
+        var context = CoreConfigTestFactory.CreateContext(config, customNode, ECoreType.sing_box);
+        context.CustomOutboundContent[customNode.IndexId] = customJsonContent;
+>>>>>>> 5f868ef9 (V2pn: v2rayN 8.0.2 (22f6be67))
 
         var result = new CoreConfigSingboxService(context).GenerateClientConfigContent();
 
         await result.Success.Should().BeTrue().Because($"ret msg: {result.Msg}");
+<<<<<<< HEAD
         var cfg = JsonUtils.Deserialize<SingboxConfig>(result.Data!.ToString())!;
         await cfg.route.rules.Should().Contain(r => r.action == "resolve");
+=======
+        var generatedConfig = JsonNode.Parse(result.Data!.ToString()!)!;
+        var outbounds = generatedConfig["outbounds"]!.AsArray();
+        var proxyIndex = outbounds.Select((outbound, index) => new { outbound, index })
+            .First(entry => entry.outbound!["tag"]!.GetValue<string>() == Global.ProxyTag).index;
+        await outbounds[proxyIndex]!["type"]!.GetValue<string>().Should().BeEqualTo("socks");
+        await outbounds[proxyIndex + 1]!["type"]!.GetValue<string>().Should().BeEqualTo("direct");
+        await outbounds[proxyIndex + 1]!["tag"]!.GetValue<string>().Should().BeEqualTo("custom-direct-hop");
+>>>>>>> 5f868ef9 (V2pn: v2rayN 8.0.2 (22f6be67))
     }
 
     [Test]

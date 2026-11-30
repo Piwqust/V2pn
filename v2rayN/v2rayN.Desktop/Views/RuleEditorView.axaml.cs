@@ -109,6 +109,6 @@ public partial class RuleEditorView : ReactiveUserControl<RoutingRuleDetailsView
 
     private void linkRuleobjectDoc_Click(object? sender, RoutedEventArgs e)
     {
-        ProcUtils.ProcessStart("https://xtls.github.io/config/routing.html#ruleobject");
+        ExternalLink.Open("https://xtls.github.io/config/routing.html#ruleobject");
     }
 }

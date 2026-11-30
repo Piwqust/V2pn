@@ -3,7 +3,6 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Layout;
-using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
 using v2rayN.Desktop.ViewModels;
 
@@ -69,7 +68,7 @@ public sealed class AppearanceView : UserControl
         close.Content = closeIcon;
         ToolTip.SetTip(close, L.Close);
         AutomationProperties.SetName(close, L.CloseAppearance);
-        close.Click += (_, _) => DialogHost.Close(null);
+        close.Click += (_, _) => DesktopDialog.Close(this);
 
         var header = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new Thickness(28, 22, 18, 4) };
         header.Children.Add(new StackPanel

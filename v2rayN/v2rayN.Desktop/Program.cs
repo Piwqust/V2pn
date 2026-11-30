@@ -7,6 +7,7 @@ internal class Program
 {
     public static EventWaitHandle ProgramStarted;
     private static Mutex? _instanceMutex;
+    internal static string? LinuxInstanceName { get; private set; }
 
     // V2pn: started by the sign-in entry (Global.AutostartArg), not by the user.
     public static bool StartedAtSignIn { get; private set; }
@@ -32,7 +33,7 @@ internal class Program
 
         if (OnStartup(args) == false)
         {
-            Environment.Exit(0);
+            Environment.Exit(Environment.ExitCode);
             return;
         }
 
@@ -68,10 +69,20 @@ internal class Program
         {
             // Keep the named mutex alive for the process lifetime. Discarding the handle lets
             // the runtime finalize it, so the next launch sees no running instance.
-            _instanceMutex = new Mutex(true, InstanceName(), out var bOnlyOneInstance);
+            var instanceName = InstanceName();
+            _instanceMutex = new Mutex(true, instanceName, out var bOnlyOneInstance);
             if (!bOnlyOneInstance)
             {
+                if (OperatingSystem.IsLinux() && !(Args ?? []).Any(t => t == Global.TrayArg || t == Global.AutostartArg)
+                    && !LinuxActivation.ForwardAsync(instanceName, Args).GetAwaiter().GetResult())
+                {
+                    Environment.ExitCode = 1;
+                }
                 return false;
+            }
+            if (OperatingSystem.IsLinux())
+            {
+                LinuxInstanceName = instanceName;
             }
         }
 

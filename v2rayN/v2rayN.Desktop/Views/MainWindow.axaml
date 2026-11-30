@@ -217,10 +217,8 @@
                             DockPanel.Dock="Top">
                             <TextBox
                                 x:Name="txtSearch"
-                                AutomationProperties.AcceleratorKey="Ctrl+F"
                                 AutomationProperties.Name="{x:Static loc:L.SearchServers}"
                                 Classes="search"
-                                ToolTip.Tip="Ctrl+F"
                                 PlaceholderText="{x:Static loc:L.SearchServers}">
                                 <TextBox.InnerLeftContent>
                                     <PathIcon
@@ -281,19 +279,19 @@
                             DockPanel.Dock="Top"
                             SelectedIndex="0"
                             Theme="{StaticResource V2Segmented}">
-                            <ListBoxItem AutomationProperties.AcceleratorKey="Ctrl+1" AutomationProperties.Name="{x:Static loc:L.TabHome}" ToolTip.Tip="Ctrl+1">
+                            <ListBoxItem AutomationProperties.Name="{x:Static loc:L.TabHome}">
                                 <StackPanel Spacing="3">
                                     <PathIcon Classes="i16" HorizontalAlignment="Center" Data="{StaticResource SemiIconHome}" />
                                     <TextBlock HorizontalAlignment="Center" Text="{x:Static loc:L.TabHome}" />
                                 </StackPanel>
                             </ListBoxItem>
-                            <ListBoxItem AutomationProperties.AcceleratorKey="Ctrl+2" AutomationProperties.Name="{x:Static loc:L.TabCountries}" ToolTip.Tip="Ctrl+2">
+                            <ListBoxItem AutomationProperties.Name="{x:Static loc:L.TabCountries}">
                                 <StackPanel Spacing="3">
                                     <PathIcon Classes="i16" HorizontalAlignment="Center" Data="{StaticResource SemiIconGlobeStroke}" />
                                     <TextBlock HorizontalAlignment="Center" Text="{x:Static loc:L.TabCountries}" />
                                 </StackPanel>
                             </ListBoxItem>
-                            <ListBoxItem AutomationProperties.AcceleratorKey="Ctrl+3" AutomationProperties.Name="{x:Static loc:L.TabSubscriptions}" ToolTip.Tip="Ctrl+3">
+                            <ListBoxItem AutomationProperties.Name="{x:Static loc:L.TabSubscriptions}">
                                 <StackPanel Spacing="3">
                                     <PathIcon Classes="i16" HorizontalAlignment="Center" Data="{StaticResource SemiIconFolderStroked}" />
                                     <TextBlock HorizontalAlignment="Center" Text="{x:Static loc:L.TabSubscriptions}" />

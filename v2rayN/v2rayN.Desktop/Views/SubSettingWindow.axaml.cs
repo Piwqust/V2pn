@@ -1,4 +1,3 @@
-using DialogHostAvalonia;
 using v2rayN.Desktop.Base;
 using v2rayN.Desktop.Common;
 using v2rayN.Desktop.Converters;
@@ -38,7 +37,7 @@ public partial class SubSettingWindow : WindowBase<SubSettingViewModel>
             {
                 if (interaction.Input.IsNotEmpty())
                 {
-                    await DialogHost.Show(new QrcodeView(interaction.Input), "dialogHostSub");
+                    await DesktopDialog.ShowAsync(this, new QrcodeView(interaction.Input));
                 }
                 interaction.SetOutput(RxVoid.Default);
             }).DisposeWith(disposables);

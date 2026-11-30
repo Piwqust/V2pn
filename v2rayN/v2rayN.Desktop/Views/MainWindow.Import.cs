@@ -473,7 +473,7 @@ public partial class MainWindow
                 ShowToast(ToastKind.Error, L.ImportRestartFailed);
                 return;
             }
-            await AppManager.Instance.AppExitAsync(true);
+            await RequestQuitAsync();
         }
         catch (Exception ex)
         {

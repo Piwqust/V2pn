@@ -96,12 +96,12 @@ public partial class MainWindow
             MacMenus.Separator(),
             MacMenus.Item(L.MacMainWindow, () => ShowHideWindow(true), new KeyGesture(Key.D0, MacMenus.Cmd)))));
         bar.Items.Add(MacMenus.Submenu(L.MacHelp, MacMenus.Menu(
-            MacMenus.Item(L.MacDocs, () => ProcUtils.ProcessStart(V2pnInfo.DocsUrl)),
-            MacMenus.Item(L.HelpSite, () => ProcUtils.ProcessStart(V2pnInfo.SiteUrl)),
-            MacMenus.Item(L.MacWhatsNew, () => ProcUtils.ProcessStart(V2pnInfo.ReleasesUrl)),
+            MacMenus.Item(L.MacDocs, () => ExternalLink.Open(V2pnInfo.DocsUrl)),
+            MacMenus.Item(L.HelpSite, () => ExternalLink.Open(V2pnInfo.SiteUrl)),
+            MacMenus.Item(L.MacWhatsNew, () => ExternalLink.Open(V2pnInfo.ReleasesUrl)),
             MacMenus.Separator(),
             MacMenus.Item(L.DiagMenu, () => MacInWindow(ShowDiagnosticsAsync)),
-            MacMenus.Item(L.HelpReport, () => ProcUtils.ProcessStart($"{V2pnInfo.RepoUrl}/issues")))));
+            MacMenus.Item(L.HelpReport, () => ExternalLink.Open($"{V2pnInfo.RepoUrl}/issues")))));
         NativeMenu.SetMenu(this, bar);
         FillMacConnectionMenu();
     }
@@ -579,14 +579,7 @@ public partial class MainWindow
         return MacMenus.Menu([.. items]);
     }
 
-    /// <summary>⌘Q and the status item's Quit: the same quit the Dock asks for, which stops the core first (OnClosing).</summary>
-    private static void MacQuit()
-    {
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            desktop.TryShutdown();
-        }
-    }
+    private void MacQuit() => _ = RequestQuitAsync();
 
     #endregion The menus
 

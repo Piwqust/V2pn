@@ -52,13 +52,24 @@ public partial class App : Application
 
         AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
         TaskScheduler.UnobservedTaskException += TaskScheduler_UnobservedTaskException;
-        // V2pn: an exception in a click, timer or "async void" handler used to close the whole app and
-        // leave Windows pointing at a proxy nobody serves. Log it and keep running.
-        Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
+        var uptime = System.Diagnostics.Stopwatch.StartNew();
+        var errors = new UiErrorBurst();
+        // A one-off UI failure can be reported in place. A failing render can throw again on every frame.
+        Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
-            Logging.SaveLog("Dispatcher_UnhandledException", e.Exception);
             e.Handled = true;
-            // Said on screen too: a failed click used to leave only a line in the log.
+            var (notify, quit, repeated) = errors.Record(e.Exception, uptime.Elapsed);
+            if (quit)
+            {
+                Logging.SaveLog($"Dispatcher exception burst (last error repeated {repeated} times)", e.Exception);
+                Dispatcher.UIThread.Post(() => _ = QuitAfterUiErrorsAsync(), DispatcherPriority.Send);
+                return;
+            }
+            if (!notify)
+            {
+                return;
+            }
+            Logging.SaveLog("Dispatcher_UnhandledException", e.Exception);
             try
             {
                 TrayWindow?.ShowUnexpectedError(e.Exception);
@@ -68,6 +79,29 @@ public partial class App : Application
                 Logging.SaveLog("Dispatcher_UnhandledException toast", ex);
             }
         };
+    }
+
+    private async Task QuitAfterUiErrorsAsync()
+    {
+        if (TrayWindow is { } window)
+        {
+            await window.RequestQuitAsync();
+        }
+        else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            try
+            {
+                await AppManager.Instance.AppExitAsync(false).WaitAsync(TimeSpan.FromSeconds(10));
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog(nameof(QuitAfterUiErrorsAsync), ex);
+            }
+            finally
+            {
+                desktop.Shutdown();
+            }
+        }
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -200,11 +234,9 @@ public partial class App : Application
             return;
         }
 
-        var isMiniaturized = MacAppUtils.IsWindowMiniaturized(mainWindow);
-
         Dispatcher.UIThread.Post(() =>
         {
-            if (isMiniaturized)
+            if (MacAppUtils.IsWindowMiniaturized(mainWindow))
             {
                 RestoreMacOSAccessoryPolicyAfterMiniaturize(mainWindow);
                 mainWindow.ShowHideWindow(true);
@@ -352,8 +384,10 @@ public partial class App : Application
 
     private async void MenuExit_Click(object? sender, EventArgs e)
     {
-        await AppManager.Instance.AppExitAsync(false);
-        AppManager.Instance.Shutdown(true);
+        if (TrayWindow is { } window)
+        {
+            await window.RequestQuitAsync();
+        }
     }
 
     #endregion App Event

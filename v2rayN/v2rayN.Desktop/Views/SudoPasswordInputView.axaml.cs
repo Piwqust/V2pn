@@ -1,5 +1,5 @@
 using CliWrap.Buffered;
-using DialogHostAvalonia;
+using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
 
@@ -13,10 +13,7 @@ public partial class SudoPasswordInputView : UserControl
 
         btnSave.Click += async (_, _) => await SavePasswordAsync();
 
-        btnCancel.Click += (_, _) =>
-        {
-            DialogHost.Close(null);
-        };
+        btnCancel.Click += (_, _) => DesktopDialog.Close(this);
     }
 
     private async Task SavePasswordAsync()
@@ -36,10 +33,7 @@ public partial class SudoPasswordInputView : UserControl
             if (await CheckSudoPasswordAsync(password))
             {
                 // Password verification successful, return password and close dialog
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    DialogHost.Close(null, password);
-                });
+                await Dispatcher.UIThread.InvokeAsync(() => DesktopDialog.Close(this, password));
             }
             else
             {

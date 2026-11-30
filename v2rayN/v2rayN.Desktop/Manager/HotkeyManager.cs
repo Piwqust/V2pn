@@ -12,41 +12,44 @@ public sealed class HotkeyManager
     [SupportedOSPlatform("windows")]
     private GlobalHotKeys.HotKeyManager? _hotKeyManager;
 
-    private Config? _config;
-
-    private event Action<EGlobalHotkey>? _updateFunc;
+    private Action<EGlobalHotkey>? _updateFunc;
 
     public bool IsPause { get; set; } = false;
 
     [SupportedOSPlatform("windows")]
     public void Init(Config config, Action<EGlobalHotkey> updateFunc)
     {
-        _config = config;
+        Dispose();
         _updateFunc = updateFunc;
-
-        Register();
+        Register(config);
     }
 
     public void Dispose()
     {
-        if (!Utils.IsWindows())
+        if (!OperatingSystem.IsWindows())
         {
             return;
         }
-        _hotKeyManager?.Dispose();
+        if (_hotKeyManager is { } manager)
+        {
+            manager.HotKeyPressed -= OnNext;
+            manager.Dispose();
+            _hotKeyManager = null;
+        }
+        _hotkeyTriggerDic.Clear();
+        _updateFunc = null;
     }
 
     [SupportedOSPlatform("windows")]
-    private void Register()
+    private void Register(Config config)
     {
-        if (_config.GlobalHotkeys.Any(t => t.KeyCode > 0) == false)
+        if (config.GlobalHotkeys.Any(t => t.KeyCode > 0) == false)
         {
             return;
         }
-        _hotKeyManager ??= new GlobalHotKeys.HotKeyManager();
-        _hotkeyTriggerDic.Clear();
+        var manager = _hotKeyManager = new GlobalHotKeys.HotKeyManager();
 
-        foreach (var item in _config.GlobalHotkeys)
+        foreach (var item in config.GlobalHotkeys)
         {
             if (item.KeyCode is null or 0)
             {
@@ -68,14 +71,14 @@ public sealed class HotkeyManager
                 modifiers |= Modifiers.Alt;
             }
 
-            var result = _hotKeyManager?.Register((VirtualKeyCode)vKey, modifiers);
-            if (result?.IsSuccessful == true)
+            var result = manager.Register((VirtualKeyCode)vKey, modifiers);
+            if (result.IsSuccessful)
             {
                 _hotkeyTriggerDic.Add(result.Id, item.EGlobalHotkey);
             }
         }
 
-        _hotKeyManager.HotKeyPressed += OnNext;
+        manager.HotKeyPressed += OnNext;
     }
 
     private void OnNext(HotKey key)

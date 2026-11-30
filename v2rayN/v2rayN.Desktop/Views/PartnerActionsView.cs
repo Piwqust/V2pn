@@ -1,6 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Layout;
-using DialogHostAvalonia;
+using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
 
@@ -103,7 +103,7 @@ public sealed class PartnerCardView : UserControl
         MinWidth = 280;
         var close = new Button { Content = L.CardClose, IsDefault = true, IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right };
         close.Bind(ThemeProperty, close.GetResourceObservable("V2Button"));
-        close.Click += (_, _) => DialogHost.Close(null);
+        close.Click += (_, _) => DesktopDialog.Close(this);
         var stack = new StackPanel { Margin = new Thickness(24, 20, 24, 18), Spacing = 10 };
         stack.Children.Add(new TextBlock { Classes = { "srowhint" }, Text = from, Margin = new Thickness(0) });
         if (title.IsNotEmpty())

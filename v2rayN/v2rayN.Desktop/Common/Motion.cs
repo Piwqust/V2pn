@@ -6,6 +6,7 @@ using Avalonia.Controls.Notifications;
 using Avalonia.Controls.Primitives;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media.Transformation;
+using Avalonia.VisualTree;
 
 namespace v2rayN.Desktop.Common;
 
@@ -125,7 +126,7 @@ internal static class Motion
     }
 
     /// <summary>Quick fade out (exits are quieter and ~25% faster than entrances).</summary>
-    public static Task Exit(Visual target, double dx = 0, double dy = 0, int ms = 160)
+    public static Task Exit(Visual target, double dx = 0, double dy = 0, int ms = 160, CancellationToken cancellation = default)
     {
         if (!Enabled)
         {
@@ -153,7 +154,7 @@ internal static class Motion
             FillMode = FillMode.None,
             Children = { from, to },
         };
-        return animation.RunAsync(target);
+        return animation.RunAsync(target, cancellation);
     }
 
     private static bool DetectEnabled()
@@ -202,6 +203,7 @@ internal static class SegmentThumb
 
     // Per list: set by keyboard input (or SnapNext), cleared by a pointer press.
     private static readonly ConditionalWeakTable<ListBox, StrongBox<bool>> Instant = new();
+    private static readonly ConditionalWeakTable<ListBox, Action> Untrack = new();
 
     // Placed thumbs, so a change of the motion setting reaches the ones already on screen.
     private static readonly List<WeakReference<Border>> Thumbs = [];
@@ -215,9 +217,14 @@ internal static class SegmentThumb
         _installed = true;
         TemplatedControl.TemplateAppliedEvent.AddClassHandler<ListBox>((list, e) =>
         {
+            if (Untrack.TryGetValue(list, out var untrack))
+            {
+                untrack();
+                Untrack.Remove(list);
+            }
             if (e.NameScope.Find<Border>("PART_Thumb") is { } thumb)
             {
-                Track(list, thumb);
+                Untrack.Add(list, Track(list, thumb));
             }
         });
     }
@@ -246,12 +253,17 @@ internal static class SegmentThumb
         new TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(180), Easing = Motion.InOut },
     ];
 
-    private static void Track(ListBox list, Border thumb)
+    private static Action Track(ListBox list, Border thumb)
     {
         var placed = false;
+        var tracking = true;
         var instant = InstantFlag(list);
         void Update(bool snap)
         {
+            if (!tracking)
+            {
+                return;
+            }
             if (list.SelectedIndex < 0 || list.ContainerFromIndex(list.SelectedIndex) is not ListBoxItem item
                 || item.Bounds.Width <= 0 || thumb.Parent is not Visual host)
             {
@@ -278,7 +290,7 @@ internal static class SegmentThumb
                 // Back on after this change has been drawn, so the next mouse click slides again.
                 Dispatcher.UIThread.Post(() =>
                 {
-                    if (Motion.Enabled)
+                    if (tracking && Motion.Enabled)
                     {
                         thumb.Transitions = Slide();
                     }
@@ -296,7 +308,7 @@ internal static class SegmentThumb
                 {
                     Dispatcher.UIThread.Post(() =>
                     {
-                        if (Motion.Enabled)
+                        if (tracking && Motion.Enabled)
                         {
                             thumb.Transitions = Slide();
                         }
@@ -309,7 +321,7 @@ internal static class SegmentThumb
         var watching = false;
         Action reshape = () => Dispatcher.UIThread.Post(() =>
         {
-            if (list.SelectedIndex >= 0 && list.ContainerFromIndex(list.SelectedIndex) is ListBoxItem item)
+            if (watching && list.SelectedIndex >= 0 && list.ContainerFromIndex(list.SelectedIndex) is ListBoxItem item)
             {
                 thumb.CornerRadius = item.CornerRadius;
             }
@@ -329,21 +341,42 @@ internal static class SegmentThumb
                 }
             }
         }
-        list.AttachedToVisualTree += (_, _) => Watch(true);
-        list.DetachedFromVisualTree += (_, _) => Watch(false);
-        Watch(true);
-
-        list.AddHandler(InputElement.KeyDownEvent, (_, _) => instant.Value = true, RoutingStrategies.Tunnel, handledEventsToo: true);
-        list.AddHandler(InputElement.PointerPressedEvent, (_, _) => instant.Value = false, RoutingStrategies.Tunnel, handledEventsToo: true);
-        list.SelectionChanged += (_, _) => Dispatcher.UIThread.Post(() => Update(snap: false), DispatcherPriority.Render);
-        list.SizeChanged += (_, _) => Update(snap: true);
-        list.LayoutUpdated += (_, _) =>
+        void OnAttached(object? sender, VisualTreeAttachmentEventArgs args) => Watch(true);
+        void OnDetached(object? sender, VisualTreeAttachmentEventArgs args) => Watch(false);
+        void OnKeyDown(object? sender, KeyEventArgs args) => instant.Value = true;
+        void OnPointerPressed(object? sender, PointerPressedEventArgs args) => instant.Value = false;
+        void OnSelectionChanged(object? sender, SelectionChangedEventArgs args) =>
+            Dispatcher.UIThread.Post(() => Update(snap: false), DispatcherPriority.Render);
+        void OnSizeChanged(object? sender, SizeChangedEventArgs args) => Update(snap: true);
+        void OnLayoutUpdated(object? sender, EventArgs args)
         {
             if (!placed)
             {
                 Update(snap: false);
             }
-        };
+        }
+        list.AttachedToVisualTree += OnAttached;
+        list.DetachedFromVisualTree += OnDetached;
+        Watch(list.IsAttachedToVisualTree());
+        list.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+        list.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        list.SelectionChanged += OnSelectionChanged;
+        list.SizeChanged += OnSizeChanged;
+        list.LayoutUpdated += OnLayoutUpdated;
         Dispatcher.UIThread.Post(() => Update(snap: false), DispatcherPriority.Loaded);
+
+        return () =>
+        {
+            tracking = false;
+            Watch(false);
+            list.AttachedToVisualTree -= OnAttached;
+            list.DetachedFromVisualTree -= OnDetached;
+            list.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
+            list.RemoveHandler(InputElement.PointerPressedEvent, OnPointerPressed);
+            list.SelectionChanged -= OnSelectionChanged;
+            list.SizeChanged -= OnSizeChanged;
+            list.LayoutUpdated -= OnLayoutUpdated;
+            Thumbs.RemoveAll(w => !w.TryGetTarget(out var old) || old == thumb);
+        };
     }
 }

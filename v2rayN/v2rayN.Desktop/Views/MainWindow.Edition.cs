@@ -95,7 +95,7 @@ public partial class MainWindow
 
     private void BuildLook(V2pnPartner? partner, bool dark)
     {
-        void Open(string url) => ProcUtils.ProcessStart(url);
+        void Open(string url) => ExternalLink.Open(url);
         if (partner == null)
         {
             _partnerCard = null;

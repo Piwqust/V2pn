@@ -1,7 +1,7 @@
+using v2rayN.Desktop.Common;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Layout;
-using DialogHostAvalonia;
 using v2rayN.Desktop.Views.EditionLooks;
 
 namespace v2rayN.Desktop.Views;
@@ -54,8 +54,10 @@ public sealed class PartnerLoginView : UserControl
 
     private void Stop()
     {
-        _run?.Cancel();
+        var run = _run;
         _run = null;
+        _session = null;
+        run?.Cancel();
         _clock.Stop();
     }
 
@@ -93,7 +95,7 @@ public sealed class PartnerLoginView : UserControl
         }
         var cancel = FooterButton(L.LoginCancel, accent: false);
         cancel.IsCancel = true;
-        cancel.Click += (_, _) => DialogHost.Close(null);
+        cancel.Click += (_, _) => DesktopDialog.Close(this);
         _body.Content = Frame(
             new StackPanel
             {
@@ -117,14 +119,14 @@ public sealed class PartnerLoginView : UserControl
     {
         Stop();
         _partner = partner;
-        _session = null;
-        var run = _run = new CancellationTokenSource();
         _body.Content = Frame(Header(partner), Busy(string.Format(L.LoginGetting, partner.Name)), Footer(CancelButton()));
-        _ = RunAsync(partner, run);
+        _ = RunAsync(partner);
     }
 
-    private async Task RunAsync(V2pnPartner partner, CancellationTokenSource run)
+    private async Task RunAsync(V2pnPartner partner)
     {
+        using var run = new CancellationTokenSource();
+        _run = run;
         try
         {
             var (code, problem) = await Task.Run(() => V2pnPartnerLogin.StartAsync(partner, run.Token), run.Token);
@@ -178,7 +180,17 @@ public sealed class PartnerLoginView : UserControl
         catch (Exception ex)
         {
             Logging.SaveLog(nameof(PartnerLoginView), ex);
-            ShowEnd(partner, string.Format(L.LoginMalformed, partner.Name));
+            if (!run.IsCancellationRequested)
+            {
+                ShowEnd(partner, string.Format(L.LoginMalformed, partner.Name));
+            }
+        }
+        finally
+        {
+            if (_run == run)
+            {
+                _run = null;
+            }
         }
     }
 
@@ -233,7 +245,7 @@ public sealed class PartnerLoginView : UserControl
             open.HorizontalAlignment = HorizontalAlignment.Center;
             open.MinWidth = 200;
             var url = code.Url;
-            open.Click += (_, _) => ProcUtils.ProcessStart(url);
+            open.Click += (_, _) => ExternalLink.Open(url);
             parts.Add(open);
         }
 
@@ -368,7 +380,7 @@ public sealed class PartnerLoginView : UserControl
         cancel.Click += (_, _) =>
         {
             Stop();
-            DialogHost.Close(null);
+            DesktopDialog.Close(this);
         };
         return cancel;
     }

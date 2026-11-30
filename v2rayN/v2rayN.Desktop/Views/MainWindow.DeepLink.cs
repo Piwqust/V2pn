@@ -17,6 +17,24 @@ public partial class MainWindow
     private async Task HandleStartupLinkAsync()
     {
         _linksReady = true;
+        if (OperatingSystem.IsLinux() && !_controlStopped && Program.LinuxInstanceName is { } instanceName)
+        {
+            _linuxActivation ??= LinuxActivation.Start(instanceName, link => Dispatcher.UIThread.Post(() =>
+            {
+                if (_controlStopped)
+                {
+                    return;
+                }
+                if (link == null)
+                {
+                    ShowHideWindow(true);
+                }
+                else
+                {
+                    QueueAddLink(link);
+                }
+            }, DispatcherPriority.Background));
+        }
         var link = Program.StartupLink ?? _queuedLink;
         _queuedLink = null;
         if (link != null)

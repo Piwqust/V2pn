@@ -92,7 +92,7 @@ public partial class TrayPanel : UserControl
         };
         btnSettings.Click += (_, _) => Leave(m => m.TrayOpenSettings());
         btnOpenWide.Click += (_, _) => Leave(m => m.ShowHideWindow(true));
-        btnQuit.Click += (_, _) => Leave(static m => { _ = MainWindow.TrayQuitAsync(); });
+        btnQuit.Click += (_, _) => Leave(static m => { _ = m.RequestQuitAsync(); });
 
         KeyDown += (_, e) =>
         {
@@ -180,7 +180,7 @@ public partial class TrayPanel : UserControl
             btnConnect.Classes.Set("disconnect", v.Connected);
             btnConnect.Classes.Set("safe", v.Connected && v.Kind == "safe");
             btnConnect.Classes.Set("warn", v.Connected && v.Kind == "warn");
-            btnConnect.IsEnabled = v.HasServers;
+            btnConnect.IsEnabled = v.HasServers || v.Connected;
 
             FillServers(v);
 

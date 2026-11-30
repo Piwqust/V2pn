@@ -1,7 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
-using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
@@ -44,7 +43,7 @@ public sealed class AppRulesView : UserControl
         chooseFile.Click += async (_, _) => await ChooseFileAsync();
         var close = Button(L.Close, accent: false);
         close.Classes.Add("ghost");
-        close.Click += (_, _) => DialogHost.Close(null);
+        close.Click += (_, _) => DesktopDialog.Close(this);
 
         _listPage = new StackPanel
         {

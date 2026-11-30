@@ -1,6 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Layout;
-using DialogHostAvalonia;
+using Avalonia.VisualTree;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
@@ -34,7 +34,7 @@ public sealed class BypassView : UserControl
 
         var close = IconButton("SemiIconClose", L.Close);
         close.VerticalAlignment = VerticalAlignment.Top;
-        close.Click += (_, _) => DialogHost.Close(null);
+        close.Click += (_, _) => DesktopDialog.Close(this);
         var header = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new Thickness(28, 22, 18, 4) };
         header.Children.Add(new TextBlock { Classes = { "spagetitle" }, Text = L.BypassTitle });
         Grid.SetColumn(close, 1);
@@ -69,7 +69,8 @@ public sealed class BypassView : UserControl
     private async Task CheckAsync()
     {
         _work?.Cancel();
-        var cts = _work = new CancellationTokenSource();
+        using var cts = new CancellationTokenSource();
+        _work = cts;
         _retry.IsEnabled = false;
         var steps = new TextBlock { Classes = { "muted" }, Text = L.BypassChecking, VerticalAlignment = VerticalAlignment.Center };
         _body.Children.Clear();
@@ -89,7 +90,7 @@ public sealed class BypassView : UserControl
             {
                 return;
             }
-            await ShowAsync(report);
+            await ShowAsync(report, cts.Token);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
@@ -97,21 +98,27 @@ public sealed class BypassView : UserControl
         catch (Exception ex)
         {
             Logging.SaveLog(nameof(BypassView), ex);
-            _body.Children.Clear();
-            _body.Children.Add(new TextBlock { Text = L.VerdictUnknownText, TextWrapping = TextWrapping.Wrap });
+            if (!cts.IsCancellationRequested)
+            {
+                _body.Children.Clear();
+                _body.Children.Add(new TextBlock { Text = L.VerdictUnknownText, TextWrapping = TextWrapping.Wrap });
+            }
         }
         finally
         {
             if (_work == cts)
             {
+                _work = null;
                 _retry.IsEnabled = true;
             }
         }
     }
 
-    private async Task ShowAsync(V2pnBlockReport report)
+    private async Task ShowAsync(V2pnBlockReport report, CancellationToken cancellation)
     {
         var server = await ConfigTextHandler.GetDefaultServer();
+        var way = await _vm.BypassWayForServerAsync();
+        cancellation.ThrowIfCancellationRequested();
         var connected = report.ProxySmall != null;
         _body.Children.Clear();
 
@@ -131,7 +138,7 @@ public sealed class BypassView : UserControl
         }
         _body.Children.Add(new Border { Classes = { "sgroupcard" }, Padding = new Thickness(16, 12), Child = verdict });
 
-        if (await _vm.BypassWayForServerAsync() is { } way)
+        if (way != null)
         {
             _body.Children.Add(new TextBlock { Classes = { "srowhint" }, Text = string.Format(L.BypassWayNow, L.BypassWayName(way.Id)), TextWrapping = TextWrapping.Wrap });
         }
@@ -229,12 +236,16 @@ public sealed class BypassView : UserControl
         button.Content = L.BypassTuneStop;
         using var progress = _vm.WhenAnyValue(v => v.BypassTune).Subscribe(p =>
         {
-            if (p != null)
+            if (p != null && this.IsAttachedToVisualTree())
             {
                 SetStatus(string.Format(L.BypassTuning, L.BypassWayName(p.Variant?.Id), p.Index, p.Count));
             }
         });
         var outcome = await _vm.TuneBypassAsync(manual: true);
+        if (!this.IsAttachedToVisualTree())
+        {
+            return;
+        }
         SetStatus(outcome switch
         {
             null => L.BypassNothingToTry,
@@ -255,11 +266,15 @@ public sealed class BypassView : UserControl
 
     private async Task UseRussianAsync(Button button)
     {
+        _work?.Cancel();
+        using var cts = new CancellationTokenSource();
+        _work = cts;
         button.IsEnabled = false;
         try
         {
             var current = ConfigTextHandler.Config.IndexId;
             var all = await ConfigDbQuery.ProfileItems(string.Empty) ?? [];
+            cts.Token.ThrowIfCancellationRequested();
             var entries = all.Where(p => p.IndexId != current && !p.ConfigType.IsGroupType() && !HiddenByPartner(p)
                 && V2pnRussianEntry.LooksLikeEntry(p, _country(p))).ToList();
             if (entries.Count == 0)
@@ -268,22 +283,28 @@ public sealed class BypassView : UserControl
                 return;
             }
             SetStatus(L.BypassRussianTesting);
-            _work?.Cancel();
-            var cts = _work = new CancellationTokenSource();
             var best = await _fastest(entries, cts.Token);
+            cts.Token.ThrowIfCancellationRequested();
             if (best == null)
             {
                 SetStatus(L.BypassRussianNoneAnswered);
                 return;
             }
             await _select(best.IndexId);
-            SetStatus(string.Format(L.BypassRussianConnected, CountryResolver.ServerName(best)));
+            if (!cts.IsCancellationRequested)
+            {
+                SetStatus(string.Format(L.BypassRussianConnected, CountryResolver.ServerName(best)));
+            }
         }
         catch (OperationCanceledException)
         {
         }
         finally
         {
+            if (_work == cts)
+            {
+                _work = null;
+            }
             button.IsEnabled = true;
         }
     }

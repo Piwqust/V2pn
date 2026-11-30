@@ -118,10 +118,4 @@ public partial class MainWindow
         ShowHideWindow(true);
         ViewModel?.OptionSettingCmd.Execute().Subscribe();
     }
-
-    internal static async Task TrayQuitAsync()
-    {
-        await AppManager.Instance.AppExitAsync(false);
-        AppManager.Instance.Shutdown(true);
-    }
 }

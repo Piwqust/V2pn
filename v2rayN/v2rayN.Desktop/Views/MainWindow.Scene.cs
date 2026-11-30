@@ -178,7 +178,7 @@ public partial class MainWindow : IEditionActions
         }
     }
 
-    void IEditionActions.Open(string url) => ProcUtils.ProcessStart(url);
+    void IEditionActions.Open(string url) => ExternalLink.Open(url);
 
     void IEditionActions.ShowPlain()
     {

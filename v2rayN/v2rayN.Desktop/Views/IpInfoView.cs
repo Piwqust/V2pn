@@ -1,6 +1,5 @@
 using Avalonia.Automation;
 using Avalonia.Layout;
-using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
@@ -14,15 +13,17 @@ public sealed class IpInfoView : UserControl
     private readonly ContentControl _body = new();
     private readonly TextBlock _hint = new() { Classes = { "spagehint" } };
     private readonly Button _refresh;
+    private readonly Func<bool, CancellationToken, Task<V2pnIpLookup.Report>> _lookUp;
     private CancellationTokenSource? _lookup;
 
-    public IpInfoView()
+    internal IpInfoView(Func<bool, CancellationToken, Task<V2pnIpLookup.Report>> lookUp)
     {
+        _lookUp = lookUp;
         Width = 600;
 
         var close = IconButton("SemiIconClose", L.Close);
         close.VerticalAlignment = VerticalAlignment.Top;
-        close.Click += (_, _) => DialogHost.Close(null);
+        close.Click += (_, _) => DesktopDialog.Close(this);
 
         var header = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new Thickness(28, 22, 18, 4) };
         header.Children.Add(new StackPanel
@@ -37,7 +38,7 @@ public sealed class IpInfoView : UserControl
         _refresh.Click += (_, _) => _ = LoadAsync();
         var browser = TextButton(L.IpOpenBrowser, "SemiIconExternalOpenStroked");
         ToolTip.SetTip(browser, L.IpOpenBrowserTip);
-        browser.Click += (_, _) => ProcUtils.ProcessStart(V2pnIpLookup.BrowserUrl);
+        browser.Click += (_, _) => ExternalLink.Open(V2pnIpLookup.BrowserUrl);
         var footer = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -67,7 +68,8 @@ public sealed class IpInfoView : UserControl
     private async Task LoadAsync()
     {
         _lookup?.Cancel();
-        var cts = _lookup = new CancellationTokenSource();
+        using var cts = new CancellationTokenSource();
+        _lookup = cts;
         _refresh.IsEnabled = false;
         _hint.Text = string.Empty;
         _body.Content = Loading();
@@ -76,7 +78,7 @@ public sealed class IpInfoView : UserControl
             // In VPN mode a request "past V2pn" still enters the tunnel and would show the VPN address
             // as the person's own.
             var askDirect = !ConfigTextHandler.Config.TunModeItem.EnableTun;
-            var report = await Task.Run(() => V2pnIpLookup.LookUpAsync(askDirect, cts.Token), cts.Token);
+            var report = await _lookUp(askDirect, cts.Token);
             if (cts.IsCancellationRequested)
             {
                 return;
@@ -90,12 +92,16 @@ public sealed class IpInfoView : UserControl
         catch (Exception ex)
         {
             Logging.SaveLog(nameof(IpInfoView), ex);
-            _body.Content = Failed();
+            if (!cts.IsCancellationRequested)
+            {
+                _body.Content = Failed();
+            }
         }
         finally
         {
             if (_lookup == cts)
             {
+                _lookup = null;
                 _refresh.IsEnabled = true;
             }
         }
@@ -362,7 +368,7 @@ public sealed class IpInfoView : UserControl
         };
         link.Bind(ThemeProperty, link.GetResourceObservable("V2Button"));
         ToolTip.SetTip(link, L.IpCoordinatesTip);
-        link.Click += (_, _) => ProcUtils.ProcessStart(string.Create(CultureInfo.InvariantCulture,
+        link.Click += (_, _) => ExternalLink.Open(string.Create(CultureInfo.InvariantCulture,
             $"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=10/{lat}/{lon}"));
         var row = RowOf(L.IpCoordinates, link);
         // The button's own padding would push its text off the column the other values end on.

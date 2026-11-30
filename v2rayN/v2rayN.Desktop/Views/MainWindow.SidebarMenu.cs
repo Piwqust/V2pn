@@ -1,4 +1,3 @@
-using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
 using v2rayN.Desktop.ViewModels;
 
@@ -181,7 +180,7 @@ public partial class MainWindow
         ]));
         items.Add(new Separator());
         items.Add(new MenuItem { Header = L.SbDragHint, IsEnabled = false });
-        items.Add(Item(L.SbAllAppearance, async () => await DialogHost.Show(new AppearanceView(_themeSettings)), "SemiIconColorPalette"));
+        items.Add(Item(L.SbAllAppearance, () => ShowRoomyDialogAsync(new AppearanceView(_themeSettings)), "SemiIconColorPalette"));
         items.Add(Item(L.SbReset, () => { Look(s => s.ResetSidebar()); return Task.CompletedTask; }, "SemiIconHistory"));
         return items;
     }

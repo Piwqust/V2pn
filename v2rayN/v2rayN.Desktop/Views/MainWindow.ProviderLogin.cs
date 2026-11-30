@@ -1,7 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Layout;
 using Avalonia.Styling;
-using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
 using v2rayN.Desktop.ViewModels;
 
@@ -75,7 +74,7 @@ public partial class MainWindow
     /// </summary>
     internal async void OpenProviderLogin(string? partnerId = null)
     {
-        if (_loginOpen)
+        if (_loginOpen || IsDialogOpen())
         {
             return;
         }
@@ -91,11 +90,7 @@ public partial class MainWindow
             var offers = _loginOffers.Where(p => p.Id == partnerId).ToList() is { Count: > 0 } only ? only : _loginOffers;
             var view = new PartnerLoginView(offers);
             view.SignedIn += (partner, answer) => _ = FinishProviderLoginAsync(view, partner, answer);
-            // Over the walkthrough too: a dialog of its own sits above the walkthrough's scrim.
-            if (DialogHost.IsDialogOpen(null))
-            {
-                DialogHost.Close(null);
-            }
+            // A dialog of its own sits above the walkthrough's scrim.
             await ShowRoomyDialogAsync(view);
         }
         catch (Exception ex)
@@ -138,10 +133,7 @@ public partial class MainWindow
             {
                 await ViewModel.ProfilesViewModel.SetDefaultServer(first.IndexId);
             }
-            if (DialogHost.IsDialogOpen(null))
-            {
-                DialogHost.Close(null);
-            }
+            DesktopDialog.Close(view);
             // Where the subscription is, as after a pasted link.
             txtSearch.Text = string.Empty;
             if (_sidebar != null)
@@ -175,7 +167,7 @@ public partial class MainWindow
         _obLoginMark = marker?.Id;
         Control icon = marker != null
             ? EditionLooks.Scene.Mark(marker, marker.Pack.Accent ?? "#3B82F6", "#FFFFFF", 32)
-            : new Border { Classes = { "routeicon" }, Child = Icon("SemiIconUser", "i16") };
+            : new Border { Classes = { "routeicon" }, Child = ObIcon("SemiIconUser", "i16") };
         var text = new StackPanel
         {
             Spacing = 2,
@@ -186,7 +178,7 @@ public partial class MainWindow
                 new TextBlock { Classes = { "routehint" }, Text = L.ObProviderLoginHint, TextWrapping = TextWrapping.Wrap },
             },
         };
-        var chevron = Icon("SemiIconChevronRight", "i14");
+        var chevron = ObIcon("SemiIconChevronRight", "i14");
         chevron.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(text, 1);
         Grid.SetColumn(chevron, 2);

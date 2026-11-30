@@ -1,7 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Layout;
 using Avalonia.Media;
-using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
@@ -18,14 +17,14 @@ public sealed class DiagnosticsView : UserControl
 
         var close = new Button { Classes = { "ghost" }, Content = L.Close };
         close.Bind(ThemeProperty, close.GetResourceObservable("V2Button"));
-        close.Click += (_, _) => DialogHost.Close(null);
+        close.Click += (_, _) => DesktopDialog.Close(this);
 
         // A bug report on GitHub with this very text in its log field: nothing is sent until the person presses
         // Submit there, and they see the text first.
         var report_ = new Button { Classes = { "ghost" }, Content = L.DiagReport };
         report_.Bind(ThemeProperty, report_.GetResourceObservable("V2Button"));
         ToolTip.SetTip(report_, L.DiagReportTip);
-        report_.Click += (_, _) => ProcUtils.ProcessStart(V2pnInfo.BugReportUrl(report));
+        report_.Click += (_, _) => ExternalLink.Open(V2pnInfo.BugReportUrl(report));
 
         var copied = new TextBlock { Classes = { "srowhint" }, VerticalAlignment = VerticalAlignment.Center, IsVisible = false, Text = L.DiagCopied };
         AutomationProperties.SetLiveSetting(copied, AutomationLiveSetting.Polite);

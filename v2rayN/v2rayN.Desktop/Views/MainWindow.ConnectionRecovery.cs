@@ -115,7 +115,7 @@ public partial class MainWindow
             {
                 secondary = (L.SubWebPage, () =>
                 {
-                    ProcUtils.ProcessStart(over.Page);
+                    ExternalLink.Open(over.Page);
                     return Task.CompletedTask;
                 });
             }
@@ -312,13 +312,17 @@ public partial class MainWindow
     {
         var profiles = ViewModel?.ProfilesViewModel;
         var failed = _config.IndexId;
-        if (_searchingOtherServer || profiles == null || await ConfigDbQuery.GetProfileItem(failed) is not { } current)
+        if (_searchingOtherServer || profiles == null)
         {
             return;
         }
         _searchingOtherServer = true;
         try
         {
+            if (await ConfigDbQuery.GetProfileItem(failed) is not { } current)
+            {
+                return;
+            }
             ShowToast(ToastKind.Info, L.OtherServerSearching);
             using var search = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             var places = await ReplacementsFor(current);
@@ -459,13 +463,17 @@ public partial class MainWindow
     {
         var status = ViewModel?.StatusBarViewModel;
         var profiles = ViewModel?.ProfilesViewModel;
-        if (status == null || profiles == null || await ConfigDbQuery.GetProfileItem(server) is not { } current)
+        if (_autoSwitching || status == null || profiles == null)
         {
             return;
         }
         _autoSwitching = true;
         try
         {
+            if (await ConfigDbQuery.GetProfileItem(server) is not { } current)
+            {
+                return;
+            }
             using var search = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             // By itself V2pn stays in the server's own subscription: another one is another operator.
             var best = await ProbeReplacementAsync((await ReplacementsFor(current)).SameCountry, search.Token);

@@ -19,15 +19,9 @@ public partial class SubEditView : ReactiveUserControl<SubEditViewModel>
 
         Loaded += View_Loaded;
         txtUrl.TextChanged += (_, _) => txtUrlError.IsVisible = false;
-        btnSupport.Click += (s, e) => ProcUtils.ProcessStart(btnSupport.Tag as string);
-        btnWebPage.Click += (s, e) => ProcUtils.ProcessStart(btnWebPage.Tag as string);
-        btnAnnounceMore.Click += (s, e) =>
-        {
-            if (btnAnnounceMore.Tag is string url && SubPanelHeaders.ParseSecureLink(url) != null)
-            {
-                ProcUtils.ProcessStart(url);
-            }
-        };
+        btnSupport.Click += (s, e) => ExternalLink.Open(btnSupport.Tag as string);
+        btnWebPage.Click += (s, e) => ExternalLink.Open(btnWebPage.Tag as string);
+        btnAnnounceMore.Click += (_, _) => ExternalLink.Open(SubPanelHeaders.ParseSecureLink(btnAnnounceMore.Tag as string));
         SettingsKit.InstallMoreFields(this, btnMoreFields, HasExtras);
 
         cmbConvertTarget.ItemsSource = Global.SubConvertTargets;

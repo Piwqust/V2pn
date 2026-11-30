@@ -1,5 +1,4 @@
 using Avalonia.Layout;
-using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
@@ -312,7 +311,7 @@ public partial class MainWindow
             ShowToast(ToastKind.Warning, string.Format(L.ActionNoLink, partner.Name));
             return;
         }
-        ProcUtils.ProcessStart(url);
+        ExternalLink.Open(url);
     }
 
     /// <summary>check.services: YouTube, Telegram and ChatGPT through the connection, each with its time.</summary>
@@ -354,12 +353,6 @@ public partial class MainWindow
         }
     }
 
-    private static async Task ShowPartnerDialogAsync(Control view)
-    {
-        if (DialogHost.IsDialogOpen(null))
-        {
-            DialogHost.Close(null);
-        }
-        await DialogHost.Show(view);
-    }
+    private Task<object?> ShowPartnerDialogAsync(Control view) =>
+        IsDialogOpen() ? Task.FromResult<object?>(null) : DesktopDialog.ShowAsync(this, view);
 }

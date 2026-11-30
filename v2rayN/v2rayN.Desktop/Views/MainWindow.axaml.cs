@@ -1,7 +1,6 @@
 using Avalonia.Controls.Notifications;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
-using DialogHostAvalonia;
 using v2rayN.Desktop.Base;
 using v2rayN.Desktop.Common;
 using v2rayN.Desktop.Converters;
@@ -20,12 +19,13 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
     private int _usageTicks;
     private CheckUpdateView? _checkUpdateView;
     private BackupAndRestoreView? _backupAndRestoreView;
-    private bool _blCloseByUser = false;
     // "Start in the tray": decided once, from how this launch started (AutoStartupHandler.StartsHidden).
     private readonly bool _startHidden;
     private DateTime _deactivatedAt;
-    private bool _closeAsking;
-    private bool _shutdownCleaning;
+    private bool _connectionUiInitialized;
+    private ProfileItem? _pingProfile;
+    private bool _checkingPing;
+    private RegisteredWaitHandle? _programStartedWait;
 
     private StatusBarView? _statusView;
     private SidebarViewModel? _sidebar;
@@ -56,6 +56,11 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
     public MainWindow()
     {
         InitializeComponent();
+        SetShortcutHint(txtSearch, "F");
+        if (OperatingSystem.IsMacOS())
+        {
+            menuAddServerViaClipboard.InputGesture = new KeyGesture(Key.V, KeyModifiers.Meta);
+        }
         // Labels from the first frame: the real ones arrive with the first refresh and the route presets.
         SetConnectLabel(L.Connect);
         txtRoute.Text = L.RouteTitle;
@@ -69,7 +74,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             Position = NotificationPosition.BottomRight,
             Margin = new Thickness(0, 0, 20, 196),
         };
-        _pingTimer = new DispatcherTimer(TimeSpan.FromSeconds(1.5), DispatcherPriority.Background, (_, _) => RefreshActivePing());
+        _pingTimer = new DispatcherTimer(TimeSpan.FromSeconds(1.5), DispatcherPriority.Background, (_, _) => _ = RefreshActivePingAsync());
         _usageTimer = new DispatcherTimer(TimeSpan.FromSeconds(15), DispatcherPriority.Background, (_, _) => TickUsage());
         _usageTimer.Start();
         // Toasts sit just above the status card, or near the bottom when it is hidden (Appearance, welcome, pages).
@@ -200,7 +205,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         // The palette button opens the Appearance page. The theme view model still loads at start:
         // it applies the saved light/dark mode and text size.
         _themeSettings = new ThemeSettingViewModel();
-        conTheme.Content ??= AppearanceView.HeaderButton(() => DialogHost.Show(new AppearanceView(_themeSettings)));
+        conTheme.Content ??= AppearanceView.HeaderButton(() => _ = ShowRoomyDialogAsync(new AppearanceView(_themeSettings)));
         Appearance.Changed += () => Dispatcher.UIThread.Post(ApplyLayout);
         // The layout follows the width (MainWindow.Adaptive.cs), and the "wide" sidebar steps down in a
         // small window; re-laid out only when one of them changes.
@@ -235,7 +240,9 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             this.BindCommand(ViewModel, vm => vm.OptionSettingCmd, v => v.btnRailSettings).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.SubUpdateCmd, v => v.btnRailUpdate).DisposeWith(disposables);
             // The switch lives in the settings window; this window is active again once that one closes.
-            Activated += (_, _) => ApplySimpleMode();
+            void OnActivated(object? sender, EventArgs args) => ApplySimpleMode();
+            Activated += OnActivated;
+            new ActionDisposable(() => Activated -= OnActivated).DisposeWith(disposables);
             this.WhenAnyValue(v => v.ViewModel.ShowClashUI)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ => ApplySimpleMode())
@@ -283,8 +290,13 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             BuildViews();
             V2pnConnectionService.Instance.Attach(_config, vm.StatusBarViewModel, this);
             InitControl();
-            InitConnectionBar();
-            StartConnectionRecheck();
+            if (!_connectionUiInitialized)
+            {
+                _connectionUiInitialized = true;
+                InitConnectionBar();
+                StartConnectionRecheck();
+                _ = InitRoutingPresetsAsync();
+            }
             vm.SubUpdateCmd.IsExecuting
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(busy =>
@@ -297,7 +309,6 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
                 .DisposeWith(disposables);
             TrackSubUpdates(vm.SubUpdateCmd).DisposeWith(disposables);
             TrackSubUpdates(vm.SubUpdateViaProxyCmd).DisposeWith(disposables);
-            _ = InitRoutingPresetsAsync();
 
             // Connection header, map and statistics follow the proxy mode, TUN and the running server.
             this.WhenAnyValue(v => v.ViewModel.StatusBarViewModel.SystemProxySelected,
@@ -307,11 +318,13 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .SubscribeAsync(async _ => await RefreshConnectionAsync())
                 .DisposeWith(disposables);
-            profiles.ProfileItems.CollectionChanged += (_, _) =>
+            void OnProfilesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs args)
             {
                 _ = RefreshConnectionAsync();
                 QueueMapLocations();
-            };
+            }
+            profiles.ProfileItems.CollectionChanged += OnProfilesChanged;
+            new ActionDisposable(() => profiles.ProfileItems.CollectionChanged -= OnProfilesChanged).DisposeWith(disposables);
             profiles.PingTestFinished.AsObservable()
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ => QueueMapLocations())
@@ -374,11 +387,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
 
             ViewModel.ScanScreenInteraction.RegisterHandler(async interaction =>
             {
-                ShowHideWindow(false);
-                await Task.Delay(200);
-                var result = QRCodeAvaloniaUtils.CaptureScreen();
-                ShowHideWindow(true);
-                interaction.SetOutput(result);
+                interaction.SetOutput(await CaptureHiddenScreenAsync());
             }).DisposeWith(disposables);
 
             ViewModel.BrowseImageFileInteraction.RegisterHandler(async interaction =>
@@ -399,27 +408,21 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
               .Subscribe(async content => await DelegateSnackMsg(content))
               .DisposeWith(disposables);
 
-            AppEvents.AppExitRequested
-              .AsObservable()
-              .ObserveOn(RxSchedulers.MainThreadScheduler)
-              .Subscribe(_ => StorageUI())
-              .DisposeWith(disposables);
-
-            AppEvents.ShutdownRequested
-              .AsObservable()
-              .ObserveOn(RxSchedulers.MainThreadScheduler)
-              .Subscribe(Shutdown)
-              .DisposeWith(disposables);
-
-            _pingTimer.Start();
+            if (_seen)
+            {
+                _pingTimer.Start();
+            }
+            new ActionDisposable(_pingTimer.Stop).DisposeWith(disposables);
         });
+
+        InitializeShutdown();
 
         // Window.Title is what Alt+Tab, the taskbar and Task Manager show: the state, set by RefreshTray.
         if (Utils.IsWindows())
         {
             if (!Design.IsDesignMode)
             {
-                ThreadPool.RegisterWaitForSingleObject(Program.ProgramStarted, OnProgramStarted, null, -1, false);
+                _programStartedWait = ThreadPool.RegisterWaitForSingleObject(Program.ProgramStarted, OnProgramStarted, null, -1, false);
                 HotkeyManager.Instance.Init(_config, OnHotkeyHandler);
             }
         }
@@ -514,7 +517,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
 
     // Where focus was before a page opened, so closing the page returns the keyboard there.
     private Control? _pageReturnFocus;
-    private bool _pageClosing;
+    private int _pageGeneration;
+    private CancellationTokenSource? _pageExit;
 
     private async void ShowPage(string title, Control? page)
     {
@@ -525,12 +529,19 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         txtPageTitle.Text = title;
         pageHost.Content = page;
         var opening = !pageOverlay.IsVisible;
+        var closing = _pageExit;
+        _pageExit = null;
+        closing?.Cancel();
         pageOverlay.IsVisible = true;
-        if (!opening)
+        if (!opening && closing == null)
         {
             return;
         }
-        _pageReturnFocus = FocusManager?.GetFocusedElement() as Control ?? btnAppMenu;
+        if (opening)
+        {
+            _pageReturnFocus = FocusManager?.GetFocusedElement() as Control ?? btnAppMenu;
+        }
+        var generation = ++_pageGeneration;
         try
         {
             await Motion.Enter(pageOverlay, dx: 18, dy: 0, ms: 240);
@@ -539,7 +550,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         {
             Logging.SaveLog("ShowPage", ex);
         }
-        if (!pageOverlay.IsVisible || _pageClosing)
+        if (!pageOverlay.IsVisible || _pageExit != null || generation != _pageGeneration)
         {
             return;
         }
@@ -550,20 +561,30 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
 
     private async void ClosePage()
     {
-        if (!pageOverlay.IsVisible || _pageClosing)
+        if (!pageOverlay.IsVisible || _pageExit != null)
         {
             return;
         }
         panelStage.IsVisible = true;
-        _pageClosing = true;
+        using var exit = new CancellationTokenSource();
+        _pageExit = exit;
         try
         {
-            await Motion.Exit(pageOverlay, dx: 14, ms: 160);
+            await Motion.Exit(pageOverlay, dx: 14, ms: 160, cancellation: exit.Token);
         }
-        finally
+        catch (OperationCanceledException) when (exit.IsCancellationRequested)
         {
-            _pageClosing = false;
+            return;
         }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(ClosePage), ex);
+        }
+        if (_pageExit != exit)
+        {
+            return;
+        }
+        _pageExit = null;
         pageOverlay.IsVisible = false;
         pageHost.Content = null;
         var target = _pageReturnFocus;
@@ -735,6 +756,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             // Motion only for changes the user caused after the first paint, never for the initial state.
             var serverChanged = _shownOnce && item?.IndexId != _activeIndexId;
             _activeIndexId = item?.IndexId;
+            _pingProfile = item;
             _activeSubId = item?.Subid;
 
             // V2pn: the partner's country for its server (pack or API) wins over a guess from the name.
@@ -1015,7 +1037,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             _shownAdvanced = advanced;
             // The header's second line and the status card show less in the simple view.
             _ = RefreshConnectionAsync();
-            RefreshActivePing();
+            _ = RefreshActivePingAsync();
         }
     }
 
@@ -1094,14 +1116,31 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         return exs.FirstOrDefault(t => t.IndexId == indexId)?.Delay ?? 0;
     }
 
-    private async void RefreshActivePing()
+    private async Task RefreshActivePingAsync()
     {
-        if (_statusView == null || _activeIndexId.IsNullOrEmpty())
+        if (_checkingPing || !_seen || _quitStarted || _pingProfile is not { } item || item.IndexId != _config.IndexId)
         {
             return;
         }
-        var item = await ConfigDbQuery.GetProfileItem(_activeIndexId);
-        ShowServerDelay(item, FindModel(_activeIndexId)?.Delay ?? await StoredDelayAsync(_activeIndexId));
+
+        _checkingPing = true;
+        try
+        {
+            var delay = FindModel(item.IndexId)?.Delay ?? await StoredDelayAsync(item.IndexId);
+            if (_seen && !_quitStarted && ReferenceEquals(_pingProfile, item)
+                && item.IndexId == _activeIndexId && item.IndexId == _config.IndexId && delay != _mapDelay)
+            {
+                ShowServerDelay(item, delay);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(RefreshActivePingAsync), ex);
+        }
+        finally
+        {
+            _checkingPing = false;
+        }
     }
 
     private void BtnConnect_Click(object? sender, RoutedEventArgs e) =>
@@ -1242,7 +1281,14 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             SetTunDenied(!granted);
             return granted;
         }
-        if (await UI.ShowYesNo(L.VpnRestartAsAdmin, L.Restart, icon: "SemiIconShieldStroked") != ButtonResult.Yes)
+        var connection = V2pnConnectionService.Instance;
+        var request = connection.Requests;
+        var answer = await UI.ShowYesNo(L.VpnRestartAsAdmin, L.Restart, icon: "SemiIconShieldStroked");
+        if (request != connection.Requests || _quitStarted)
+        {
+            return false;
+        }
+        if (answer != ButtonResult.Yes)
         {
             SetTunDenied(true);
             return false;
@@ -1256,7 +1302,15 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             _config.SystemProxyItem.SysProxyType = ESysProxyType.ForcedClear;
         }
         await ConfigTextHandler.SaveConfig();
-        if (!await AppManager.Instance.RebootAsAdmin())
+        if (request != connection.Requests || _quitStarted)
+        {
+            return false;
+        }
+        if (ProcUtils.RebootAsAdmin())
+        {
+            await RequestQuitAsync();
+        }
+        else if (request == connection.Requests && !_quitStarted)
         {
             // UAC declined: the app keeps running, so put back what it was doing before the question.
             _config.UiItem.V2pnPreferTun = preferTun;
@@ -1555,9 +1609,9 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
     // V2pn: "More" under the provider's announcement opens its announce-url (https or tg only, SubPanelHeaders).
     private void SideAnnounce_Click(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Control)?.DataContext is SideAnnounceRow { Url: { } url } && SubPanelHeaders.ParseSecureLink(url) != null)
+        if ((sender as Control)?.DataContext is SideAnnounceRow { Url: { } url })
         {
-            ProcUtils.ProcessStart(url);
+            ExternalLink.Open(SubPanelHeaders.ParseSecureLink(url));
         }
     }
 
@@ -2388,6 +2442,10 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         var asked = System.Diagnostics.Stopwatch.GetTimestamp();
         Dispatcher.UIThread.Post(() =>
             {
+                if (_quitStarted)
+                {
+                    return;
+                }
                 DebugNoteShowAsked(asked, "second start");
                 ShowHideWindow(true);
                 // A second start may have come from a click on a v2pn:// link.
@@ -2473,122 +2531,6 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         }
     }
 
-    protected override async void OnClosing(WindowClosingEventArgs e)
-    {
-        if (_blCloseByUser)
-        {
-            return;
-        }
-
-        Logging.SaveLog("OnClosing -> " + e.CloseReason.ToString());
-
-        switch (e.CloseReason)
-        {
-            case WindowCloseReason.OwnerWindowClosing or WindowCloseReason.WindowClosing:
-                e.Cancel = true;
-                if (Utils.IsWindows())
-                {
-                    _ = CloseFromButtonAsync();
-                }
-                else
-                {
-                    ShowHideWindow(false);
-                }
-                break;
-
-            // The system is signing out or shutting down, or the app is asked to quit (Cmd+Q, Dock > Quit on
-            // macOS). The cleanup is awaited before the window goes, or the process ends first: the system
-            // proxy keeps pointing at a port nobody serves and, without a job object, the core keeps running.
-            case WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown when !e.IsProgrammatic:
-                e.Cancel = true;
-                _ = CleanUpForShutdownAsync();
-                break;
-
-            case WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown:
-                await AppManager.Instance.AppExitAsync(false);
-                break;
-        }
-
-        base.OnClosing(e);
-    }
-
-    /// <summary>
-    /// X on Windows. The first time, says that V2pn stays in the tray and lets the user choose; afterwards
-    /// follows that choice (Settings, "minimize to tray on close"). The quit path lives only here: hiding
-    /// for a screen capture also goes through ShowHideWindow(false).
-    /// </summary>
-    private async Task CloseFromButtonAsync()
-    {
-        if (_closeAsking)
-        {
-            return;
-        }
-        try
-        {
-            if (!_config.UiItem.V2pnCloseAsked)
-            {
-                _closeAsking = true;
-                var answer = await UI.ShowChoice(L.CloseToTrayTitle, L.CloseToTrayBody, L.CloseToTrayHide, L.Quit, icon: "SemiIconShrink");
-                _closeAsking = false;
-                // Dismissed without an answer: the window stays, and the question comes back next time.
-                if (answer == ButtonResult.None)
-                {
-                    return;
-                }
-                _config.UiItem.Hide2TrayWhenClose = answer == ButtonResult.Yes;
-                _config.UiItem.V2pnCloseAsked = true;
-                await ConfigTextHandler.SaveConfig();
-            }
-            if (_config.UiItem.Hide2TrayWhenClose)
-            {
-                ShowHideWindow(false);
-                return;
-            }
-            _blCloseByUser = true;
-            StorageUI();
-            await AppManager.Instance.AppExitAsync(true);
-        }
-        catch (Exception ex)
-        {
-            _closeAsking = false;
-            Logging.SaveLog("CloseFromButtonAsync", ex);
-        }
-    }
-
-    /// <summary>
-    /// Holds sign-out or shutdown for the moment AppExitAsync needs (the system proxy first, with the
-    /// keep-system-settings rule of SysProxyHandler, then the config and the core), and says why.
-    /// </summary>
-    private async Task CleanUpForShutdownAsync()
-    {
-        if (_shutdownCleaning)
-        {
-            return;
-        }
-        _shutdownCleaning = true;
-        var hwnd = Utils.IsWindows() ? TryGetPlatformHandle()?.Handle ?? IntPtr.Zero : IntPtr.Zero;
-        if (hwnd != IntPtr.Zero)
-        {
-            WindowsShell.BlockShutdown(hwnd, L.ShutdownCleaning);
-        }
-        try
-        {
-            await AppManager.Instance.AppExitAsync(false);
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog("CleanUpForShutdownAsync", ex);
-        }
-        finally
-        {
-            if (hwnd != IntPtr.Zero)
-            {
-                WindowsShell.UnblockShutdown(hwnd);
-            }
-            Shutdown(true);
-        }
-    }
-
     private async void MainWindow_KeyDown(object? sender, KeyEventArgs e)
     {
         // An in-window dialog (Appearance, QR code, backup) is modal: Esc closes it, and the window's
@@ -2597,7 +2539,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         {
             if (e.Key == Key.Escape)
             {
-                DialogHost.Close(null);
+                DesktopDialog.CloseCurrent(this);
                 e.Handled = true;
             }
             return;
@@ -2676,20 +2618,9 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         }
     }
 
-    private static bool IsDialogOpen()
-    {
-        try
-        {
-            return DialogHost.IsDialogOpen(null);
-        }
-        catch (InvalidOperationException)
-        {
-            // No DialogHost loaded yet (the window is still starting).
-            return false;
-        }
-    }
 
-    /// <summary>Ctrl+Shift+R and the menu: pings every server of the list, or stops a run in progress.</summary>
+    private bool IsDialogOpen() => _roomyDialogPending || DesktopDialog.IsOpen(this);
+
     private async Task PingAllAsync()
     {
         if (_sidebar == null)
@@ -2713,9 +2644,10 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         }
     }
 
+
     private void MenuPromotion_Click(object? sender, RoutedEventArgs e)
     {
-        ProcUtils.ProcessStart($"{Utils.Base64Decode(Global.PromotionUrl)}?t={DateTime.Now.Ticks}");
+        ExternalLink.Open($"{Utils.Base64Decode(Global.PromotionUrl)}?t={DateTime.Now.Ticks}");
     }
 
     private void MenuSettingsSetUWP_Click(object? sender, RoutedEventArgs e)
@@ -2797,21 +2729,44 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
 
     public async Task ScanScreenTaskAsync()
     {
-        ShowHideWindow(false);
-
-        await Task.Delay(200);
-
-        var bytes = QRCodeAvaloniaUtils.CaptureScreen();
+        var bytes = await CaptureHiddenScreenAsync();
         if (bytes != null && ViewModel != null)
         {
             await ViewModel.ScanScreenResult(bytes);
         }
+    }
 
-        ShowHideWindow(true);
+    private bool _capturingScreen;
+
+    private async Task<byte[]?> CaptureHiddenScreenAsync()
+    {
+        if (_capturingScreen || _quitStarted)
+        {
+            return null;
+        }
+        _capturingScreen = true;
+        try
+        {
+            ShowHideWindow(false);
+            await Task.Delay(200);
+            return QRCodeAvaloniaUtils.CaptureScreen();
+        }
+        finally
+        {
+            _capturingScreen = false;
+            if (!_quitStarted)
+            {
+                ShowHideWindow(true);
+            }
+        }
     }
 
     private void MenuCheckUpdate_Click(object? sender, RoutedEventArgs e)
     {
+        if (IsDialogOpen())
+        {
+            return;
+        }
         _checkUpdateView ??= new CheckUpdateView();
         _checkUpdateView.ViewModel = ViewModel?.CheckUpdateViewModel;
         _ = ShowRoomyDialogAsync(_checkUpdateView);
@@ -2822,44 +2777,13 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
 
     private void MenuBackupAndRestore_Click(object? sender, RoutedEventArgs e)
     {
+        if (IsDialogOpen())
+        {
+            return;
+        }
         _backupAndRestoreView ??= new BackupAndRestoreView();
         _backupAndRestoreView.ViewModel = ViewModel?.BackupAndRestoreViewModel;
         _ = ShowRoomyDialogAsync(_backupAndRestoreView);
-    }
-
-    private async void MenuClose_Click(object? sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (await UI.ShowYesNo(L.QuitConfirm, L.Quit, icon: "SemiIconPower") != ButtonResult.Yes)
-            {
-                return;
-            }
-
-            _blCloseByUser = true;
-            StorageUI();
-
-            await AppManager.Instance.AppExitAsync(true);
-        }
-        catch
-        {
-            // Ignore
-        }
-    }
-
-    private void Shutdown(bool obj)
-    {
-        if (obj is bool b && _blCloseByUser == false)
-        {
-            _blCloseByUser = b;
-        }
-        StorageUI();
-        StopControl();
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            HotkeyManager.Instance.Dispose();
-            desktop.Shutdown();
-        }
     }
 
     #endregion Event
@@ -3099,7 +3023,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
     {
         if (sender is MenuItem item)
         {
-            ProcUtils.ProcessStart(item.Tag?.ToString());
+            ExternalLink.Open(item.Tag?.ToString());
         }
     }
 

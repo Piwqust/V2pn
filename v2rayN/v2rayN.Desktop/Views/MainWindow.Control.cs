@@ -10,6 +10,7 @@ namespace v2rayN.Desktop.Views;
 public partial class MainWindow : IV2pnControlUi
 {
     private V2pnControlService? _control;
+    private V2pnControlServer? _linuxActivation;
     private bool _controlStarted;
     private bool _controlStopped;
 
@@ -43,6 +44,8 @@ public partial class MainWindow : IV2pnControlUi
     private void StopControl()
     {
         _controlStopped = true;
+        _linuxActivation?.Dispose();
+        _linuxActivation = null;
         _control?.Dispose();
         _control = null;
     }

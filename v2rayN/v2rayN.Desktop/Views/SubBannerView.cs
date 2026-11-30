@@ -8,7 +8,7 @@ namespace v2rayN.Desktop.Views;
 /// <summary>
 /// A subscription's banner in plain V2pn (V2pnSubDefaults.Banner): the provider's info or the reminder that the
 /// subscription runs out. Colours are V2pn's own tones; the provider picks only which of them. The button opens a
-/// link that passed SubPanelHeaders.ParseSecureLink (https or tg), or the provider's site for "Renew".
+/// web or Telegram link from the subscription, or the provider's site for "Renew".
 /// </summary>
 public sealed class SubBannerView : Border
 {
@@ -24,14 +24,7 @@ public sealed class SubBannerView : Border
         CornerRadius = new CornerRadius(10);
         Padding = new Thickness(12, 10);
         _button.Bind(ThemeProperty, _button.GetResourceObservable("V2Button"));
-        _button.Click += (_, _) =>
-        {
-            // Checked again here: the value came from a subscription and may have sat in the database a while.
-            if (Banner?.ButtonUrl is { } url && (SubPanelHeaders.ParseSecureLink(url) ?? SubPanelHeaders.ParseLink(url)) != null)
-            {
-                ProcUtils.ProcessStart(url);
-            }
-        };
+        _button.Click += (_, _) => ExternalLink.Open(Banner?.ButtonUrl);
         _text.Bind(TextBlock.ForegroundProperty, _text.GetResourceObservable("V2Ink"));
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto") };
         Grid.SetColumn(_text, 1);

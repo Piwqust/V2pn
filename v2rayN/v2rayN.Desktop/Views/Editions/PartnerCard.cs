@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 
 namespace v2rayN.Desktop.Views.EditionLooks;
 
@@ -22,6 +23,10 @@ public sealed class PartnerCard : UserControl
     private double _fraction;
     private string? _renewUrl;
     private string? _supportUrl;
+    private string _barBrush = "V2Accent";
+    private string _noteBrush = "V2InkSoft";
+    private IDisposable? _barBinding;
+    private IDisposable? _noteBinding;
 
     /// <param name="accent">The partner's colour as V2pn uses it (Editions.PartnerAccent).</param>
     /// <param name="link">That colour made readable on the card, for its links.</param>
@@ -51,7 +56,6 @@ public sealed class PartnerCard : UserControl
         _barBox.Children.Add(_barText);
 
         _note = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
-        _note.Bind(TextBlock.ForegroundProperty, _note.GetResourceObservable("V2InkSoft"));
 
         Button Link(string text, Func<string?> url)
         {
@@ -75,6 +79,13 @@ public sealed class PartnerCard : UserControl
         card.Bind(Border.BackgroundProperty, card.GetResourceObservable("V2CardMutedBackground"));
         Scene.AddButtonStyles(this, link);
         Content = card;
+        AttachedToVisualTree += (_, _) => BindColors(_barBrush, _noteBrush);
+        DetachedFromVisualTree += (_, _) =>
+        {
+            _barBinding?.Dispose();
+            _noteBinding?.Dispose();
+            _barBinding = _noteBinding = null;
+        };
         Update(null, partner.Name);
     }
 
@@ -97,7 +108,7 @@ public sealed class PartnerCard : UserControl
         _track.IsVisible = account?.ShowBar == true;
         _fraction = account?.ShowBar == true ? Math.Clamp(account.Fraction, 0, 1) : 0;
         // Traffic or term running out speaks in V2pn's state colours, never the partner's.
-        _bar.Bind(Border.BackgroundProperty, _bar.GetResourceObservable(account?.Bad == true ? "V2Unsafe" : account?.Warn == true ? "V2PingMid" : "V2Accent"));
+        var barBrush = account?.Bad == true ? "V2Unsafe" : account?.Warn == true ? "V2PingMid" : "V2Accent";
         SizeBar();
 
         var note = account?.Note;
@@ -105,7 +116,8 @@ public sealed class PartnerCard : UserControl
         _note.IsVisible = note.IsNotEmpty();
         ToolTip.SetTip(_note, note);
         var incident = account?.Banner == null && account?.Incident != null;
-        _note.Bind(TextBlock.ForegroundProperty, _note.GetResourceObservable(incident ? account!.IncidentSevere ? "V2Unsafe" : "V2PingMid" : "V2InkSoft"));
+        var noteBrush = incident ? account!.IncidentSevere ? "V2Unsafe" : "V2PingMid" : "V2InkSoft";
+        BindColors(barBrush, noteBrush);
 
         _renewUrl = account?.HasPlan == true ? account.RenewUrl : null;
         _supportUrl = account?.SupportUrl;
@@ -115,5 +127,24 @@ public sealed class PartnerCard : UserControl
             renew.Text = account?.Banner?.ButtonText ?? L.SceneRenew;
         }
         _support.IsVisible = _supportUrl != null;
+    }
+
+    private void BindColors(string barBrush, string noteBrush)
+    {
+        if (this.IsAttachedToVisualTree())
+        {
+            if (_barBinding == null || _barBrush != barBrush)
+            {
+                _barBinding?.Dispose();
+                _barBinding = _bar.Bind(Border.BackgroundProperty, _bar.GetResourceObservable(barBrush));
+            }
+            if (_noteBinding == null || _noteBrush != noteBrush)
+            {
+                _noteBinding?.Dispose();
+                _noteBinding = _note.Bind(TextBlock.ForegroundProperty, _note.GetResourceObservable(noteBrush));
+            }
+        }
+        _barBrush = barBrush;
+        _noteBrush = noteBrush;
     }
 }

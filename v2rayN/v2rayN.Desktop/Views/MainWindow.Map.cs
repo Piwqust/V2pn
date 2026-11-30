@@ -12,7 +12,6 @@ public partial class MainWindow
     private int _mapDelay;
     private ProtectionState _mapState;
     private bool _mapConnected;
-    private bool _mapLookupHooked;
     // Set by the first verdict: until then a ping or a lookup must not place the pin in a guessed state.
     private bool _mapPainted;
     // The exit address looked up while this server was active, and the person's own address from any lookup.
@@ -25,20 +24,22 @@ public partial class MainWindow
         _mapState = state;
         _mapConnected = connected;
         _mapPainted = true;
-        if (!_mapLookupHooked)
-        {
-            _mapLookupHooked = true;
-            V2pnIpLookup.Completed += report => Dispatcher.UIThread.Post(() => TakeLookup(report));
-        }
         mapView.Focus(_mapCode, state, connected, ServerPlace(), HomePlace(), _mapDelay);
     }
 
-    private void TakeLookup(V2pnIpLookup.Report report)
+    internal IpInfoView CreateIpInfoView() => new(LookUpMapAddressAsync);
+
+    private async Task<V2pnIpLookup.Report> LookUpMapAddressAsync(bool askDirect, CancellationToken cancellation)
     {
-        if (report.Exit != null)
+        var server = _config.IndexId;
+        var connection = V2pnConnectionService.Instance;
+        var request = connection.Requests;
+        var report = await Task.Run(() => V2pnIpLookup.LookUpAsync(askDirect, cancellation), cancellation);
+        cancellation.ThrowIfCancellationRequested();
+        if (report.Exit != null && server == _config.IndexId && request == connection.Requests)
         {
             _mapExit = report.Exit;
-            _mapExitIndexId = _activeIndexId;
+            _mapExitIndexId = server;
         }
         if (report.Direct != null)
         {
@@ -48,6 +49,7 @@ public partial class MainWindow
         {
             FocusMap(_mapState, _mapConnected);
         }
+        return report;
     }
 
     /// <summary>The status card's server line and the ping beside the map pin, from one call.</summary>

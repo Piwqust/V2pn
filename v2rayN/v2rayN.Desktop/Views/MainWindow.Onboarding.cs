@@ -38,6 +38,7 @@ public partial class MainWindow
     private Action? _obPrimaryAction;
     private DispatcherTimer? _obTimer;
     private bool _obFinishing;
+    private EventHandler<SizeChangedEventArgs>? _obSizeChanged;
 
     // Servers step.
     private readonly List<Button> _obImportRows = [];
@@ -63,6 +64,8 @@ public partial class MainWindow
     private bool OnboardingShown => onboardingHost.IsVisible;
 
     private int ServerCount() => ViewModel?.ProfilesViewModel.AllServersCount ?? 0;
+
+    private bool CanFinishWithConnection() => ServerCount() > 0;
 
     /// <summary>On the first paint: the walkthrough for a fresh install, or for one a walkthrough restart left halfway.</summary>
     private async Task MaybeStartOnboardingAsync()
@@ -95,6 +98,7 @@ public partial class MainWindow
     {
         if (!OnboardingShown)
         {
+            _obFinishing = false;
             // Its servers step offers to move from the apps found.
             _ = SearchImportSourcesAsync();
             BuildOnboardingShell();
@@ -145,7 +149,7 @@ public partial class MainWindow
         footer.Children.Add(_obBack);
         // How the servers are coming along: in the footer, so it stays in sight while the step scrolls.
         _obStatusSpin = new ShapePath { Classes = { "spinner" }, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        _obStatusTick = Icon("SemiIconTickCircle", "i14");
+        _obStatusTick = ObIcon("SemiIconTickCircle", "i14");
         _obStatusTick.Margin = new Thickness(0, 0, 8, 0);
         _obStatusTick.Bind(ForegroundProperty, this.GetResourceObservable("V2PingGood"));
         _obStatusText = new TextBlock { Classes = { "small" }, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -197,11 +201,22 @@ public partial class MainWindow
             card.MaxHeight = Math.Max(320, size.Height - 32);
             card.Width = size.Width > 0 ? Math.Min(540, size.Width - 32) : 540;
         }
-        onboardingHost.SizeChanged += (_, e) => Fit(e.NewSize);
+        DetachOnboardingSizeHandler();
+        _obSizeChanged = (_, e) => Fit(e.NewSize);
+        onboardingHost.SizeChanged += _obSizeChanged;
         Fit(onboardingHost.Bounds.Size);
         onboardingHost.Children.Clear();
         onboardingHost.Children.Add(scrim);
         onboardingHost.Children.Add(card);
+    }
+
+    private void DetachOnboardingSizeHandler()
+    {
+        if (_obSizeChanged is { } handler)
+        {
+            onboardingHost.SizeChanged -= handler;
+            _obSizeChanged = null;
+        }
     }
 
     private void GoTo(ObStep step)
@@ -264,25 +279,48 @@ public partial class MainWindow
 
     private async Task FinishOnboardingAsync(bool connect)
     {
-        if (_obFinishing || (connect && !_hasServer))
+        if (!OnboardingShown || _obFinishing || (connect && !CanFinishWithConnection()))
         {
             return;
         }
         _obFinishing = true;
-        _config.UiItem.V2pnOnboarded = true;
-        _config.UiItem.V2pnOnboardingStep = 0;
-        await ConfigTextHandler.SaveConfig();
-        _obTimer?.Stop();
-        onboardingHost.Transitions ??= [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(200) }];
-        onboardingHost.Opacity = 0;
-        await Task.Delay(210);
-        onboardingHost.IsVisible = false;
-        onboardingHost.Children.Clear();
-        scrollWelcome.Opacity = 1;
-        gridBody.IsEnabled = true;
-        if (connect && ServerCount() > 0)
+        try
         {
-            BtnConnect_Click(null, new RoutedEventArgs());
+            var (onboarded, step) = (_config.UiItem.V2pnOnboarded, _config.UiItem.V2pnOnboardingStep);
+            try
+            {
+                _config.UiItem.V2pnOnboarded = true;
+                _config.UiItem.V2pnOnboardingStep = 0;
+                if (await ConfigTextHandler.SaveConfig() != 0)
+                {
+                    throw new IOException("Could not save onboarding completion.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _config.UiItem.V2pnOnboarded = onboarded;
+                _config.UiItem.V2pnOnboardingStep = step;
+                Logging.SaveLog(nameof(FinishOnboardingAsync), ex);
+                ShowUnexpectedError(ex);
+                return;
+            }
+            _obTimer?.Stop();
+            onboardingHost.Transitions ??= [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(200) }];
+            onboardingHost.Opacity = 0;
+            await Task.Delay(210);
+            DetachOnboardingSizeHandler();
+            onboardingHost.IsVisible = false;
+            onboardingHost.Children.Clear();
+            scrollWelcome.Opacity = 1;
+            gridBody.IsEnabled = true;
+            if (connect && CanFinishWithConnection() && !_quitStarted)
+            {
+                BtnConnect_Click(null, new RoutedEventArgs());
+            }
+        }
+        finally
+        {
+            _obFinishing = false;
         }
     }
 
@@ -353,7 +391,7 @@ public partial class MainWindow
             await Task.Delay(500);
             if (ProcUtils.RebootAsAdmin(false))
             {
-                await AppManager.Instance.AppExitAsync(true);
+                await RequestQuitAsync();
             }
         }
         catch (Exception ex)
@@ -595,7 +633,7 @@ public partial class MainWindow
         _obStatusText!.Text = downloading
             ? count > 0 ? $"{L.ObDownloading} {L.ServerCount(count)}" : L.ObDownloading
             : string.Format(L.ObServersReady, L.ServerCount(count));
-        if (count > 0)
+        if (CanFinishWithConnection())
         {
             SetPrimary(L.ObConnect, accent: true, () => _ = FinishOnboardingAsync(connect: true));
         }
@@ -650,7 +688,7 @@ public partial class MainWindow
                 new TextBlock { Classes = { "routehint" }, Text = L.BlockAdsHint, TextWrapping = TextWrapping.Wrap },
             },
         };
-        var adsIcon = new Border { Classes = { "routeicon", "plain" }, Child = Icon("SemiIconShield", "i16") };
+        var adsIcon = new Border { Classes = { "routeicon", "plain" }, Child = ObIcon("SemiIconShield", "i16") };
         Grid.SetColumn(adsText, 1);
         Grid.SetColumn(ads, 2);
         var adsRow = new Grid
@@ -763,7 +801,7 @@ public partial class MainWindow
     private Control BuildDoneStep()
     {
         var count = ServerCount();
-        var ready = count > 0;
+        var ready = CanFinishWithConnection();
         var badge = new Border
         {
             Width = 52,
@@ -771,7 +809,7 @@ public partial class MainWindow
             CornerRadius = new CornerRadius(26),
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 2, 0, 18),
-            Child = Icon(ready ? "SemiIconTickCircle" : "SemiIconInfoCircle", "i24"),
+            Child = ObIcon(ready ? "SemiIconTickCircle" : "SemiIconInfoCircle", "i24"),
         };
         badge.Bind(Border.BackgroundProperty, this.GetResourceObservable(ready ? "V2PingGoodSoft" : "V2AccentSoft"));
         if (badge.Child is PathIcon icon)
@@ -841,7 +879,7 @@ public partial class MainWindow
     private Button TextButton(string text, string cls) =>
         new() { Theme = this.FindResource("V2Button") as ControlTheme, Classes = { cls }, Content = text, VerticalAlignment = VerticalAlignment.Center };
 
-    private PathIcon Icon(string key, string cls) =>
+    private PathIcon ObIcon(string key, string cls) =>
         new() { Classes = { cls }, Data = this.TryFindResource(key, out var geometry) ? geometry as Geometry : null };
 
     private static Grid Divider(string text)
@@ -863,7 +901,7 @@ public partial class MainWindow
     /// <summary>A way to add a server: an icon, what it is and a hint, in a tile of its own.</summary>
     private Button HandTile(string icon, string title, string hint)
     {
-        var glyph = Icon(icon, "i16");
+        var glyph = ObIcon(icon, "i16");
         glyph.Width = glyph.Height = 20;
         glyph.HorizontalAlignment = HorizontalAlignment.Left;
         var tile = new Button
@@ -917,7 +955,7 @@ public partial class MainWindow
             {
                 ColumnDefinitions = new("Auto,*,Auto"),
                 ColumnSpacing = 12,
-                Children = { new Border { Classes = { "routeicon" }, Child = Icon(icon, "i16") }, text, radio },
+                Children = { new Border { Classes = { "routeicon" }, Child = ObIcon(icon, "i16") }, text, radio },
             },
         };
         AutomationProperties.SetName(row, title);

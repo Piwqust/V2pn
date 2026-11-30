@@ -60,7 +60,7 @@ public partial class MainWindow
         if (seen)
         {
             DebugTraceSeen();
-            RefreshActivePing();
+            _ = RefreshActivePingAsync();
             _pingTimer.Start();
             // After the first layout of the shown window, so the toasts land above the status card.
             Dispatcher.UIThread.Post(ReplayNotices, DispatcherPriority.Background);
@@ -102,7 +102,7 @@ public partial class MainWindow
                 await loaded;
             }
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-            if (_warmUpDone || _blCloseByUser || IsVisible || TryGetPlatformHandle()?.Handle is not { } hwnd || !WindowsShell.Cloak(hwnd, true))
+            if (_warmUpDone || _quitStarted || IsVisible || TryGetPlatformHandle()?.Handle is not { } hwnd || !WindowsShell.Cloak(hwnd, true))
             {
                 return;
             }

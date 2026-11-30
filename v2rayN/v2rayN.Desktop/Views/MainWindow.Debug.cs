@@ -1,5 +1,4 @@
 using Avalonia.Automation;
-using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
 using v2rayN.Desktop.ViewModels;
 
@@ -404,7 +403,7 @@ public partial class MainWindow
         }
     }
 
-    internal void DebugOpenIp() => _ = ShowRoomyDialog(new IpInfoView());
+    internal void DebugOpenIp() => _ = ShowRoomyDialogAsync(CreateIpInfoView());
 
     internal void DebugOpenTable() => ShowPage(L.MenuTable, TablePage);
 
@@ -418,7 +417,7 @@ public partial class MainWindow
     {
         if (_themeSettings != null)
         {
-            _ = DialogHost.Show(new AppearanceView(_themeSettings));
+            _ = ShowRoomyDialogAsync(new AppearanceView(_themeSettings));
         }
     }
 

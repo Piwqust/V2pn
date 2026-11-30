@@ -133,6 +133,10 @@ public partial class MainWindow
         var wanted = Appearance.FullOrder(a.TabOrder, Appearance.TabIds)
             .Select(id => items.First(t => TabId(TabOf(t)) == id))
             .ToList();
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            SetShortcutHint(wanted[i], (i + 1).ToString(CultureInfo.InvariantCulture));
+        }
         if (items.SequenceEqual(wanted))
         {
             return;
@@ -152,5 +156,12 @@ public partial class MainWindow
         {
             _arrangingTabs = false;
         }
+    }
+
+    private static void SetShortcutHint(Control control, string key)
+    {
+        var hint = OperatingSystem.IsMacOS() ? $"⌘{key}" : $"Ctrl+{key}";
+        ToolTip.SetTip(control, hint);
+        Avalonia.Automation.AutomationProperties.SetAcceleratorKey(control, hint);
     }
 }

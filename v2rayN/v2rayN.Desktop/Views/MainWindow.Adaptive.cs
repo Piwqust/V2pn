@@ -1,5 +1,4 @@
 using Avalonia.Automation;
-using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
@@ -49,6 +48,7 @@ public partial class MainWindow
     private BodyTier _tier;
     private bool _laidOut;
     private bool _placed;
+    private bool _roomyDialogPending;
     // The height that shows the whole top part (or the whole first-run card) in one column.
     private double _stackedMinHeight;
 
@@ -335,28 +335,42 @@ public partial class MainWindow
     /// The in-window dialogs (updates, backup, a QR code) are wider than a narrow window: the full size
     /// opens for them, and the narrow one comes back when they close.
     /// </summary>
-    internal async Task<object?> ShowRoomyDialogAsync(object content)
+    internal async Task<object?> ShowRoomyDialogAsync(Control content)
     {
-        var widened = _tier == BodyTier.Stacked && CurrentWidth() < RoomyDialogWidth;
-        if (widened)
+        if (IsDialogOpen())
         {
-            await SnapAsync();
+            return null;
         }
+        var widened = _tier == BodyTier.Stacked && CurrentWidth() < RoomyDialogWidth;
+        if (!widened)
+        {
+            return await DesktopDialog.ShowAsync(this, content);
+        }
+
+        _roomyDialogPending = true;
         try
         {
-            return await DialogHost.Show(content);
+            await SnapAsync();
+            return await DesktopDialog.ShowAsync(this, content);
         }
         finally
         {
-            if (widened && _tier != BodyTier.Stacked)
+            try
             {
-                await SnapAsync();
+                if (_tier != BodyTier.Stacked)
+                {
+                    await SnapAsync();
+                }
+            }
+            finally
+            {
+                _roomyDialogPending = false;
             }
         }
     }
 
-    internal static Task<object?> ShowRoomyDialog(object content) =>
-        Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: MainWindow main }
+    internal static Task<object?> ShowRoomyDialog(Control content) =>
+        DesktopDialog.MainWindow is MainWindow main
             ? main.ShowRoomyDialogAsync(content)
-            : DialogHost.Show(content);
+            : Task.FromResult<object?>(null);
 }

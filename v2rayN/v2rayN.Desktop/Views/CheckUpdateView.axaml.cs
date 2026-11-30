@@ -32,7 +32,7 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
     public CheckUpdateView()
     {
         InitializeComponent();
-        btnCloseDialog.Click += (_, _) => DialogHostAvalonia.DialogHost.Close(null);
+        btnCloseDialog.Click += (_, _) => DesktopDialog.Close(this);
 
         cardApp.IsVisible = _updater.Supported;
         togAutoUpdate.IsChecked = AppUpdates.Auto(_config);
@@ -61,7 +61,7 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
             await ConfigTextHandler.SaveConfig();
         };
         btnAppAction.Click += async (_, _) => await OnAppActionAsync();
-        btnWhatsNew.Click += (_, _) => ProcUtils.ProcessStart($"{V2pnInfo.ReleasesUrl}/tag/v{_updater.LatestVersion}");
+        btnWhatsNew.Click += (_, _) => ExternalLink.Open($"{V2pnInfo.ReleasesUrl}/tag/v{_updater.LatestVersion}");
 
         panelDev.IsVisible = V2pnDevBuild.Supported;
         togDevMode.IsChecked = _config.UiItem.V2pnDevMode;
@@ -151,9 +151,9 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
                 break;
 
             case EV2pnUpdateState.Available when _updater.ByWinGet:
-                if (V2pnWinGet.StartUpgrade())
+                if (DesktopDialog.MainWindow is MainWindow main && V2pnWinGet.StartUpgrade())
                 {
-                    await AppManager.Instance.AppExitAsync(true);
+                    await main.RequestQuitAsync();
                 }
                 break;
 

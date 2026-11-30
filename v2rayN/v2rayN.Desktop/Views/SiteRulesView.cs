@@ -1,6 +1,5 @@
 using Avalonia.Automation;
 using Avalonia.Layout;
-using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
@@ -45,7 +44,7 @@ public sealed class SiteRulesView : UserControl
 
         var close = Button(L.Close, accent: false);
         close.Classes.Add("ghost");
-        close.Click += (_, _) => DialogHost.Close(null);
+        close.Click += (_, _) => DesktopDialog.Close(this);
 
         Content = new StackPanel
         {

@@ -1,4 +1,3 @@
-using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
@@ -42,7 +41,13 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
         _config = ConfigTextHandler.Config;
         btnCheck.Click += (_, _) => _ = CheckConnectionAsync();
         Avalonia.Automation.AutomationProperties.SetName(btnCheck, L.CheckConnection);
-        btnIpInfo.Click += (_, _) => _ = MainWindow.ShowRoomyDialog(new IpInfoView());
+        btnIpInfo.Click += (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this) is MainWindow window)
+            {
+                _ = window.ShowRoomyDialogAsync(window.CreateIpInfoView());
+            }
+        };
         // The name is the visible label (WCAG 2.5.3), also when the compact card hides it; the tip explains.
         Avalonia.Automation.AutomationProperties.SetName(btnIpInfo, L.IpButton);
         Avalonia.Automation.AutomationProperties.SetHelpText(btnIpInfo, L.IpButtonTip);
@@ -422,7 +427,7 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
     private async Task<string?> PasswordInputAsync()
     {
         var dialog = new SudoPasswordInputView();
-        var obj = await DialogHost.Show(dialog);
+        var obj = await MainWindow.ShowRoomyDialog(dialog);
 
         var password = obj?.ToString();
         if (password.IsNullOrEmpty())

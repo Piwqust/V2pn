@@ -29,7 +29,16 @@ public static class V2pnCoreConfigFilter
         {
             return null;
         }
-        var found = core == ECoreType.Xray ? FilterXray(config) : FilterSingbox(config, allowTop);
+        List<string> found;
+        try
+        {
+            found = core == ECoreType.Xray ? FilterXray(config) : FilterSingbox(config, allowTop);
+        }
+        catch (JsonException ex)
+        {
+            removed.Add(ex.Message);
+            return null;
+        }
         removed.AddRange(found);
         return found.Count == 0 ? text : JsonUtils.Serialize(config);
     }
@@ -43,13 +52,22 @@ public static class V2pnCoreConfigFilter
         {
             return null;
         }
+        try
+        {
+            ValidateKeys(outbound);
+        }
+        catch (JsonException ex)
+        {
+            removed.Add(ex.Message);
+            return null;
+        }
         var found = new List<string>();
         if (core == ECoreType.sing_box)
         {
-            var type = Str(outbound["type"]);
-            if (type is "tor" or "tailscale")
+            var type = Str(Get(outbound, "type"));
+            if (Equal(type, "tor") || Equal(type, "tailscale"))
             {
-                removed.Add($"{type} {Str(outbound["tag"])}".TrimEnd());
+                removed.Add($"{type} {Str(Get(outbound, "tag"))}".TrimEnd());
                 return null;
             }
             RemoveKeys(outbound, SingboxFileKey, found, Name(outbound, "type"));
@@ -64,20 +82,27 @@ public static class V2pnCoreConfigFilter
 
     #region Xray
 
-    private static readonly HashSet<string> XrayTop =
-        ["remarks", "log", "dns", "routing", "policy", "inbounds", "outbounds", "observatory", "burstObservatory", "fakedns"];
+    private static readonly HashSet<string> XrayTop = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "remarks", "log", "dns", "routing", "policy", "inbounds", "outbounds", "observatory", "burstObservatory", "fakedns",
+    };
 
-    private static readonly HashSet<string> XrayInbounds = ["socks", "http", "mixed", "dokodemo-door", "tunnel"];
+    private static readonly HashSet<string> XrayInbounds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "socks", "http", "mixed", "dokodemo-door", "tunnel",
+    };
 
     // Files read or written by an outbound, and VLESS reverse, which makes this computer a bridge the server
     // opens connections through.
-    private static bool XrayOutboundKey(string key) => key is "certificateFile" or "keyFile" or "masterKeyLog" or "reverse";
+    private static bool XrayOutboundKey(string key) =>
+        Equal(key, "certificateFile") || Equal(key, "keyFile") || Equal(key, "masterKeyLog") || Equal(key, "reverse");
 
     /// <summary>Filters an Xray config in place; returns what was taken out.</summary>
     public static List<string> FilterXray(JsonObject config)
     {
         var removed = new List<string>();
-        var apiTag = Str((config["api"] as JsonObject)?["tag"]);
+        ValidateKeys(config, ECoreType.Xray);
+        var apiTag = Str(Get(Get(config, "api") as JsonObject, "tag"));
 
         foreach (var key in config.Select(p => p.Key).ToList())
         {
@@ -88,49 +113,50 @@ public static class V2pnCoreConfigFilter
             }
         }
 
-        if (config["log"] is JsonObject log)
+        if (Get(config, "log") is JsonObject log)
         {
-            foreach (var key in log.Select(p => p.Key).Where(k => k is not ("loglevel" or "dnsLog" or "maskAddress")).ToList())
+            foreach (var key in log.Select(p => p.Key).Where(k => !Equal(k, "loglevel") && !Equal(k, "dnsLog") && !Equal(k, "maskAddress")).ToList())
             {
                 log.Remove(key);
                 removed.Add($"log.{key}");
             }
         }
-        else if (config.Remove("log"))
+        else if (RemoveAll(config, "log"))
         {
             removed.Add("log");
         }
 
-        if (config["inbounds"] is JsonArray inbounds)
+        if (Get(config, "inbounds") is JsonArray inbounds)
         {
             for (var i = inbounds.Count - 1; i >= 0; i--)
             {
                 if (inbounds[i] is not JsonObject inbound)
                 {
                     inbounds.RemoveAt(i);
+                    removed.Add("inbound");
                     continue;
                 }
                 var name = Name(inbound, "protocol", "inbound");
-                if (!XrayInbounds.Contains(Str(inbound["protocol"]) ?? string.Empty)
-                    || (apiTag != null && Str(inbound["tag"]) == apiTag)
+                if (!XrayInbounds.Contains(Str(Get(inbound, "protocol")) ?? string.Empty)
+                    || (apiTag != null && Str(Get(inbound, "tag")) == apiTag)
                     || !KeepLocal(inbound, removed, name))
                 {
                     inbounds.RemoveAt(i);
                     removed.Add(name);
                     continue;
                 }
-                if (inbound.Remove("streamSettings"))
+                if (RemoveAll(inbound, "streamSettings"))
                 {
                     removed.Add($"{name}: streamSettings");
                 }
             }
         }
-        else if (config.Remove("inbounds"))
+        else if (RemoveAll(config, "inbounds"))
         {
             removed.Add("inbounds");
         }
 
-        if (config["outbounds"] is JsonArray outbounds)
+        if (Get(config, "outbounds") is JsonArray outbounds)
         {
             foreach (var outbound in outbounds.OfType<JsonObject>())
             {
@@ -139,11 +165,11 @@ public static class V2pnCoreConfigFilter
         }
 
         // Rules that led to the API go with it.
-        if (apiTag != null && config["routing"] is JsonObject routing && routing["rules"] is JsonArray rules)
+        if (apiTag != null && Get(config, "routing") is JsonObject routing && Get(routing, "rules") is JsonArray rules)
         {
             for (var i = rules.Count - 1; i >= 0; i--)
             {
-                if (Str((rules[i] as JsonObject)?["outboundTag"]) == apiTag)
+                if (Str(Get(rules[i] as JsonObject, "outboundTag")) == apiTag)
                 {
                     rules.RemoveAt(i);
                 }
@@ -156,13 +182,22 @@ public static class V2pnCoreConfigFilter
 
     #region sing-box
 
-    private static readonly HashSet<string> SingboxTop = ["log", "dns", "inbounds", "outbounds", "endpoints", "route"];
+    private static readonly HashSet<string> SingboxTop = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "log", "dns", "inbounds", "outbounds", "endpoints", "route",
+    };
 
-    private static readonly HashSet<string> SingboxInbounds = ["mixed", "socks", "http", "direct"];
+    private static readonly HashSet<string> SingboxInbounds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "mixed", "socks", "http", "direct",
+    };
 
     // Files an outbound, endpoint or DNS server reads (certificates, keys, ECH configs) and the tor outbound's
-    // program and data folder. Rules are not swept: their process_path matches programs, it reads nothing.
-    private static bool SingboxFileKey(string key) => key.EndsWith("_path", StringComparison.Ordinal) || key is "data_directory" or "state_directory";
+    // program and data folder. A rule's process_path matches programs and reads nothing: taken out of an inline
+    // rule set, it would leave a rule that matches everything.
+    private static bool SingboxFileKey(string key) =>
+        (key.EndsWith("_path", StringComparison.OrdinalIgnoreCase) && !Equal(key, "process_path"))
+        || Equal(key, "data_directory") || Equal(key, "state_directory");
 
     /// <summary>Filters a sing-box config in place; returns what was taken out.</summary>
     /// <param name="allowTop">
@@ -172,13 +207,15 @@ public static class V2pnCoreConfigFilter
     public static List<string> FilterSingbox(JsonObject config, IReadOnlyCollection<string>? allowTop = null)
     {
         var removed = new List<string>();
-        var extra = allowTop?.Where(V2pnCoreFragment.AllowableTop[V2pnCoreFragment.Singbox].Contains).ToHashSet() ?? [];
+        ValidateKeys(config, ECoreType.sing_box);
+        var extra = V2pnCoreFragment.AllowableTop[V2pnCoreFragment.Singbox]
+            .Intersect(allowTop ?? [], StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (var key in config.Select(p => p.Key).ToList())
         {
             if (extra.Contains(key))
             {
-                RemoveKeys(config[key], SingboxFileKey, removed, key);
+                RemoveKeys(Get(config, key), SingboxFileKey, removed, key);
                 continue;
             }
             if (!SingboxTop.Contains(key))
@@ -188,30 +225,31 @@ public static class V2pnCoreConfigFilter
             }
         }
 
-        if (config["log"] is JsonObject log)
+        if (Get(config, "log") is JsonObject log)
         {
-            foreach (var key in log.Select(p => p.Key).Where(k => k is not ("level" or "timestamp" or "disabled")).ToList())
+            foreach (var key in log.Select(p => p.Key).Where(k => !Equal(k, "level") && !Equal(k, "timestamp") && !Equal(k, "disabled")).ToList())
             {
                 log.Remove(key);
                 removed.Add($"log.{key}");
             }
         }
-        else if (config.Remove("log"))
+        else if (RemoveAll(config, "log"))
         {
             removed.Add("log");
         }
 
-        if (config["inbounds"] is JsonArray inbounds)
+        if (Get(config, "inbounds") is JsonArray inbounds)
         {
             for (var i = inbounds.Count - 1; i >= 0; i--)
             {
                 if (inbounds[i] is not JsonObject inbound)
                 {
                     inbounds.RemoveAt(i);
+                    removed.Add("inbound");
                     continue;
                 }
                 var name = Name(inbound, "type", "inbound");
-                if (!SingboxInbounds.Contains(Str(inbound["type"]) ?? string.Empty) || !KeepLocal(inbound, removed, name))
+                if (!SingboxInbounds.Contains(Str(Get(inbound, "type")) ?? string.Empty) || !KeepLocal(inbound, removed, name))
                 {
                     inbounds.RemoveAt(i);
                     removed.Add(name);
@@ -220,19 +258,19 @@ public static class V2pnCoreConfigFilter
                 // V2pn sets the system proxy itself; an inbound's own TLS reads certificate files.
                 foreach (var key in new[] { "set_system_proxy", "tls" })
                 {
-                    if (inbound.Remove(key))
+                    if (RemoveAll(inbound, key))
                     {
                         removed.Add($"{name}: {key}");
                     }
                 }
             }
         }
-        else if (config.Remove("inbounds"))
+        else if (RemoveAll(config, "inbounds"))
         {
             removed.Add("inbounds");
         }
 
-        if (config["outbounds"] is JsonArray outbounds)
+        if (Get(config, "outbounds") is JsonArray outbounds)
         {
             for (var i = outbounds.Count - 1; i >= 0; i--)
             {
@@ -241,7 +279,7 @@ public static class V2pnCoreConfigFilter
                     continue;
                 }
                 // tor runs a program from a path in the config.
-                if (Str(outbound["type"]) == "tor")
+                if (Equal(Str(Get(outbound, "type")), "tor"))
                 {
                     outbounds.RemoveAt(i);
                     removed.Add(Name(outbound, "type"));
@@ -254,18 +292,18 @@ public static class V2pnCoreConfigFilter
         // An endpoint also takes connections from its peers; WireGuard stays, but those connections are refused.
         // Tailscale would join this computer to the provider's network.
         var endpointTags = new JsonArray();
-        if (config["endpoints"] is JsonArray endpoints)
+        if (Get(config, "endpoints") is JsonArray endpoints)
         {
             for (var i = endpoints.Count - 1; i >= 0; i--)
             {
-                if (endpoints[i] is not JsonObject endpoint || Str(endpoint["type"]) != "wireguard")
+                if (endpoints[i] is not JsonObject endpoint || !Equal(Str(Get(endpoint, "type")), "wireguard"))
                 {
                     removed.Add(endpoints[i] is JsonObject other ? Name(other, "type") : "endpoint");
                     endpoints.RemoveAt(i);
                     continue;
                 }
                 RemoveKeys(endpoint, SingboxFileKey, removed, Name(endpoint, "type"));
-                if (Str(endpoint["tag"]) is { } tag)
+                if (Str(Get(endpoint, "tag")) is { } tag)
                 {
                     endpointTags.Add(JsonValue.Create(tag));
                 }
@@ -274,17 +312,17 @@ public static class V2pnCoreConfigFilter
 
         // Local rule sets read files; rules that used them go too, or they would match everything.
         var droppedSets = new HashSet<string>();
-        var route = config["route"] as JsonObject;
-        if (route?["rule_set"] is JsonArray ruleSets)
+        var route = Get(config, "route") as JsonObject;
+        if (Get(route, "rule_set") is JsonArray ruleSets)
         {
             for (var i = ruleSets.Count - 1; i >= 0; i--)
             {
-                if (ruleSets[i] is JsonObject set && Str(set["type"]) is "inline" or "remote")
+                if (ruleSets[i] is JsonObject set && (Equal(Str(Get(set, "type")), "inline") || Equal(Str(Get(set, "type")), "remote")))
                 {
-                    RemoveKeys(set, SingboxFileKey, removed, $"rule_set {Str(set["tag"])}");
+                    RemoveKeys(set, SingboxFileKey, removed, $"rule_set {Str(Get(set, "tag"))}");
                     continue;
                 }
-                var tag = Str((ruleSets[i] as JsonObject)?["tag"]);
+                var tag = Str(Get(ruleSets[i] as JsonObject, "tag"));
                 if (tag != null)
                 {
                     droppedSets.Add(tag);
@@ -295,40 +333,44 @@ public static class V2pnCoreConfigFilter
         }
         foreach (var legacy in new[] { "geoip", "geosite" })
         {
-            if (route?[legacy] is JsonObject db && db.Remove("path"))
+            if (Get(route, legacy) is JsonObject db && RemoveAll(db, "path"))
             {
                 removed.Add($"route.{legacy}.path");
             }
         }
-        if (route?["rules"] is JsonArray routeRules)
+        if (Get(route, "rules") is JsonArray routeRules)
         {
             DropRulesUsing(routeRules, droppedSets);
         }
         if (endpointTags.Count > 0)
         {
-            route ??= (JsonObject)(config["route"] = new JsonObject());
-            if (route["rules"] is not JsonArray rules)
+            if (route == null)
             {
-                route["rules"] = rules = new JsonArray();
+                Set(config, "route", route = new JsonObject());
+            }
+            if (Get(route, "rules") is not JsonArray rules)
+            {
+                Set(route, "rules", rules = new JsonArray());
             }
             rules.Insert(0, new JsonObject { ["inbound"] = endpointTags, ["action"] = "reject" });
+            removed.Add("wireguard: incoming connections");
         }
 
-        if (config["dns"] is JsonObject dns)
+        if (Get(config, "dns") is JsonObject dns)
         {
-            if (dns["servers"] is JsonArray servers)
+            if (Get(dns, "servers") is JsonArray servers)
             {
                 foreach (var server in servers.OfType<JsonObject>())
                 {
                     RemoveKeys(server, SingboxFileKey, removed, Name(server, "type", "dns"));
                     // A hosts server reads the files it names; without them it reads the system's hosts file.
-                    if (Str(server["type"]) == "hosts" && server.Remove("path"))
+                    if (Equal(Str(Get(server, "type")), "hosts") && RemoveAll(server, "path"))
                     {
                         removed.Add($"{Name(server, "type", "dns")}: path");
                     }
                 }
             }
-            if (dns["rules"] is JsonArray dnsRules)
+            if (Get(dns, "rules") is JsonArray dnsRules)
             {
                 DropRulesUsing(dnsRules, droppedSets);
             }
@@ -353,7 +395,7 @@ public static class V2pnCoreConfigFilter
 
     private static bool UsesRuleSet(JsonNode? node, HashSet<string> sets) => node switch
     {
-        JsonObject obj => obj.Any(p => (p.Key == "rule_set" && Mentions(p.Value, sets)) || (p.Key == "rules" && UsesRuleSet(p.Value, sets))),
+        JsonObject obj => obj.Any(p => (Equal(p.Key, "rule_set") && Mentions(p.Value, sets)) || (Equal(p.Key, "rules") && UsesRuleSet(p.Value, sets))),
         JsonArray arr => arr.Any(item => UsesRuleSet(item, sets)),
         _ => false,
     };
@@ -375,7 +417,7 @@ public static class V2pnCoreConfigFilter
         "external-ui", "external-ui-url", "external-ui-name", "external-controller-tls", "external-controller-unix",
         "external-controller-pipe", "external-controller-cors", "external-doh-server", "tls", "listeners", "tunnels",
         "ntp", "port", "socks-port", "redir-port", "tproxy-port", "authentication", "skip-auth-prefixes", "iptables",
-        "tun", "experimental", "script", "ebpf",
+        "tun", "experimental", "script", "ebpf", "geox-url", "geo-auto-update", "geo-update-interval",
     ];
 
     /// <summary>
@@ -385,6 +427,9 @@ public static class V2pnCoreConfigFilter
     public static List<string> FilterClash(YamlMappingNode config)
     {
         var removed = new List<string>();
+        // Canonical keys are also required for the caller's overrides of the controller and LAN settings.
+        NormalizeClashKeys(config, [.. ClashRemoved, "dns", "rule-providers", "proxy-providers", "rules", "sub-rules",
+            "proxy-groups", "mixed-port", "external-controller", "secret", "allow-lan", "bind-address", "log-level", "ipv6", "mode"]);
         foreach (var key in ClashRemoved)
         {
             if (config.Children.Remove(new YamlScalarNode(key)))
@@ -393,9 +438,13 @@ public static class V2pnCoreConfigFilter
             }
         }
 
-        if (Child(config, "dns") is YamlMappingNode dns && dns.Children.Remove(new YamlScalarNode("listen")))
+        if (Child(config, "dns") is YamlMappingNode dns)
         {
-            removed.Add("dns.listen");
+            NormalizeClashKeys(dns, ["listen"]);
+            if (dns.Children.Remove(new YamlScalarNode("listen")))
+            {
+                removed.Add("dns.listen");
+            }
         }
 
         var droppedRules = FilterProviders(config, "rule-providers", removed);
@@ -419,6 +468,7 @@ public static class V2pnCoreConfigFilter
         {
             foreach (var group in groups.Children.OfType<YamlMappingNode>())
             {
+                NormalizeClashKeys(group, ["use"]);
                 if (Child(group, "use") is YamlSequenceNode use)
                 {
                     for (var i = use.Children.Count - 1; i >= 0; i--)
@@ -435,8 +485,7 @@ public static class V2pnCoreConfigFilter
     }
 
     /// <summary>
-    /// A provider of type file reads a local file: it goes. Other providers keep their downloads under
-    /// mihomo's home folder: a path outside it is replaced. Returns the names taken out.
+    /// Keep inline data and public HTTPS downloads. Only the filter chooses the local download target.
     /// </summary>
     private static HashSet<string> FilterProviders(YamlMappingNode config, string section, List<string> removed)
     {
@@ -448,19 +497,11 @@ public static class V2pnCoreConfigFilter
         foreach (var (keyNode, valueNode) in providers.Children.ToList())
         {
             var name = (keyNode as YamlScalarNode)?.Value ?? string.Empty;
-            if (valueNode is not YamlMappingNode provider || (Child(provider, "type") as YamlScalarNode)?.Value == "file")
+            if (valueNode is not YamlMappingNode provider || name == "<<" || !FilterProvider(provider, section, name, removed))
             {
                 providers.Children.Remove(keyNode);
                 dropped.Add(name);
                 removed.Add($"{section}.{name}");
-                continue;
-            }
-            if (Child(provider, "path") is YamlScalarNode { Value: { } path } && !SafeRelative(path))
-            {
-                var ext = Path.GetExtension(path);
-                var safeExt = Regex.IsMatch(ext, "^\\.[A-Za-z0-9]{1,5}$") ? ext : string.Empty;
-                provider.Children[new YamlScalarNode("path")] = new YamlScalarNode($"./providers/v2pn-{section}-{Hash(name)}{safeExt}");
-                removed.Add($"{section}.{name}.path");
             }
         }
         return dropped;
@@ -478,11 +519,113 @@ public static class V2pnCoreConfigFilter
         }
     }
 
-    private static bool SafeRelative(string path)
+    private static bool FilterProvider(YamlMappingNode provider, string section, string name, List<string> removed)
     {
-        var p = path.Replace('\\', '/');
-        return p.Length > 0 && !Path.IsPathRooted(path) && !p.StartsWith('/') && !p.StartsWith('~') && !p.Contains(':')
-            && !p.Split('/').Any(segment => segment == "..");
+        if (!TryNormalizeClashKeys(provider, ["type", "path", "url"]))
+        {
+            return false;
+        }
+        var type = (Child(provider, "type") as YamlScalarNode)?.Value;
+        if (Equal(type, "inline"))
+        {
+            // Inline providers only use their payload.
+            foreach (var key in new[] { "url", "path" })
+            {
+                if (provider.Children.Remove(new YamlScalarNode(key)))
+                {
+                    removed.Add($"{section}.{name}.{key}");
+                }
+            }
+            return true;
+        }
+        if (!Equal(type, "http") || !PublicHttpsUrl((Child(provider, "url") as YamlScalarNode)?.Value))
+        {
+            return false;
+        }
+        var path = (Child(provider, "path") as YamlScalarNode)?.Value;
+        var ext = Path.GetExtension(path)?.ToLowerInvariant();
+        if (ext is not (".yaml" or ".yml" or ".txt" or ".mrs" or ".list"))
+        {
+            ext = ".yaml";
+        }
+        var safePath = $"./providers/v2pn-{section}-{Hash(name)}{ext}";
+        provider.Children[new YamlScalarNode("path")] = new YamlScalarNode(safePath);
+        if (path != safePath)
+        {
+            removed.Add($"{section}.{name}.path");
+        }
+        return true;
+    }
+
+    private static readonly System.Net.IPNetwork[] NonPublicIPv4 =
+    [
+        System.Net.IPNetwork.Parse("0.0.0.0/8"), System.Net.IPNetwork.Parse("10.0.0.0/8"), System.Net.IPNetwork.Parse("192.0.0.0/24"),
+        System.Net.IPNetwork.Parse("100.64.0.0/10"), System.Net.IPNetwork.Parse("127.0.0.0/8"),
+        System.Net.IPNetwork.Parse("169.254.0.0/16"), System.Net.IPNetwork.Parse("172.16.0.0/12"),
+        System.Net.IPNetwork.Parse("192.0.2.0/24"), System.Net.IPNetwork.Parse("192.168.0.0/16"),
+        System.Net.IPNetwork.Parse("198.18.0.0/15"), System.Net.IPNetwork.Parse("198.51.100.0/24"),
+        System.Net.IPNetwork.Parse("203.0.113.0/24"), System.Net.IPNetwork.Parse("224.0.0.0/3"),
+    ];
+
+    // Inside 2000::/3 but not public: documentation, and 6to4, which carries any IPv4 address inside.
+    private static readonly System.Net.IPNetwork[] NonPublicIPv6 =
+    [
+        System.Net.IPNetwork.Parse("2001:db8::/32"), System.Net.IPNetwork.Parse("2002::/16"),
+    ];
+
+    private static bool PublicHttpsUrl(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
+            || !uri.IsWellFormedOriginalString() || uri.UserInfo.Length != 0)
+        {
+            return false;
+        }
+        var host = uri.IdnHost.TrimEnd('.');
+        if (IPAddress.TryParse(host, out var address))
+        {
+            if (address.IsIPv4MappedToIPv6)
+            {
+                address = address.MapToIPv4();
+            }
+            return address.AddressFamily == AddressFamily.InterNetwork
+                ? !NonPublicIPv4.Any(net => net.Contains(address))
+                : (address.GetAddressBytes()[0] & 0xe0) == 0x20 && !address.IsIPv6Teredo && !NonPublicIPv6.Any(net => net.Contains(address));
+        }
+        // A last label that starts with a digit is no real TLD: "0177.0.0.1" or "127.1" may still be read as
+        // an address by the system resolver mihomo dials through.
+        return uri.HostNameType == UriHostNameType.Dns && host.Contains('.') && char.IsAsciiLetter(host[(host.LastIndexOf('.') + 1)..].FirstOrDefault())
+            && !host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+            && !host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
+            && !Equal(host, "home.arpa") && !host.EndsWith(".home.arpa", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void NormalizeClashKeys(YamlMappingNode map, string[] fields)
+    {
+        if (!TryNormalizeClashKeys(map, fields))
+        {
+            throw new InvalidDataException("Ambiguous Clash configuration keys after normalization.");
+        }
+    }
+
+    private static bool TryNormalizeClashKeys(YamlMappingNode map, string[] fields)
+    {
+        foreach (var (keyNode, value) in map.Children.ToList())
+        {
+            if (keyNode is not YamlScalarNode { Value: { } key } || key == "<<")
+            {
+                return false;
+            }
+            var normalized = key.Replace('_', '-').ToLowerInvariant();
+            if (key != normalized && fields.Contains(normalized))
+            {
+                if (!map.Children.TryAdd(new YamlScalarNode(normalized), value))
+                {
+                    return false;
+                }
+                map.Children.Remove(keyNode);
+            }
+        }
+        return true;
     }
 
     private static YamlNode? Child(YamlMappingNode map, string key) =>
@@ -494,16 +637,82 @@ public static class V2pnCoreConfigFilter
 
     #region Shared
 
+    private static bool Equal(string? value, string key) => string.Equals(value, key, StringComparison.OrdinalIgnoreCase);
+
+    private static JsonNode? Get(JsonObject? obj, string key) =>
+        obj == null ? null : obj.TryGetPropertyValue(key, out var value) ? value : obj.FirstOrDefault(p => Equal(p.Key, key)).Value;
+
+    private static bool RemoveAll(JsonObject obj, string key)
+    {
+        var matches = obj.Where(p => Equal(p.Key, key)).Select(p => p.Key).ToList();
+        foreach (var match in matches)
+        {
+            obj.Remove(match);
+        }
+        return matches.Count > 0;
+    }
+
+    private static void Set(JsonObject obj, string key, JsonNode value)
+    {
+        RemoveAll(obj, key);
+        obj[key] = value;
+    }
+
+    private static void ValidateKeys(JsonObject root, ECoreType? wholeCore = null)
+    {
+        try
+        {
+            var dns = Get(root, "dns") as JsonObject;
+            var hosts = wholeCore == ECoreType.Xray ? Get(dns, "hosts") : null;
+            var servers = wholeCore == ECoreType.sing_box ? Get(dns, "servers") as JsonArray : null;
+            Visit(root);
+
+            void Visit(JsonNode? node)
+            {
+                if (node is JsonArray array)
+                {
+                    foreach (var item in array)
+                    {
+                        Visit(item);
+                    }
+                }
+                else if (node is JsonObject obj)
+                {
+                    var dataMap = obj == hosts || (servers != null && obj.Parent is JsonObject server
+                        && server.Parent == servers && obj == Get(server, "predefined") && Equal(Str(Get(server, "type")), "hosts"));
+                    var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var (key, value) in obj)
+                    {
+                        if (!dataMap && !key.All(char.IsAscii))
+                        {
+                            throw new JsonException($"Non-ASCII configuration key: {key}");
+                        }
+                        if (!names.Add(key))
+                        {
+                            throw new JsonException($"Duplicate configuration key: {key}");
+                        }
+                        Visit(value);
+                    }
+                }
+            }
+        }
+        catch (ArgumentException ex)
+        {
+            // JsonObject materializes its dictionary lazily and rejects identical keys before enumeration.
+            throw new JsonException($"Duplicate configuration key: {ex.Message}", ex);
+        }
+    }
+
     /// <summary>
     /// Keeps a listener on this computer: a loopback address stays, a missing or other address becomes
     /// 127.0.0.1 (the cores listen on every interface without one). A socket path or a host name: false.
     /// </summary>
     private static bool KeepLocal(JsonObject listener, List<string> removed, string name)
     {
-        var listen = listener["listen"];
+        var listen = Get(listener, "listen");
         if (listen is null)
         {
-            listener["listen"] = Global.Loopback;
+            Set(listener, "listen", Global.Loopback);
             removed.Add($"{name}: listen on every interface");
             return true;
         }
@@ -520,7 +729,7 @@ public static class V2pnCoreConfigFilter
         {
             if (!IPAddress.IsLoopback(ip))
             {
-                listener["listen"] = Global.Loopback;
+                Set(listener, "listen", Global.Loopback);
                 removed.Add($"{name}: listen {text}");
             }
             return true;
@@ -533,7 +742,7 @@ public static class V2pnCoreConfigFilter
         switch (node)
         {
             case JsonObject obj:
-                foreach (var key in obj.Select(p => p.Key).ToList())
+                foreach (var (key, value) in obj.ToList())
                 {
                     if (match(key))
                     {
@@ -542,7 +751,7 @@ public static class V2pnCoreConfigFilter
                     }
                     else
                     {
-                        RemoveKeys(obj[key], match, removed, name);
+                        RemoveKeys(value, match, removed, name);
                     }
                 }
                 break;
@@ -558,8 +767,8 @@ public static class V2pnCoreConfigFilter
 
     private static string Name(JsonObject item, string kindKey, string? fallback = null)
     {
-        var tag = Str(item["tag"]);
-        var kind = Str(item[kindKey]) ?? fallback ?? "?";
+        var tag = Str(Get(item, "tag"));
+        var kind = Str(Get(item, kindKey)) ?? fallback ?? "?";
         return tag != null ? $"{kind} {tag}" : kind;
     }
 

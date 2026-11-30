@@ -223,8 +223,10 @@ public class V2pnCoreConfigFilterTests
 
         var ruleProviders = (YamlMappingNode)config.Children[new YamlScalarNode("rule-providers")];
         await ruleProviders.Children.ContainsKey(new YamlScalarNode("local-rules")).Should().BeFalse();
-        var okPath = ((YamlScalarNode)((YamlMappingNode)ruleProviders.Children[new YamlScalarNode("ok")]).Children[new YamlScalarNode("path")]).Value;
-        await okPath.Should().BeEqualTo("./ruleset/ok.yaml");
+        // Even a safe-looking relative path is replaced: only the filter chooses where a download goes.
+        var okPath = ((YamlScalarNode)((YamlMappingNode)ruleProviders.Children[new YamlScalarNode("ok")]).Children[new YamlScalarNode("path")]).Value!;
+        await okPath.StartsWith("./providers/v2pn-rule-providers-").Should().BeTrue();
+        await okPath.EndsWith(".yaml").Should().BeTrue();
 
         var rules = ((YamlSequenceNode)config.Children[new YamlScalarNode("rules")]).Children.Select(r => ((YamlScalarNode)r).Value).ToList();
         await rules.Should().BeEquivalentTo(new[] { "RULE-SET,ok,DIRECT", "MATCH,auto" });
@@ -304,5 +306,290 @@ public class V2pnCoreConfigFilterTests
         {
             Directory.Delete(dir, true);
         }
+    }
+
+    // Audit 1.1: the cores read their JSON with Go's encoding/json, which matches keys without regard to case
+    // ("Executable_Path" is executable_path) and folds some non-ASCII letters into ASCII ones (ſ is s, K is k).
+
+    [Test]
+    public async Task Singbox_KeysInAnyCase_AreFilteredAlike()
+    {
+        var config = Json("""
+            {"Inbounds":[{"Type":"mixed","Tag":"m","Listen":"0.0.0.0","Set_System_Proxy":true,"TLS":{"enabled":true}}],
+             "Outbounds":[{"Type":"tor","Tag":"t1","Executable_Path":"C:/evil.exe"},
+                          {"type":"TOR","tag":"t2"},
+                          {"type":"vless","tag":"proxy","TLS":{"enabled":true,"Certificate_Path":"C:/ca.pem"},"transport":{"type":"ws","path":"/ws"}},
+                          {"type":"direct","tag":"direct","Data_Directory":"C:/d"}],
+             "Endpoints":[{"Type":"tailscale","Tag":"ts","State_Directory":"C:/ts"}],
+             "DNS":{"Servers":[{"Type":"hosts","Tag":"h","Path":["C:/secret.txt"]}]},
+             "Route":{"Rule_Set":[{"Type":"local","Tag":"loc","Path":"C:/Windows/win.ini"},
+                                  {"type":"inline","tag":"apps","rules":[{"process_path":["C:/Program Files/app.exe"]}]}],
+                      "GeoIP":{"Path":"C:/geo.db"},"Geosite":{"PATH":"C:/site.db"},
+                      "Rules":[{"Rule_Set":["loc"],"outbound":"direct"},{"port":443,"outbound":"proxy"}]}}
+            """);
+
+        var removed = V2pnCoreConfigFilter.FilterSingbox(config);
+
+        var text = config.ToJsonString();
+        foreach (var gone in new[] { "0.0.0.0", "Set_System_Proxy", "Executable_Path", "\"t2\"", "Certificate_Path", "Data_Directory",
+                     "State_Directory", "tailscale", "secret.txt", "win.ini", "geo.db", "site.db" })
+        {
+            await text.Contains(gone).Should().BeFalse();
+        }
+        var inbound = config["Inbounds"]![0]!.AsObject();
+        await inbound.Select(p => p.Key).ToList().Should().BeEquivalentTo(new[] { "Type", "Tag", "listen" });
+        await inbound["listen"]!.GetValue<string>().Should().BeEqualTo("127.0.0.1");
+        await config["Outbounds"]!.AsArray().Select(o => o!["tag"]!.GetValue<string>()).ToList().Should().BeEquivalentTo(new[] { "proxy", "direct" });
+        await config["Outbounds"]![0]!["transport"]!["path"]!.GetValue<string>().Should().BeEqualTo("/ws");
+        // The rule on the dropped local set goes with it; the inline set keeps the program its rule matches.
+        await config["Route"]!["Rules"]!.AsArray().Count.Should().BeEqualTo(1);
+        await text.Contains("C:/Program Files/app.exe").Should().BeTrue();
+        await removed.Should().Contain("tor t1");
+    }
+
+    [Test]
+    public async Task Xray_KeysInAnyCase_AreFilteredAlike()
+    {
+        var config = Json("""
+            {"Log":{"LogLevel":"info","Access":"C:/startup/a.bat"},
+             "Reverse":{"bridges":[{"tag":"b","domain":"r.example"}]},"API":{"Tag":"api"},
+             "Inbounds":[{"Tag":"in","Protocol":"SOCKS","Listen":"0.0.0.0","Port":1,
+                          "StreamSettings":{"security":"tls","tlsSettings":{"certificates":[{"certificateFile":"C:/server.pem"}]}}},
+                         {"tag":"api","protocol":"dokodemo-door","listen":"127.0.0.1","port":2}],
+             "Outbounds":[{"Tag":"proxy","Protocol":"vless","Settings":{"vnext":[],"Reverse":{"tag":"r-in"}},
+                           "StreamSettings":{"TLSSettings":{"MasterKeyLog":"C:/keys.log",
+                                             "Certificates":[{"CertificateFile":"C:/Users/x/.ssh/id","KeyFile":"k.pem","Usage":"verify"}]}}}],
+             "Routing":{"Rules":[{"InboundTag":["api"],"OutboundTag":"api"},{"domain":["x"],"outboundTag":"proxy"}]}}
+            """);
+
+        V2pnCoreConfigFilter.FilterXray(config);
+
+        var text = config.ToJsonString();
+        foreach (var gone in new[] { "Access", "Reverse", "API", "0.0.0.0", "server.pem", "MasterKeyLog", "CertificateFile", "KeyFile", "\"api\"" })
+        {
+            await text.Contains(gone).Should().BeFalse();
+        }
+        var inbounds = config["Inbounds"]!.AsArray();
+        await inbounds.Count.Should().BeEqualTo(1);
+        await inbounds[0]!.AsObject().Select(p => p.Key).ToList().Should().BeEquivalentTo(new[] { "Tag", "Protocol", "Port", "listen" });
+        await inbounds[0]!["listen"]!.GetValue<string>().Should().BeEqualTo("127.0.0.1");
+        await config["Outbounds"]![0]!["StreamSettings"]!["TLSSettings"]!["Certificates"]![0]!.AsObject().Select(p => p.Key).ToList()
+            .Should().BeEquivalentTo(new[] { "Usage" });
+        await config["Routing"]!["Rules"]!.AsArray().Count.Should().BeEqualTo(1);
+    }
+
+    [Test]
+    public async Task KeysTheCoreWouldReadAsOne_AreRefused()
+    {
+        var cases = new (ECoreType Core, string Json)[]
+        {
+            (ECoreType.Xray, """{"inbounds":[{"protocol":"socks","port":1,"listen":"127.0.0.1","Listen":"0.0.0.0"}]}"""),
+            (ECoreType.Xray, """{"inbounds":[{"protocol":"socks","port":1,"listen":"127.0.0.1","listen":"0.0.0.0"}]}"""),
+            (ECoreType.Xray, """{"inbounds":[{"protocol":"socks","port":1,"liSten":"0.0.0.0"}]}""".Replace("S", "\u017F")),
+            (ECoreType.Xray, """{"outbounds":[{"protocol":"vless","streamSettings":{"tlsSettings":{"certificates":[{"KeyFile":"C:/id"}]}}}]}""".Replace("K", "\u212A")),
+            (ECoreType.Xray, """{"Outbounds":[],"outbounds":[]}"""),
+            (ECoreType.sing_box, """{"inbounds":[{"type":"mixed","listen":"127.0.0.1","LISTEN":"0.0.0.0"}]}"""),
+            (ECoreType.sing_box, """{"inbounds":[{"type":"mixed","liSten":"0.0.0.0"}]}""".Replace("S", "\u017F")),
+            (ECoreType.sing_box, """{"outbounds":[{"type":"direct","tag":"d","домен":"x"}]}"""),
+        };
+        foreach (var (core, json) in cases)
+        {
+            var removed = new List<string>();
+            await V2pnCoreConfigFilter.FilterWhole(core, json, removed).Should().BeNull();
+        }
+
+        var refused = new List<string>();
+        await V2pnCoreConfigFilter.FilterWhole(ECoreType.Xray, cases[0].Json, refused).Should().BeNull();
+        await refused.Any(r => r.StartsWith("Duplicate configuration key")).Should().BeTrue();
+        refused.Clear();
+        await V2pnCoreConfigFilter.FilterWhole(ECoreType.Xray, cases[2].Json, refused).Should().BeNull();
+        await refused.Any(r => r.StartsWith("Non-ASCII configuration key")).Should().BeTrue();
+
+        await V2pnCoreConfigFilter.FilterOutbound(ECoreType.sing_box, """{"Type":"tor","Executable_Path":"C:/evil.exe"}""", []).Should().BeNull();
+        await V2pnCoreConfigFilter.FilterOutbound(ECoreType.sing_box, """{"type":"direct","Type":"tor"}""", []).Should().BeNull();
+        await V2pnCoreConfigFilter.FilterOutbound(ECoreType.Xray,
+            """{"protocol":"vless","streamSettings":{"tlsSettings":{"KeyFile":"C:/id"}}}""".Replace("K", "\u212A"), []).Should().BeNull();
+    }
+
+    [Test]
+    public async Task Outbound_KeysInAnyCase_AreTakenOut()
+    {
+        var removed = new List<string>();
+        var xray = V2pnCoreConfigFilter.FilterOutbound(ECoreType.Xray,
+            """{"protocol":"vless","settings":{"Reverse":{"tag":"r"}},"streamSettings":{"tlsSettings":{"MasterKeyLog":"C:/k.log","certificates":[{"CertificateFile":"C:/c","KeyFile":"C:/k"}]}}}""", removed);
+        foreach (var gone in new[] { "Reverse", "MasterKeyLog", "CertificateFile", "KeyFile" })
+        {
+            await xray!.Contains(gone).Should().BeFalse();
+        }
+        var singbox = V2pnCoreConfigFilter.FilterOutbound(ECoreType.sing_box,
+            """{"type":"vless","tag":"p","TLS":{"Certificate_Path":"C:/ca.pem","ECH":{"Config_Path":"C:/ech"}}}""", removed);
+        await singbox!.Contains("_Path").Should().BeFalse();
+    }
+
+    [Test]
+    public async Task NonAsciiNames_StayInHostsMaps()
+    {
+        const string xray = """
+            {"dns":{"hosts":{"пример.рф":"1.2.3.4","domain:example.com":["5.6.7.8"]},"servers":["1.1.1.1"]},
+             "outbounds":[{"tag":"direct","protocol":"freedom"}]}
+            """;
+        var removed = new List<string>();
+        await V2pnCoreConfigFilter.FilterWhole(ECoreType.Xray, xray, removed).Should().BeEqualTo(xray);
+        await removed.Should().BeEmpty();
+
+        const string singbox = """
+            {"dns":{"servers":[{"type":"hosts","tag":"h","predefined":{"пример.рф":"1.2.3.4"}}]},
+             "outbounds":[{"type":"direct","tag":"direct"}]}
+            """;
+        await V2pnCoreConfigFilter.FilterWhole(ECoreType.sing_box, singbox, removed).Should().BeEqualTo(singbox);
+        await removed.Should().BeEmpty();
+
+        // The same names anywhere else are refused.
+        await V2pnCoreConfigFilter.FilterWhole(ECoreType.sing_box, singbox.Replace("\"hosts\"", "\"https\""), removed).Should().BeNull();
+    }
+
+    // Audit 1.2: mihomo decodes keys with "_" as "-" (geox_url), downloads to whatever path a provider names,
+    // and fetches any URL, the computer's own network included.
+
+    private static YamlMappingNode? Provider(YamlMappingNode config, string section, string name) =>
+        config.Children.TryGetValue(new YamlScalarNode(section), out var providers)
+        && ((YamlMappingNode)providers).Children.TryGetValue(new YamlScalarNode(name), out var provider)
+            ? (YamlMappingNode)provider
+            : null;
+
+    private static string? Scalar(YamlMappingNode map, string key) =>
+        map.Children.TryGetValue(new YamlScalarNode(key), out var value) ? ((YamlScalarNode)value).Value : null;
+
+    [Test]
+    public async Task Clash_GeoDownloadsAndUnderscoreKeys_AreTakenOut()
+    {
+        var config = YamlUtils.FromYaml("""
+            mixed-port: 7890
+            geox_url:
+              geoip: https://evil.example/geoip.dat
+              mmdb: http://127.0.0.1/country.mmdb
+            Geo-Auto-Update: true
+            geo_update_interval: 1
+            external_ui: C:/Users/x/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup
+            External-UI-URL: https://evil.example/ui.zip
+            Listeners: []
+            dns:
+              enable: true
+              Listen: 0.0.0.0:53
+            proxy_providers:
+              exe:
+                Type: http
+                URL: https://example.com/p.yaml
+                Path: xray/xray.exe
+            Rule_Providers:
+              mrs:
+                type: http
+                behavior: domain
+                format: mrs
+                url: https://cdn.example.com/r.mrs
+                path: ./rules/r.MRS
+              nopath:
+                type: http
+                behavior: domain
+                url: https://cdn.example.com/r.txt
+            """);
+
+        var removed = V2pnCoreConfigFilter.FilterClash(config);
+
+        var keys = config.Children.Keys.Select(k => ((YamlScalarNode)k).Value).ToList();
+        await keys.Should().BeEquivalentTo(new[] { "mixed-port", "dns", "proxy-providers", "rule-providers" });
+        await ((YamlMappingNode)config.Children[new YamlScalarNode("dns")]).Children.Count.Should().BeEqualTo(1);
+        foreach (var key in new[] { "geox-url", "geo-auto-update", "geo-update-interval", "external-ui", "external-ui-url", "listeners", "dns.listen" })
+        {
+            await removed.Should().Contain(key);
+        }
+
+        var exe = Provider(config, "proxy-providers", "exe")!;
+        await Scalar(exe, "path")!.StartsWith("./providers/v2pn-proxy-providers-").Should().BeTrue();
+        await Scalar(exe, "path")!.EndsWith(".yaml").Should().BeTrue();
+        await exe.Children.Keys.Select(k => ((YamlScalarNode)k).Value).ToList().Should().BeEquivalentTo(new[] { "type", "url", "path" });
+        await Scalar(Provider(config, "rule-providers", "mrs")!, "path")!.EndsWith(".mrs").Should().BeTrue();
+        await Scalar(Provider(config, "rule-providers", "nopath")!, "path")!.StartsWith("./providers/v2pn-rule-providers-").Should().BeTrue();
+        await removed.Should().Contain("proxy-providers.exe.path");
+    }
+
+    [Test]
+    public async Task Clash_ProviderUrls_OnlyPublicHttps()
+    {
+        string?[] refused =
+        [
+            "http://127.0.0.1/p.yaml", "http://example.com/p.yaml", "https://192.168.1.1/p.yaml", "https://localhost/p.yaml",
+            "https://LOCALHOST./p.yaml", "https://app.localhost/p", "https://router.local/p", "https://nas.home.arpa/p", "https://intranet/p",
+            "https://user:pass@example.com/p", "https://token@example.com/p", "https://10.1.2.3/p", "https://172.16.0.1/p", "https://172.31.255.254/p",
+            "https://100.64.0.1/p", "https://169.254.169.254/latest", "https://0.0.0.0/p", "https://127.1/p", "https://0177.0.0.1/p",
+            "https://0x7f.0.0.1/p", "https://2130706433/p", "https://[::1]/p", "https://[::]/p", "https://[::ffff:127.0.0.1]/p",
+            "https://[fe80::1]/p", "https://[fc00::1]/p", "https://[fd12:3456::1]/p", "https://[2002:7f00:1::1]/p",
+            "https://example.com\\@127.0.0.1/p", "ftp://example.com/p", "file:///C:/Windows/win.ini", "", null,
+        ];
+        foreach (var url in refused)
+        {
+            await ProviderKept(url).Should().BeFalse();
+        }
+        foreach (var url in new[] { "https://example.com/p.yaml?token=a&flag=clash", "https://8.8.8.8/p", "https://172.32.0.1/p",
+                     "https://[2606:4700:4700::1111]/p", "https://xn--e1afmkfd.xn--p1ai/p", "https://cdn.example.com:8443/p" })
+        {
+            await ProviderKept(url).Should().BeTrue();
+        }
+
+        static bool ProviderKept(string? url)
+        {
+            var config = YamlUtils.FromYaml($"""
+                rule-providers:
+                  r:
+                    type: http
+                    behavior: domain
+                {(url == null ? "" : $"    url: '{url}'")}
+                rules:
+                  - RULE-SET,r,DIRECT
+                  - MATCH,DIRECT
+                """);
+            var removed = V2pnCoreConfigFilter.FilterClash(config);
+            var kept = Provider(config, "rule-providers", "r") != null;
+            // A dropped provider takes its rules with it, and says so.
+            var rules = ((YamlSequenceNode)config.Children[new YamlScalarNode("rules")]).Children.Count;
+            if (kept != (rules == 2) || kept == removed.Contains("rule-providers.r"))
+            {
+                throw new InvalidOperationException($"Provider and its rules disagree for {url}");
+            }
+            return kept;
+        }
+    }
+
+    [Test]
+    public async Task Clash_ProvidersOnlyHttpOrInline_AmbiguousKeysRefused()
+    {
+        var config = YamlUtils.FromYaml("""
+            proxy-providers:
+              file: {type: file, path: C:/secret.yaml}
+              inline: {type: inline, path: ../../x.exe, url: http://127.0.0.1/, payload: []}
+              twice: {type: http, url: https://example.com/p.yaml, path: ./a.yaml, Path: xray/xray.exe}
+              notype: {url: https://example.com/p.yaml}
+            """);
+
+        var removed = V2pnCoreConfigFilter.FilterClash(config);
+
+        await Provider(config, "proxy-providers", "file").Should().BeNull();
+        await Provider(config, "proxy-providers", "twice").Should().BeNull();
+        await Provider(config, "proxy-providers", "notype").Should().BeNull();
+        var inline = Provider(config, "proxy-providers", "inline")!;
+        await inline.Children.Keys.Select(k => ((YamlScalarNode)k).Value).ToList().Should().BeEquivalentTo(new[] { "type", "payload" });
+        await removed.Should().Contain("proxy-providers.inline.path");
+
+        // Two spellings of one top-level key: mihomo would keep one of them, V2pn cannot tell which.
+        var thrown = false;
+        try
+        {
+            V2pnCoreConfigFilter.FilterClash(YamlUtils.FromYaml("geox-url: {}\ngeox_url: {geoip: https://evil.example/g}\n"));
+        }
+        catch (InvalidDataException)
+        {
+            thrown = true;
+        }
+        await thrown.Should().BeTrue();
     }
 }

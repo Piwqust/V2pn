@@ -24,15 +24,32 @@ public static partial class L
     public static string UpdAuto => T("Update V2pn automatically", "Обновлять V2pn автоматически");
     public static string UpdAutoHint => T("New versions download in the background and install the next time V2pn starts.", "Новые версии скачиваются в фоне и ставятся при следующем запуске V2pn.");
     public static string UpdBeta => T("Get beta versions", "Получать бета-версии");
-    public static string UpdBetaHint => T(
-        "Try new versions a few days before everyone else and help find what breaks. A beta may have bugs. Turned off, V2pn keeps the beta it has until a newer release replaces it.",
-        "Пробовать новые версии на несколько дней раньше всех и помогать найти, что сломалось. В бете бывают ошибки. Если выключить, V2pn останется на своей бете, пока её не заменит более новый релиз.");
+    public static string UpdBetaAllHint => T(
+        "V2pn and the Xray core get new versions a few days before everyone else. A beta may have bugs. Turned off, V2pn keeps the beta it has until a newer release replaces it.",
+        "V2pn и ядро Xray получают новые версии на несколько дней раньше всех. В бете бывают ошибки. Если выключить, V2pn останется на своей бете, пока её не заменит более новый релиз.");
+    public static string UpdBetaCoresHint => T(
+        "The Xray core gets new versions a few days before everyone else. A beta may have bugs. V2pn itself takes only releases through winget.",
+        "Ядро Xray получает новые версии на несколько дней раньше всех. В бете бывают ошибки. Сам V2pn через winget получает только релизы.");
+    public static string UpdViaVpnHint => T(
+        "Updates come through the connected server, so they arrive even where GitHub is blocked.",
+        "Обновления идут через подключённый сервер, поэтому доходят и там, где GitHub заблокирован.");
     public static string UpdReport => T("Tell V2pn when an update fails", "Сообщать V2pn о неудачных обновлениях");
     public static string UpdReportHint => T(
         "Only which version failed to replace which, the system and the step, such as \"download\" or \"start\". Nothing about you, your servers or your settings. Off unless you turn it on.",
         "Только какая версия не смогла заменить какую, система и шаг, например «скачивание» или «запуск». Ничего о вас, ваших серверах и настройках. Выключено, пока вы не включите.");
     public static string UpdComponents => T("Cores and lists", "Ядра и списки");
-    public static string UpdComponentsHint => Tk("Turn on what to check, then press Update.", "Turn on what to check, then press Update selected.", "Отметьте, что проверять, и нажмите «Обновить отмеченное».");
+    public static string UpdPartsHint => T(
+        "V2pn connects to servers through these cores, and the lists decide which sites go around the VPN. New versions fix connection problems and support new kinds of servers.",
+        "Через эти ядра V2pn подключается к серверам, а списки решают, какие сайты идут мимо VPN. Новые версии исправляют сбои подключения и поддерживают новые виды серверов.");
+    public static string UpdPartsNote => T("The connection pauses for a few seconds while the cores are replaced.", "Пока ядра заменяются, связь пропадает на несколько секунд.");
+    public static string UpdPartsCheck => T("Check", "Проверить");
+    public static string UpdPartsUpdate => T("Update", "Обновить");
+    public static string UpdPartChecking => T("Checking…", "Проверка…");
+    public static string UpdPartLatest => T("Latest version, {0}", "Последняя версия, {0}");
+    public static string UpdPartUpdated => T("Updated", "Обновлено");
+    public static string UpdGeoAlways => T("Downloaded anew with every update", "Скачиваются заново при каждом обновлении");
+    public static string UpdMore => T("More settings", "Ещё настройки");
+    public static string UpdLess => T("Hide settings", "Скрыть настройки");
 
     public static string UpdBadgeAvailable => T("Update available", "Есть обновление");
     public static string UpdBadgeReady => T("Restart to update", "Перезапустить и обновить");

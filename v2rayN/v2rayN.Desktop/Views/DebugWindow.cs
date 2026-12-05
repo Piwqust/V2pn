@@ -214,7 +214,19 @@ public sealed class DebugWindow : Window
         Row("Серверы v2rayN", Run("VLESS", vm => vm.AddVlessServerCmd), Run("Shadowsocks", vm => vm.AddShadowsocksServerCmd),
             Run("WireGuard", vm => vm.AddWireguardServerCmd), Run("Свой конфиг", vm => vm.AddCustomServerCmd),
             Run("Группа", vm => vm.AddPolicyGroupServerCmd), Run("Цепочка", vm => vm.AddProxyChainServerCmd),
-            Action("Выбор сервера", () => _ = AppManager.Instance.WindowDialog.ShowDialogAsync(new ProfilesSelectViewModel()))));
+            Action("Выбор сервера", () => _ = AppManager.Instance.WindowDialog.ShowDialogAsync(new ProfilesSelectViewModel())),
+            // V2pn's questions, one of each kind, for a scripted look (V2PN_PERF's "click-<name>" opens them).
+            Named(Action("Вопрос", () => _ = UI.ShowYesNo(ResUI.RemoveServer)), "debugAsk"),
+            Named(Action("Трей или выход", () => _ = UI.ShowChoice(L.CloseToTrayTitle, L.CloseToTrayBody, L.CloseToTrayHide, L.Quit, icon: "SemiIconShrink")), "debugAskTray"),
+            Named(Action("Ссылка", () => _ = UI.ShowChoice(L.LinkAddTitle, string.Join("\n\n", L.LinkAddAsk, L.LinkAddBody, L.LinkAddPlainHttp), L.LinkAddYes, L.LinkAddNo,
+                DialogTone.Info, "SemiIconDownloadStroked", new DialogCard("Configra Family", "configra.net"))), "debugAskLink"),
+            Named(Action("Администратор", () => _ = UI.ShowYesNo(L.VpnRestartAsAdmin, L.Restart, icon: "SemiIconShieldStroked")), "debugAskAdmin")));
+
+    private static Button Named(Button button, string name)
+    {
+        button.Name = name;
+        return button;
+    }
 
     private Control Run(string text, Func<MainWindowViewModel, ReactiveCommand<RxVoid, RxVoid>> command) =>
         Action(text, () =>

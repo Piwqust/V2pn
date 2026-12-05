@@ -4,6 +4,19 @@ What changes for the people who use the app. Each version's section becomes the 
 
 ## Unreleased
 
+### Updates window
+
+- Updates open in a window of their own instead of a panel over the main window: move it anywhere, keep working in the main window, and it keeps its width while its height follows what it shows. The window is also simpler. V2pn itself is at the top with one button and the automatic-update switch. Below it, the cores and site lists say what they are for and how each one stands, such as "Version 26.11.9 is available", and have their own Check and Update buttons, so it is clear what Update replaces. The window checks the cores when it opens, at most once an hour.
+- Beta versions, downloading through the VPN, failure reports and developer mode moved under "More settings". One beta switch now covers V2pn and the Xray core; before, Xray had a switch of its own in its row.
+
+### Windows
+
+- Settings, Updates, DNS, rule sets, subscriptions, hotkeys and the server editors are built like the main window: V2pn's mark and the window's name in the title bar, the content on raised panels with the same rounded corners. Before, they had the system's strip in another colour, with a small grey title and a greyed-out minimize button. On Windows the windows have rounder corners (24 px; Windows itself rounds by 8 at most) and their own shadow; drag the space just outside the edge to resize.
+- V2pn's questions ("Delete?", "Minimize to the tray or quit?", "Add this subscription?") are redesigned: a compact card whose header says what kind of question it is (red for a deletion, blue for information), with what the question is about and the answers below it.
+- In Settings, Save and Cancel sit under the pages, so the list of sections runs the full height of the window.
+- Windows open over the main window, on its screen, instead of in the middle of the main screen. A window left maximized opens at its normal size next time, and none opens larger than the screen.
+- Hotkeys and Updates are as tall as what they show, without an empty area at the bottom.
+
 ### Ping and servers
 
 - With "Careful connections" on (blocking bypass), testing a long list is faster: V2pn no longer starts a core for every dozen servers and waits for the slowest of them. Servers on one address are still tested one at a time, 3 seconds apart.

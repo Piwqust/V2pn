@@ -22,21 +22,8 @@
         Settings, regrouped by what they do for the user rather than by v2rayN's config sections.
         Every control keeps its v2rayN name, so the bindings in the code-behind are unchanged.
     -->
-    <DockPanel>
-        <Border Classes="dialogfooter" DockPanel.Dock="Bottom">
-            <StackPanel Classes="footer">
-                <Button
-                    x:Name="btnSave"
-                    Content="{x:Static loc:L.Save}"
-                    IsDefault="True" />
-                <Button
-                    x:Name="btnCancel"
-                    Content="{x:Static loc:L.Cancel}"
-                    IsCancel="True" />
-            </StackPanel>
-        </Border>
-
-        <Grid ColumnDefinitions="264,*">
+    <!--  The navigation runs the window's full height; Save and Cancel belong to the pages beside it.  -->
+    <Grid ColumnDefinitions="264,*">
             <Border Classes="settingsnav">
                 <DockPanel Margin="12,14,12,12">
                     <TextBox
@@ -237,10 +224,22 @@
                 </DockPanel>
             </Border>
 
-            <ScrollViewer
-                x:Name="svContent"
-                Grid.Column="1"
-                HorizontalScrollBarVisibility="Disabled">
+            <!--  The page's panel in V2pn's dialog frame (Common/DialogFrame.cs).  -->
+            <Border Grid.Column="1" Classes="framepanel">
+            <DockPanel>
+            <Border Classes="dialogfooter" DockPanel.Dock="Bottom">
+                <StackPanel Classes="footer">
+                    <Button
+                        x:Name="btnSave"
+                        Content="{x:Static loc:L.Save}"
+                        IsDefault="True" />
+                    <Button
+                        x:Name="btnCancel"
+                        Content="{x:Static loc:L.Cancel}"
+                        IsCancel="True" />
+                </StackPanel>
+            </Border>
+            <ScrollViewer x:Name="svContent" HorizontalScrollBarVisibility="Disabled">
                 <!--  A page joins the tree when it is first shown (Common/DeferredStack.cs).  -->
                 <common:DeferredStack Margin="32,24,32,32" Spacing="6">
                 <common:DeferredStack.Held>
@@ -1530,6 +1529,7 @@
                 </common:DeferredStack.Held>
                 </common:DeferredStack>
             </ScrollViewer>
-        </Grid>
-    </DockPanel>
+            </DockPanel>
+            </Border>
+    </Grid>
 </Window>

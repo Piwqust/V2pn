@@ -3,9 +3,10 @@ using System.Runtime.InteropServices;
 namespace v2rayN.Desktop.Common;
 
 /// <summary>
-/// Dialogs keep the native Windows title bar (snap, system menu, real caption buttons) but paint
-/// it in the dialog's own surface colour, so the bar and the window read as one piece in both themes.
-/// Windows 11 honours the caption and text colours; Windows 10 only takes the dark-mode flag.
+/// The system's part of a dialog's frame in the dialog's own colours: dark mode, and the border (and the caption, where
+/// a window still shows the system's bar) in the dialog's surface colour, so the frame and the window read as one piece
+/// in both themes. The dialogs draw their own title bar (DialogFrame). Windows 11 honours the caption, border and text
+/// colours; Windows 10 only takes the dark-mode flag.
 /// </summary>
 internal static class DialogChrome
 {
@@ -13,6 +14,9 @@ internal static class DialogChrome
     private const int DwmBorderColor = 34;
     private const int DwmCaptionColor = 35;
     private const int DwmTextColor = 36;
+    private const int DwmWindowCornerPreference = 33;
+    private const int DwmCornerDoNotRound = 1;
+    private const int DwmColorNone = unchecked((int)0xFFFFFFFE);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
@@ -42,6 +46,16 @@ internal static class DialogChrome
             var dark = window.ActualThemeVariant == ThemeVariant.Dark || window.ActualThemeVariant.InheritVariant == ThemeVariant.Dark;
             var flag = dark ? 1 : 0;
             DwmSetWindowAttribute(handle, DwmUseImmersiveDarkMode, ref flag, sizeof(int));
+
+            // A window that draws its own edge (DialogFrame) gets none from Windows: no rounding, no border line.
+            if (window.Classes.Contains("drawn"))
+            {
+                var corner = DwmCornerDoNotRound;
+                DwmSetWindowAttribute(handle, DwmWindowCornerPreference, ref corner, sizeof(int));
+                var none = DwmColorNone;
+                DwmSetWindowAttribute(handle, DwmBorderColor, ref none, sizeof(int));
+                return;
+            }
 
             if (ColorOf(window, "V2DialogBackground") is { } caption)
             {

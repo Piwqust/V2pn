@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Avalonia.Data.Converters;
 using v2rayN.Desktop.Common;
 
@@ -16,13 +17,64 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
         _ => name ?? string.Empty,
     });
 
-    /// <summary>v2rayN fills every row with "Check Update" until there is news; that repeat is noise.</summary>
-    public static readonly FuncValueConverter<string?, bool> HasNews = new(remarks =>
-        !remarks.IsNullOrEmpty() && remarks != ResUI.menuCheckUpdate);
+    /// <summary>A part's state in a few words, from the message v2rayN writes into the row (values: Remarks, IsGeoFile).</summary>
+    public static readonly FuncMultiValueConverter<object?, string> PartState = new(values =>
+    {
+        var list = values.ToList();
+        var remarks = list.ElementAtOrDefault(0) as string;
+        var geo = list.ElementAtOrDefault(1) is true;
+        return Describe(remarks) ?? (geo ? L.UpdGeoAlways : L.UpdIdle);
+    });
 
-    /// <summary>v2rayN's messages name the app "v2rayN"; here it is V2pn.</summary>
-    public static readonly FuncValueConverter<string?, string> Plain = new(remarks =>
-        remarks.IsNullOrEmpty() ? string.Empty : remarks.Replace("v2rayN", L.AppName, StringComparison.Ordinal));
+    /// <summary>A newer version was found: the row says so in stronger text.</summary>
+    public static readonly FuncValueConverter<string?, bool> IsNews = new(HasNews);
+
+    private static bool HasNews(string? remarks) => !remarks.IsNullOrEmpty() && NewsPattern.IsMatch(remarks);
+
+    private static readonly Regex NewsPattern = FromFormat(ResUI.MsgCheckUpdateHasNewVersion);
+    private static readonly Regex LatestPattern = FromFormat(ResUI.IsLatestCore);
+
+    /// <summary>A regex that reads {0} and {1} back out of a text made by string.Format.</summary>
+    private static Regex FromFormat(string format) => new(
+        "^" + Regex.Escape(format).Replace(@"\{0}", "(?<a>.+?)").Replace(@"\{1}", "(?<v>.+?)") + "$",
+        RegexOptions.Singleline | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// v2rayN fills every row with "Check Update" until there is news, writes "..." while it works, and its own
+    /// sentences after; here they become short states. Null means "nothing to say", so the row shows its default.
+    /// </summary>
+    private static string? Describe(string? remarks)
+    {
+        if (remarks.IsNullOrEmpty() || remarks == ResUI.menuCheckUpdate || remarks.Contains(ResUI.MsgNotSupport, StringComparison.Ordinal))
+        {
+            return null;
+        }
+        if (remarks == "...")
+        {
+            return L.UpdPartChecking;
+        }
+        if (NewsPattern.Match(remarks) is { Success: true } news)
+        {
+            return string.Format(L.UpdAvailable, Bare(news.Groups["v"].Value));
+        }
+        if (LatestPattern.Match(remarks) is { Success: true } latest)
+        {
+            return string.Format(L.UpdPartLatest, Bare(latest.Groups["v"].Value));
+        }
+        if (remarks == ResUI.MsgUpdateV2rayCoreSuccessfully || remarks == ResUI.MsgUpdateV2rayCoreSuccessfullyMore || remarks == ResUI.OperationSuccess)
+        {
+            return L.UpdPartUpdated;
+        }
+        // Progress and errors: v2rayN's own words, with the app called by its name here.
+        return remarks.Replace("v2rayN", L.AppName, StringComparison.Ordinal);
+    }
+
+    /// <summary>"v26.11.9" reads as "26.11.9", the way V2pn's own version is written.</summary>
+    private static string Bare(string version) => version.Trim().TrimStart('v', 'V');
+
+    // The cores are looked at by themselves when the window opens, at most this often (GitHub counts the requests).
+    private static readonly TimeSpan PartsCheckEvery = TimeSpan.FromHours(1);
+    private static DateTime _partsCheckedAt = DateTime.MinValue;
 
     private readonly Config _config = ConfigTextHandler.Config;
     private readonly V2pnAppUpdater _updater = V2pnAppUpdater.Instance;
@@ -43,12 +95,13 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
             _config.UiItem.V2pnAutoUpdate = togAutoUpdate.IsChecked == true;
             await ConfigTextHandler.SaveConfig();
         };
-        // winget offers only releases.
-        rowBeta.IsVisible = lineBeta.IsVisible = !_updater.ByWinGet;
+        // One switch for betas: V2pn's beta channel and the cores that publish betas (Xray). winget offers V2pn's releases only.
+        txtBetaHint.Text = _updater.ByWinGet ? L.UpdBetaCoresHint : L.UpdBetaAllHint;
         togBeta.IsChecked = _config.UiItem.V2pnBeta;
         togBeta.IsCheckedChanged += async (_, _) =>
         {
             _config.UiItem.V2pnBeta = togBeta.IsChecked == true;
+            ApplyCoreBetas();
             await ConfigTextHandler.SaveConfig();
             // Turned on, the beta channel is asked at once; turned off, a beta already downloaded is dropped.
             await AppUpdates.CheckAsync(_config);
@@ -76,6 +129,17 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
         btnDevLog.Click += (_, _) => OpenDevLog();
         btnDevRelease.Click += async (_, _) => await OnBackToReleaseAsync();
 
+        btnMore.Click += (_, _) =>
+        {
+            ShowMore(!cardMore.IsVisible);
+            if (cardMore.IsVisible)
+            {
+                // Opened below the fold: scroll to what was asked for.
+                Dispatcher.UIThread.Post(() => cardMore.BringIntoView(), DispatcherPriority.Background);
+            }
+        };
+        ShowMore(false);
+
         this.WhenActivated(disposables =>
         {
             this.OneWayBind(ViewModel, vm => vm.CheckUpdateModels, v => v.lstCheckUpdates.ItemsSource).DisposeWith(disposables);
@@ -83,6 +147,48 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
             this.Bind(ViewModel, vm => vm.EnableUpdateViaProxy, v => v.togEnableUpdateViaProxy.IsChecked).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.CheckOnlyCmd, v => v.btnCheckOnly).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.CheckUpdateCmd, v => v.btnCheckUpdate).DisposeWith(disposables);
+
+            if (ViewModel is { } vm)
+            {
+                // The rows are made again when v2rayN hears of news; each new set follows the beta switch.
+                void OnRows(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+                {
+                    ApplyCoreBetas();
+                    WatchRows(vm);
+                }
+                vm.CheckUpdateModels.CollectionChanged += OnRows;
+                new ActionDisposable(() =>
+                {
+                    vm.CheckUpdateModels.CollectionChanged -= OnRows;
+                    UnwatchRows();
+                }).DisposeWith(disposables);
+                ApplyCoreBetas();
+                WatchRows(vm);
+
+                // A check and an update write into the same rows: one at a time.
+                vm.CheckOnlyCmd.IsExecuting
+                    .ObserveOn(RxSchedulers.MainThreadScheduler)
+                    .Subscribe(busy => btnCheckUpdate.IsEnabled = !busy)
+                    .DisposeWith(disposables);
+                vm.CheckUpdateCmd.IsExecuting
+                    .ObserveOn(RxSchedulers.MainThreadScheduler)
+                    .Subscribe(busy =>
+                    {
+                        btnCheckOnly.IsEnabled = !busy;
+                        if (busy)
+                        {
+                            _partsCheckedAt = DateTime.UtcNow;
+                        }
+                    })
+                    .DisposeWith(disposables);
+
+                // Whether there is anything to update is the first question here, so the cores answer it on their own.
+                if (DateTime.UtcNow - _partsCheckedAt > PartsCheckEvery)
+                {
+                    _partsCheckedAt = DateTime.UtcNow;
+                    vm.CheckOnlyCmd.Execute().Subscribe(_ => { }, _ => { });
+                }
+            }
 
             _updater.WhenAnyValue(u => u.State, u => u.LatestVersion, u => u.Progress)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
@@ -104,6 +210,62 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
                 _ = AppUpdates.CheckAsync(_config);
             }
         });
+    }
+
+    /// <summary>The beta switch also covers the cores that publish betas; v2rayN saves the choice with the next check.</summary>
+    private void ApplyCoreBetas()
+    {
+        var on = _config.UiItem.V2pnBeta;
+        var models = ViewModel?.CheckUpdateModels.ToList() ?? [];
+        foreach (var model in models.Where(m => m.ShowCheckPreRelease))
+        {
+            model.IsCheckPreRelease = on;
+        }
+        if (models.Count > 0)
+        {
+            _config.CheckUpdateItem.CheckPreReleaseCoreTypes = models.Where(m => m.IsCheckPreRelease).Select(m => m.CoreTypeForStorage).ToList();
+        }
+    }
+
+    private readonly List<CheckUpdateModel> _watchedRows = [];
+
+    /// <summary>Follows each row's state, so "Update" stands out while a row has a newer version to offer.</summary>
+    private void WatchRows(CheckUpdateViewModel vm)
+    {
+        UnwatchRows();
+        _watchedRows.AddRange(vm.CheckUpdateModels);
+        foreach (var row in _watchedRows)
+        {
+            row.PropertyChanged += OnRowChanged;
+        }
+        RefreshUpdateButton();
+    }
+
+    private void UnwatchRows()
+    {
+        foreach (var row in _watchedRows)
+        {
+            row.PropertyChanged -= OnRowChanged;
+        }
+        _watchedRows.Clear();
+    }
+
+    private void OnRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(CheckUpdateModel.Remarks))
+        {
+            Dispatcher.UIThread.Post(RefreshUpdateButton);
+        }
+    }
+
+    private void RefreshUpdateButton() =>
+        btnCheckUpdate.Classes.Set("primary", _watchedRows.Any(r => r.IsSelected == true && HasNews(r.Remarks)));
+
+    private void ShowMore(bool show)
+    {
+        cardMore.IsVisible = show;
+        txtMore.Text = show ? L.UpdLess : L.UpdMore;
+        iconMore.RenderTransform = show ? new RotateTransform(180) : null;
     }
 
     private void RefreshApp()
@@ -179,6 +341,11 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
 
     private void RefreshDev()
     {
+        // A build under way or one that failed is news; the folded settings open to show it.
+        if (_dev.State is EV2pnDevBuildState.Building or EV2pnDevBuildState.Installing or EV2pnDevBuildState.Failed && !cardMore.IsVisible)
+        {
+            ShowMore(true);
+        }
         var on = togDevMode.IsChecked == true;
         panelDevBody.IsVisible = on;
         if (!on)

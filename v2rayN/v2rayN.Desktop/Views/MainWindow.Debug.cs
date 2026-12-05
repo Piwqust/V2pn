@@ -1,4 +1,5 @@
 using Avalonia.Automation;
+using Avalonia.VisualTree;
 using v2rayN.Desktop.Common;
 using v2rayN.Desktop.ViewModels;
 
@@ -178,7 +179,11 @@ public partial class MainWindow
     /// <summary>Presses a named control of the window the way a click would, without moving the mouse or the focus.</summary>
     private void DebugPress(string controlName)
     {
-        switch (this.FindControl<Control>(controlName))
+        // A dialog's controls live in a name scope of their own, and a window it owns in a tree of its own; the visual trees reach both.
+        var control = this.FindControl<Control>(controlName)
+            ?? this.GetVisualDescendants().Concat(OwnedWindows.SelectMany(w => w.GetVisualDescendants()))
+                .OfType<Control>().FirstOrDefault(c => c.Name == controlName);
+        switch (control)
         {
             case Button { Command: { } command } button when command.CanExecute(button.CommandParameter):
                 command.Execute(button.CommandParameter);

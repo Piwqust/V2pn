@@ -98,8 +98,9 @@
                 </DockPanel>
             </Border>
 
-            <!--  The chosen subscription, or a new one.  -->
-            <DockPanel Grid.Column="1">
+            <!--  The chosen subscription, or a new one, on its panel in V2pn's dialog frame (Common/DialogFrame.cs).  -->
+            <Border Grid.Column="1" Classes="framepanel">
+            <DockPanel>
                 <Border Classes="dialogfooter" DockPanel.Dock="Bottom">
                     <StackPanel Classes="footer">
                         <Button
@@ -156,6 +157,7 @@
                     <ContentControl x:Name="formHost" />
                 </ScrollViewer>
             </DockPanel>
+            </Border>
         </Grid>
     </dialogHost:DialogHost>
 </Window>

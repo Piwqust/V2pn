@@ -225,10 +225,10 @@
             </DockPanel>
         </Border>
 
-        <!--  The chosen entry.  -->
+        <!--  The chosen entry, on its panel in V2pn's dialog frame (Common/DialogFrame.cs).  -->
+        <Border Grid.Column="1" Classes="framepanel">
         <ScrollViewer
             x:Name="paneScroll"
-            Grid.Column="1"
             HorizontalScrollBarVisibility="Disabled">
             <Panel>
                 <!--  A rule set.  -->
@@ -497,5 +497,6 @@
                 </StackPanel>
             </Panel>
         </ScrollViewer>
+        </Border>
     </Grid>
 </Window>

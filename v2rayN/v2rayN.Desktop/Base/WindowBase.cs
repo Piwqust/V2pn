@@ -22,9 +22,26 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
         };
     }
 
-    private void ReactiveWindowBase_Closed(object? sender, EventArgs e)
+    // V2pn: the dialogs' own title bar (Common/DialogFrame.cs). The frame goes round the content the moment XAML
+    // assigns it, still empty. The window itself is set up for it when its template is applied in its first layout,
+    // when it is about to be shown: its content is in place and it is not on the screen yet. (A window counts as
+    // initialized from its constructor on, before its XAML has loaded, so OnInitialized is too early.)
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        throw new NotImplementedException();
+        base.OnPropertyChanged(change);
+        if (change.Property == ContentProperty && this is not Views.MainWindow)
+        {
+            Common.DialogFrame.Wrap(this);
+        }
+    }
+
+    protected override void OnApplyTemplate(Avalonia.Controls.Primitives.TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        if (this is not Views.MainWindow)
+        {
+            Common.DialogFrame.Apply(this);
+        }
     }
 
     protected virtual void OnLoaded(object? sender, RoutedEventArgs e)
@@ -37,14 +54,14 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
         {
             var sizeItem = ConfigTextHandler.GetWindowSizeItem(GetType().Name);
             // V2pn: the main window also fits the screen on its first launch, before anything is saved.
-            var isMain = this is Views.MainWindow;
-            if (sizeItem is null && !isMain)
+            if (this is not Views.MainWindow)
             {
+                PlaceDialog(sizeItem);
                 return;
             }
 
             // The main window reopens on the monitor it was left on, while that monitor is still there.
-            var saved = isMain ? SavedScreen(sizeItem) : null;
+            var saved = SavedScreen(sizeItem);
             var screen = saved ?? Screens.ScreenFromWindow(this) ?? Screens.Primary;
             if (screen is null)
             {
@@ -64,11 +81,9 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
             }
             else
             {
-                // Dialogs grew to fit the V2pn card frame; a width saved by v2rayN must not squeeze them back.
-                // The main window is held by MinWidth instead: it reopens as narrow as it was left, and its
-                // layout follows that width (MainWindow.Adaptive.cs).
-                var designWidth = isMain || double.IsNaN(Width) ? 0 : Width;
-                width = Math.Min(Math.Max(sizeItem.Width, designWidth), workingArea.Width / scaling);
+                // The main window is held by MinWidth: it reopens as narrow as it was left, and its layout
+                // follows that width (MainWindow.Adaptive.cs).
+                width = Math.Min(sizeItem.Width, workingArea.Width / scaling);
                 height = Math.Min(sizeItem.Height, workingArea.Height / scaling);
             }
 
@@ -89,6 +104,60 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
             Position = Common.OffscreenMode.Place(new PixelPoint((int)x, (int)y));
         }
         catch { }
+    }
+
+    /// <summary>
+    /// V2pn: a dialog opens over the window it belongs to, on that window's screen, at the size it was left at and
+    /// never larger than the screen. Centred on "the screen" it could land on another monitor than V2pn's window.
+    /// A dialog that fits its height to its content (SizeToContent) keeps doing so.
+    /// </summary>
+    private void PlaceDialog(WindowSizeItem? sizeItem)
+    {
+        var owner = Owner as Window;
+        var overOwner = owner is { IsVisible: true } && owner.WindowState != WindowState.Minimized;
+        var screen = (overOwner ? Screens.ScreenFromWindow(owner!) : null) ?? Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null)
+        {
+            return;
+        }
+        var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
+        var area = screen.WorkingArea;
+        var maxWidth = (area.Width / scaling) - 32;
+        var maxHeight = (area.Height / scaling) - 32;
+        var fitsHeight = SizeToContent is SizeToContent.Height or SizeToContent.WidthAndHeight;
+
+        if (!double.IsNaN(Width) || sizeItem is not null)
+        {
+            // Dialogs grew to fit the V2pn card frame; a width saved by v2rayN must not squeeze them back.
+            var designWidth = double.IsNaN(Width) ? 0 : Width;
+            Width = Math.Min(Math.Max(sizeItem?.Width ?? 0, designWidth), maxWidth);
+        }
+        if (fitsHeight)
+        {
+            MaxHeight = Math.Min(MaxHeight, maxHeight);
+        }
+        else if (!double.IsNaN(Height) || sizeItem is not null)
+        {
+            Height = Math.Min(sizeItem?.Height ?? Height, maxHeight);
+        }
+
+        var width = double.IsNaN(Width) ? ClientSize.Width : Width;
+        var height = fitsHeight || double.IsNaN(Height) ? Math.Min(ClientSize.Height, MaxHeight) : Height;
+        var frameDiff = (FrameSize ?? ClientSize) - ClientSize;
+        var totalWidth = (width + frameDiff.Width) * scaling;
+        var totalHeight = (height + frameDiff.Height) * scaling;
+
+        double centerX = area.X + (area.Width / 2.0);
+        double centerY = area.Y + (area.Height / 2.0);
+        if (overOwner)
+        {
+            var ownerSize = (owner!.FrameSize ?? owner.ClientSize) * scaling;
+            centerX = owner.Position.X + (ownerSize.Width / 2);
+            centerY = owner.Position.Y + (ownerSize.Height / 2);
+        }
+        var x = Math.Clamp(centerX - (totalWidth / 2), area.X, Math.Max(area.X, area.Right - totalWidth));
+        var y = Math.Clamp(centerY - (totalHeight / 2), area.Y, Math.Max(area.Y, area.Bottom - totalHeight));
+        Position = Common.OffscreenMode.Place(new PixelPoint((int)x, (int)y));
     }
 
     // The screen that shows the saved window's title strip, or null (never saved, or that monitor is gone).
@@ -114,13 +183,15 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
     {
         base.OnClosed(e);
         // The main window saves its normal bounds itself (MainWindow.StorageUI); Width here may be the maximized size.
-        if (this is Views.MainWindow)
+        // A dialog left maximized keeps the size it had before: it opens as a window again, not across the screen.
+        if (this is Views.MainWindow || WindowState != WindowState.Normal)
         {
             return;
         }
         try
         {
-            ConfigTextHandler.SaveWindowSizeItem(GetType().Name, Width, Height);
+            // A window that fits its content has no Height of its own.
+            ConfigTextHandler.SaveWindowSizeItem(GetType().Name, double.IsNaN(Width) ? Bounds.Width : Width, double.IsNaN(Height) ? Bounds.Height : Height);
         }
         catch { }
     }

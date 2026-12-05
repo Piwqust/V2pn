@@ -6,6 +6,7 @@
     xmlns:views="using:v2rayN.Desktop.Views"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:dto="clr-namespace:ServiceLib.Models.Dto;assembly=ServiceLib"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
     d:DesignHeight="640"
@@ -14,33 +15,39 @@
     Design.DataContext="{x:Static dd:DesignData.CheckUpdate}"
     mc:Ignorable="d">
 
-    <DockPanel Width="660">
-        <Border Classes="dialogfooter" DockPanel.Dock="Bottom">
-            <DockPanel>
-                <StackPanel
-                    VerticalAlignment="Center"
-                    DockPanel.Dock="Left"
-                    Orientation="Horizontal"
-                    Spacing="8">
-                    <ToggleSwitch
-                        x:Name="togEnableUpdateViaProxy"
-                        MinWidth="0"
-                        OffContent=""
-                        OnContent="" />
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="muted"
-                        Text="{x:Static loc:L.TlUpdViaVpn}" />
-                </StackPanel>
-                <StackPanel Classes="footer">
-                    <Button x:Name="btnCheckOnly" Content="{x:Static loc:L.TlUpdCheck}" />
-                    <Button x:Name="btnCheckUpdate" Content="{x:Static loc:L.TlUpdUpdate}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
+    <!--
+        Three layers, most used first: V2pn itself (one action), the cores and lists (what they are for, and their
+        own buttons, so it is clear what "Update" touches), and the rarely changed settings folded away.
+    -->
+    <UserControl.Styles>
+        <!--  A newer version: stronger text, not the accent red, which reads as an error.  -->
+        <Style Selector="TextBlock.srowhint.news">
+            <Setter Property="Foreground" Value="{DynamicResource V2Ink}" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <!--  The settings' text keeps clear of the switch beside it.  -->
+        <Style Selector="StackPanel.srowtext">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,24,0" />
+        </Style>
+        <Style Selector="Border.hair">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource V2PanelBorder}" />
+        </Style>
+        <Style Selector="TextBlock.parttitle">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource V2Ink}" />
+        </Style>
+    </UserControl.Styles>
 
+    <DockPanel>
         <!--  The dialog also closes on a click outside it; the button makes that discoverable.  -->
-        <Grid Margin="28,22,18,0" ColumnDefinitions="*,Auto" DockPanel.Dock="Top">
+        <Grid
+            x:Name="gridHeader"
+            Margin="28,22,18,0"
+            ColumnDefinitions="*,Auto"
+            DockPanel.Dock="Top">
             <TextBlock Classes="spagetitle" Text="{x:Static loc:L.TlUpdTitle}" />
             <Button
                 x:Name="btnCloseDialog"
@@ -54,258 +61,304 @@
             </Button>
         </Grid>
 
-        <!--  V2pn itself: version, what is happening, one action.  -->
-        <Border
-            x:Name="cardApp"
-            Margin="28,14,28,0"
-            Classes="formcard"
-            DockPanel.Dock="Top">
-            <StackPanel Margin="8,8,8,6" Spacing="12">
-                <Grid ColumnDefinitions="Auto,*,Auto">
-                    <Border
-                        Width="44"
-                        Height="44"
-                        Margin="0,0,14,0"
-                        VerticalAlignment="Center"
-                        Background="{DynamicResource V2NeutralFill}"
-                        CornerRadius="12">
-                        <Image
-                            Width="26"
-                            Height="26"
-                            Source="/Assets/V2pn.ico" />
-                    </Border>
-                    <StackPanel
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Spacing="2">
-                        <TextBlock x:Name="txtAppVersion" Classes="srowtitle" />
-                        <!--  A grid, not a horizontal panel: long states (errors, winget) wrap instead of running under the buttons.  -->
-                        <Grid ColumnDefinitions="Auto,*">
-                            <Path
-                                x:Name="spinApp"
-                                Margin="0,0,7,0"
-                                Classes="spinner"
-                                IsVisible="False" />
-                            <TextBlock
-                                x:Name="txtAppState"
-                                Grid.Column="1"
-                                Classes="srowhint"
-                                TextWrapping="Wrap" />
-                        </Grid>
-                    </StackPanel>
-                    <StackPanel
-                        Grid.Column="2"
-                        Margin="14,0,0,0"
-                        VerticalAlignment="Center"
-                        Orientation="Horizontal"
-                        Spacing="8">
-                        <Button
-                            x:Name="btnWhatsNew"
-                            Classes="subtle"
-                            Content="{x:Static loc:L.UpdWhatsNew}"
-                            IsVisible="False"
-                            Theme="{StaticResource V2Button}" />
-                        <Button
-                            x:Name="btnAppAction"
-                            MinWidth="150"
-                            Theme="{StaticResource V2Button}" />
-                    </StackPanel>
-                </Grid>
-                <Border Height="1" Background="{DynamicResource V2PanelBorder}" />
-                <Grid x:Name="rowAutoUpdate" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="srowtext">
-                        <TextBlock Classes="srowtitle" Text="{x:Static loc:L.UpdAuto}" />
-                        <TextBlock Classes="srowhint" Text="{x:Static loc:L.UpdAutoHint}" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <ToggleSwitch
-                        x:Name="togAutoUpdate"
-                        Grid.Column="1"
-                        MinWidth="0"
-                        VerticalAlignment="Center"
-                        OffContent=""
-                        OnContent="" />
-                </Grid>
-                <!-- V2pn: beta versions too (the beta channel of V2pn's server), off by default. -->
-                <Border x:Name="lineBeta" Height="1" Background="{DynamicResource V2PanelBorder}" />
-                <Grid x:Name="rowBeta" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="srowtext">
-                        <TextBlock Classes="srowtitle" Text="{x:Static loc:L.UpdBeta}" />
-                        <TextBlock Classes="srowhint" Text="{x:Static loc:L.UpdBetaHint}" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <ToggleSwitch
-                        x:Name="togBeta"
-                        Grid.Column="1"
-                        MinWidth="0"
-                        VerticalAlignment="Center"
-                        OffContent=""
-                        OnContent="" />
-                </Grid>
-                <!-- V2pn: the opt-in note about a failed update (V2pnUpdateReport), off by default. -->
-                <Border Height="1" Background="{DynamicResource V2PanelBorder}" />
-                <Grid x:Name="rowReportFailures" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="srowtext">
-                        <TextBlock Classes="srowtitle" Text="{x:Static loc:L.UpdReport}" />
-                        <TextBlock Classes="srowhint" Text="{x:Static loc:L.UpdReportHint}" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <ToggleSwitch
-                        x:Name="togReportFailures"
-                        Grid.Column="1"
-                        MinWidth="0"
-                        VerticalAlignment="Center"
-                        OffContent=""
-                        OnContent="" />
-                </Grid>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="28,14,28,24">
 
-                <!--
-                    V2pn: developer mode. Builds V2pn from the sources on this computer and installs it over
-                    this copy, with the same rollback as an update; "Back to the release" undoes it.
-                -->
-                <StackPanel x:Name="panelDev" Spacing="12">
-                    <Border Height="1" Background="{DynamicResource V2PanelBorder}" />
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Classes="srowtext">
-                            <TextBlock Classes="srowtitle" Text="{x:Static loc:L.DevMode}" />
-                            <TextBlock Classes="srowhint" Text="{x:Static loc:L.DevModeHint}" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ToggleSwitch
-                            x:Name="togDevMode"
-                            Grid.Column="1"
-                            MinWidth="0"
-                            VerticalAlignment="Center"
-                            OffContent=""
-                            OnContent="" />
-                    </Grid>
-                    <StackPanel x:Name="panelDevBody" Spacing="10">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Classes="srowtext">
-                                <TextBlock Classes="srowtitle" Text="{x:Static loc:L.DevSource}" />
-                                <TextBlock
-                                    x:Name="txtDevSource"
-                                    Classes="srowhint"
-                                    TextTrimming="PathSegmentEllipsis" />
-                            </StackPanel>
-                            <Button
-                                x:Name="btnDevSource"
-                                Grid.Column="1"
-                                Margin="14,0,0,0"
-                                VerticalAlignment="Center"
-                                Classes="subtle"
-                                Content="{x:Static loc:L.DevChoose}"
-                                Theme="{StaticResource V2Button}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel
-                                VerticalAlignment="Center"
-                                Orientation="Horizontal"
-                                Spacing="7">
-                                <Path
-                                    x:Name="spinDev"
-                                    Classes="spinner"
-                                    IsVisible="False" />
-                                <TextBlock
-                                    x:Name="txtDevState"
-                                    MaxWidth="380"
-                                    Classes="srowhint"
-                                    TextWrapping="Wrap" />
-                            </StackPanel>
-                            <StackPanel
-                                Grid.Column="1"
-                                Margin="14,0,0,0"
-                                VerticalAlignment="Center"
-                                Orientation="Horizontal"
-                                Spacing="8">
-                                <Button
-                                    x:Name="btnDevLog"
-                                    Classes="subtle"
-                                    Content="{x:Static loc:L.DevLog}"
-                                    IsVisible="False"
-                                    Theme="{StaticResource V2Button}" />
-                                <Button
-                                    x:Name="btnDevBuild"
-                                    MinWidth="150"
-                                    Theme="{StaticResource V2Button}" />
-                            </StackPanel>
-                        </Grid>
-                        <Grid x:Name="rowDevRelease" ColumnDefinitions="*,Auto">
-                            <TextBlock
-                                x:Name="txtDevRelease"
-                                VerticalAlignment="Center"
-                                Classes="srowhint"
-                                TextWrapping="Wrap" />
-                            <Button
-                                x:Name="btnDevRelease"
-                                Grid.Column="1"
-                                Margin="14,0,0,0"
-                                VerticalAlignment="Center"
-                                Classes="subtle"
-                                Content="{x:Static loc:L.DevBackToRelease}"
-                                Theme="{StaticResource V2Button}" />
-                        </Grid>
-                    </StackPanel>
-                </StackPanel>
-            </StackPanel>
-        </Border>
-
-        <StackPanel Margin="28,18,28,0" DockPanel.Dock="Top" Spacing="2">
-            <TextBlock Classes="sgrouplabel" Text="{x:Static loc:L.UpdComponents}" />
-            <TextBlock Classes="muted small" Text="{x:Static loc:L.UpdComponentsHint}" />
-        </StackPanel>
-
-        <Border
-            Margin="28,8,28,20"
-            Classes="formcard">
-
-            <ListBox
-                x:Name="lstCheckUpdates"
-                BorderThickness="0"
-                ItemsSource="{Binding CheckUpdateModels}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Vertical" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Grid Margin="0,4" ColumnDefinitions="Auto,*,Auto">
-                            <ToggleSwitch
-                                x:Name="togAutoRefresh"
-                                Grid.Column="0"
-                                MinWidth="0"
+                <!--  V2pn itself: version, what is happening, one action, and whether it happens on its own.  -->
+                <Border x:Name="cardApp" Classes="formcard">
+                    <StackPanel Margin="8,8,8,6" Spacing="12">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border
+                                Width="44"
+                                Height="44"
                                 Margin="0,0,14,0"
                                 VerticalAlignment="Center"
-                                IsChecked="{Binding IsSelected}"
-                                OffContent=""
-                                OnContent="" />
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Classes="srowtitle" Text="{Binding CoreTypeForStorage, Converter={x:Static views:CheckUpdateView.PartName}}" />
-                                <TextBlock
-                                    Classes="srowhint"
-                                    IsVisible="{Binding Remarks, Converter={x:Static views:CheckUpdateView.HasNews}}"
-                                    Text="{Binding Remarks, Converter={x:Static views:CheckUpdateView.Plain}}"
-                                    TextWrapping="WrapWithOverflow" />
+                                Background="{DynamicResource V2NeutralFill}"
+                                CornerRadius="12">
+                                <Image
+                                    Width="26"
+                                    Height="26"
+                                    Source="/Assets/V2pn.ico" />
+                            </Border>
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Spacing="2">
+                                <TextBlock x:Name="txtAppVersion" Classes="srowtitle" />
+                                <!--  A grid, not a horizontal panel: long states (errors, winget) wrap instead of running under the buttons.  -->
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <Path
+                                        x:Name="spinApp"
+                                        Margin="0,0,7,0"
+                                        Classes="spinner"
+                                        IsVisible="False" />
+                                    <TextBlock
+                                        x:Name="txtAppState"
+                                        Grid.Column="1"
+                                        Classes="srowhint"
+                                        TextWrapping="Wrap" />
+                                </Grid>
                             </StackPanel>
                             <StackPanel
                                 Grid.Column="2"
                                 Margin="14,0,0,0"
                                 VerticalAlignment="Center"
-                                IsVisible="{Binding ShowCheckPreRelease}"
                                 Orientation="Horizontal"
-                                Spacing="6">
-                                <ToggleSwitch
-                                    MinWidth="0"
-                                    VerticalAlignment="Center"
-                                    IsChecked="{Binding IsCheckPreRelease}"
-                                    OffContent=""
-                                    OnContent="" />
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    Classes="muted small"
-                                    Text="{x:Static loc:L.TlUpdBeta}" />
+                                Spacing="8">
+                                <Button
+                                    x:Name="btnWhatsNew"
+                                    Classes="subtle"
+                                    Content="{x:Static loc:L.UpdWhatsNew}"
+                                    IsVisible="False"
+                                    Theme="{StaticResource V2Button}" />
+                                <Button
+                                    x:Name="btnAppAction"
+                                    MinWidth="150"
+                                    Theme="{StaticResource V2Button}" />
                             </StackPanel>
                         </Grid>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ListBox>
-        </Border>
+                        <StackPanel x:Name="rowAutoUpdate" Spacing="12">
+                            <Border Classes="hair" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Classes="srowtext">
+                                    <TextBlock Classes="srowtitle" Text="{x:Static loc:L.UpdAuto}" />
+                                    <TextBlock Classes="srowhint" Text="{x:Static loc:L.UpdAutoHint}" />
+                                </StackPanel>
+                                <ToggleSwitch
+                                    x:Name="togAutoUpdate"
+                                    Grid.Column="1"
+                                    MinWidth="0"
+                                    VerticalAlignment="Center"
+                                    OffContent=""
+                                    OnContent="" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!--  The cores and lists: what they are for, how they stand, and their own two buttons.  -->
+                <StackPanel Margin="4,24,4,0" Spacing="4">
+                    <TextBlock Classes="parttitle" Text="{x:Static loc:L.UpdComponents}" />
+                    <TextBlock Classes="srowhint" Text="{x:Static loc:L.UpdPartsHint}" />
+                </StackPanel>
+                <Border Margin="0,10,0,0" Classes="formcard">
+                    <StackPanel Margin="8,4,8,8">
+                        <ItemsControl x:Name="lstCheckUpdates" ItemsSource="{Binding CheckUpdateModels}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="dto:CheckUpdateModel">
+                                    <CheckBox
+                                        Margin="0,6"
+                                        Padding="10,0,0,0"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        IsChecked="{Binding IsSelected}">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                Classes="srowtitle"
+                                                Text="{Binding CoreTypeForStorage, Converter={x:Static views:CheckUpdateView.PartName}}" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Margin="16,0,0,0"
+                                                VerticalAlignment="Center"
+                                                Classes="srowhint"
+                                                Classes.news="{Binding Remarks, Converter={x:Static views:CheckUpdateView.IsNews}}"
+                                                TextAlignment="Right">
+                                                <TextBlock.Text>
+                                                    <MultiBinding Converter="{x:Static views:CheckUpdateView.PartState}">
+                                                        <Binding Path="Remarks" />
+                                                        <Binding Path="IsGeoFile" />
+                                                    </MultiBinding>
+                                                </TextBlock.Text>
+                                            </TextBlock>
+                                        </Grid>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Border Margin="0,6,0,12" Classes="hair" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock
+                                Margin="0,0,16,0"
+                                VerticalAlignment="Center"
+                                Classes="srowhint"
+                                Text="{x:Static loc:L.UpdPartsNote}" />
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="8">
+                                <Button
+                                    x:Name="btnCheckOnly"
+                                    MinWidth="110"
+                                    Classes="subtle"
+                                    Content="{x:Static loc:L.UpdPartsCheck}"
+                                    Theme="{StaticResource V2Button}" />
+                                <Button
+                                    x:Name="btnCheckUpdate"
+                                    MinWidth="110"
+                                    Content="{x:Static loc:L.UpdPartsUpdate}"
+                                    Theme="{StaticResource V2Button}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!--  Settings a person sets once, if ever: folded away until asked for.  -->
+                <Button
+                    x:Name="btnMore"
+                    Margin="-8,16,0,0"
+                    Classes="morefields"
+                    Theme="{StaticResource V2Button}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock x:Name="txtMore" VerticalAlignment="Center" />
+                        <PathIcon
+                            x:Name="iconMore"
+                            Classes="i12"
+                            Data="{StaticResource SemiIconChevronDown}" />
+                    </StackPanel>
+                </Button>
+                <Border
+                    x:Name="cardMore"
+                    Margin="0,8,0,0"
+                    Classes="formcard"
+                    IsVisible="False">
+                    <StackPanel Margin="8,8,8,6" Spacing="12">
+                        <!-- V2pn: one switch for betas, of V2pn (its server's beta channel) and of the cores that have them. -->
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="srowtext">
+                                <TextBlock Classes="srowtitle" Text="{x:Static loc:L.UpdBeta}" />
+                                <TextBlock x:Name="txtBetaHint" Classes="srowhint" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                x:Name="togBeta"
+                                Grid.Column="1"
+                                MinWidth="0"
+                                VerticalAlignment="Center"
+                                OffContent=""
+                                OnContent="" />
+                        </Grid>
+                        <Border Classes="hair" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="srowtext">
+                                <TextBlock Classes="srowtitle" Text="{x:Static loc:L.TlUpdViaVpn}" />
+                                <TextBlock Classes="srowhint" Text="{x:Static loc:L.UpdViaVpnHint}" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                x:Name="togEnableUpdateViaProxy"
+                                Grid.Column="1"
+                                MinWidth="0"
+                                VerticalAlignment="Center"
+                                OffContent=""
+                                OnContent="" />
+                        </Grid>
+                        <!-- V2pn: the opt-in note about a failed update (V2pnUpdateReport), off by default. -->
+                        <StackPanel x:Name="rowReportFailures" Spacing="12">
+                            <Border Classes="hair" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Classes="srowtext">
+                                    <TextBlock Classes="srowtitle" Text="{x:Static loc:L.UpdReport}" />
+                                    <TextBlock Classes="srowhint" Text="{x:Static loc:L.UpdReportHint}" />
+                                </StackPanel>
+                                <ToggleSwitch
+                                    x:Name="togReportFailures"
+                                    Grid.Column="1"
+                                    MinWidth="0"
+                                    VerticalAlignment="Center"
+                                    OffContent=""
+                                    OnContent="" />
+                            </Grid>
+                        </StackPanel>
+
+                        <!--
+                            V2pn: developer mode. Builds V2pn from the sources on this computer and installs it over
+                            this copy, with the same rollback as an update; "Back to the release" undoes it.
+                        -->
+                        <StackPanel x:Name="panelDev" Spacing="12">
+                            <Border Classes="hair" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Classes="srowtext">
+                                    <TextBlock Classes="srowtitle" Text="{x:Static loc:L.DevMode}" />
+                                    <TextBlock Classes="srowhint" Text="{x:Static loc:L.DevModeHint}" />
+                                </StackPanel>
+                                <ToggleSwitch
+                                    x:Name="togDevMode"
+                                    Grid.Column="1"
+                                    MinWidth="0"
+                                    VerticalAlignment="Center"
+                                    OffContent=""
+                                    OnContent="" />
+                            </Grid>
+                            <StackPanel x:Name="panelDevBody" Spacing="10">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Classes="srowtext">
+                                        <TextBlock Classes="srowtitle" Text="{x:Static loc:L.DevSource}" />
+                                        <TextBlock
+                                            x:Name="txtDevSource"
+                                            Classes="srowhint"
+                                            TextTrimming="PathSegmentEllipsis"
+                                            TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                    <Button
+                                        x:Name="btnDevSource"
+                                        Grid.Column="1"
+                                        Margin="14,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Classes="subtle"
+                                        Content="{x:Static loc:L.DevChoose}"
+                                        Theme="{StaticResource V2Button}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Grid VerticalAlignment="Center" ColumnDefinitions="Auto,*">
+                                        <Path
+                                            x:Name="spinDev"
+                                            Margin="0,0,7,0"
+                                            Classes="spinner"
+                                            IsVisible="False" />
+                                        <TextBlock
+                                            x:Name="txtDevState"
+                                            Grid.Column="1"
+                                            Classes="srowhint"
+                                            TextWrapping="Wrap" />
+                                    </Grid>
+                                    <StackPanel
+                                        Grid.Column="1"
+                                        Margin="14,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Orientation="Horizontal"
+                                        Spacing="8">
+                                        <Button
+                                            x:Name="btnDevLog"
+                                            Classes="subtle"
+                                            Content="{x:Static loc:L.DevLog}"
+                                            IsVisible="False"
+                                            Theme="{StaticResource V2Button}" />
+                                        <Button
+                                            x:Name="btnDevBuild"
+                                            MinWidth="150"
+                                            Theme="{StaticResource V2Button}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid x:Name="rowDevRelease" ColumnDefinitions="*,Auto">
+                                    <TextBlock
+                                        x:Name="txtDevRelease"
+                                        VerticalAlignment="Center"
+                                        Classes="srowhint"
+                                        TextWrapping="Wrap" />
+                                    <Button
+                                        x:Name="btnDevRelease"
+                                        Grid.Column="1"
+                                        Margin="14,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Classes="subtle"
+                                        Content="{x:Static loc:L.DevBackToRelease}"
+                                        Theme="{StaticResource V2Button}" />
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
     </DockPanel>
 </UserControl>

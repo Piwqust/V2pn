@@ -17,7 +17,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
     // Counts connected time for server statistics; runs while the window is hidden in the tray too.
     private readonly DispatcherTimer _usageTimer;
     private int _usageTicks;
-    private CheckUpdateView? _checkUpdateView;
+    private UpdatesWindow? _updatesWindow;
     private BackupAndRestoreView? _backupAndRestoreView;
     // "Start in the tray": decided once, from how this launch started (AutoStartupHandler.StartsHidden).
     private readonly bool _startHidden;
@@ -2763,13 +2763,17 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
 
     private void MenuCheckUpdate_Click(object? sender, RoutedEventArgs e)
     {
-        if (IsDialogOpen())
+        // Updates open in a window of their own (UpdatesWindow); asked for again, the open one comes forward.
+        if (_updatesWindow is { IsVisible: true })
         {
-            return;
+            _updatesWindow.Activate();
         }
-        _checkUpdateView ??= new CheckUpdateView();
-        _checkUpdateView.ViewModel = ViewModel?.CheckUpdateViewModel;
-        _ = ShowRoomyDialogAsync(_checkUpdateView);
+        else
+        {
+            _updatesWindow = new UpdatesWindow(ViewModel?.CheckUpdateViewModel);
+            _updatesWindow.Closed += (_, _) => _updatesWindow = null;
+            _updatesWindow.Show(this);
+        }
 
         // Only v2rayN's core notice is dismissed by looking; V2pn's own stays until it is installed.
         AppEvents.HasUpdateNotified.Publish(false);

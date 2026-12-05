@@ -6,7 +6,7 @@ namespace v2rayN.Desktop.Views;
 /// <summary>V2pn: what a question is about, shown as a card between the question and its explanation.</summary>
 public sealed record DialogCard(string Title, string? Subtitle = null, string Icon = "SemiIconLink");
 
-/// <summary>V2pn: the kind of question, shown as the badge beside it.</summary>
+/// <summary>V2pn: the kind of question, shown as the tone of the dialog's header and its badge.</summary>
 public enum DialogTone
 {
     Question,
@@ -19,6 +19,16 @@ public partial class MessageBoxDialog : Window
     public MessageBoxDialog()
         : this(string.Empty, string.Empty)
     {
+    }
+
+    // The drawn edge goes round the content as XAML assigns it (Common/DialogFrame.cs).
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ContentProperty)
+        {
+            DialogFrame.WrapBare(this);
+        }
     }
 
     public MessageBoxDialog(string caption, string message, string? yes = null, bool danger = false, string? no = null,
@@ -36,28 +46,34 @@ public partial class MessageBoxDialog : Window
         }
 
         Title = caption;
-        // V2pn: the question reads as the headline and the rest as its quieter explanation. A choice dialog whose
-        // text asks nothing (the question is its caption) shows the caption as the headline.
+        // V2pn's drawn edge without a title bar: the header is the title bar (DialogFrame.ApplyBare). Where the system
+        // keeps its frame, its close button is the window's.
+        btnClose.IsVisible = DialogFrame.ApplyBare(this);
+        // V2pn: the question is the header and the rest its quieter explanation below. A choice dialog whose text
+        // asks nothing (the question is its caption) heads with the caption. Text that asks nothing at all heads
+        // the dialog whole, in a lighter weight when it runs long.
         var (head, body) = Split(message);
         if (head == null && no.IsNotEmpty() && caption.IsNotEmpty())
         {
             head = caption;
         }
-        txtHead.Text = head;
-        txtHead.IsVisible = head.IsNotEmpty();
-        txtMessage.Text = body;
-        txtMessage.IsVisible = body.IsNotEmpty();
         if (head == null)
         {
-            // Nothing to headline: the whole text is the message and reads in ink.
-            txtMessage.FontSize = 14;
-            txtMessage.LineHeight = 22;
-            txtMessage.Foreground = txtHead.Foreground;
+            (head, body) = (body, string.Empty);
+            if (head.Length > 90)
+            {
+                txtHead.FontSize = 14;
+                txtHead.FontWeight = FontWeight.Medium;
+            }
         }
+        txtHead.Text = head;
+        txtMessage.Text = body;
+        txtMessage.IsVisible = body.IsNotEmpty();
+        details.IsVisible = body.IsNotEmpty() || card != null;
 
         var kind = tone ?? (danger ? DialogTone.Danger : DialogTone.Question);
-        badge.Classes.Set("info", kind == DialogTone.Info);
-        badge.Classes.Set("danger", kind == DialogTone.Danger);
+        header.Classes.Set("info", kind == DialogTone.Info);
+        header.Classes.Set("danger", kind == DialogTone.Danger);
         var iconKey = icon ?? kind switch
         {
             DialogTone.Danger => "SemiIconDeleteStroked",
@@ -110,6 +126,8 @@ public partial class MessageBoxDialog : Window
 
         btnYes.Click += BtnYes_Click;
         btnNo.Click += BtnNo_Click;
+        // The header's close answers as Esc does: No to a plain question, neither to a choice.
+        btnClose.Click += (_, _) => Close(no.IsNotEmpty() ? ButtonResult.None : ButtonResult.No);
 
         // The content settles in with a short rise, so the dialog arrives rather than blinks in.
         root.Opacity = 0;
@@ -147,7 +165,8 @@ public partial class MessageBoxDialog : Window
             }
         }
         var head = text[start..(ask + 1)].Trim();
-        var body = (text[..start] + " " + text[(ask + 1)..]).Trim();
+        // Each side trimmed first: the sentence before the question ends with the space before it.
+        var body = (text[..start].Trim() + " " + text[(ask + 1)..].Trim()).Trim();
         return (head, body);
     }
 

@@ -102,11 +102,7 @@ public static partial class L
     public static string TlDavCheck => T("Check connection", "Проверить подключение");
 
     public static string TlUpdTitle => T("Updates", "Обновления");
-    public static string TlUpdHint => T("Turn on what to check, then press Update.", "Отметьте, что проверять, и нажмите «Обновить».");
     public static string TlUpdViaVpn => T("Download through the VPN", "Скачивать через VPN");
-    public static string TlUpdCheck => Tk("Check", "Check selected", "Проверить отмеченное");
-    public static string TlUpdUpdate => Tk("Update", "Update selected", "Обновить отмеченное");
-    public static string TlUpdBeta => T("Beta versions", "Бета-версии");
     public static string TlUpdApp => T("The V2pn app", "Приложение V2pn");
     public static string TlUpdXray => T("Xray core", "Ядро Xray");
     public static string TlUpdMihomo => T("mihomo core", "Ядро mihomo");

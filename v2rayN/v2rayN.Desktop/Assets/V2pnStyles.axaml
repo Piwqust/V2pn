@@ -332,11 +332,69 @@
         <Setter Property="Padding" Value="10,8" />
         <Setter Property="ClipToBounds" Value="False" />
     </Style>
-    <Style Selector=":is(Window).dialog > DockPanel > Border.formcard, :is(Window).dialog > DockPanel > TabControl">
+    <!--  The window's content sits right under it, or on its panel in V2pn's dialog frame (Common/DialogFrame.cs).  -->
+    <Style Selector=":is(Window).dialog > DockPanel > Border.formcard, :is(Window).dialog > DockPanel > TabControl, Border.framepanel > DockPanel > Border.formcard, Border.framepanel > DockPanel > TabControl">
         <Setter Property="Margin" Value="16,14,16,14" />
     </Style>
-    <Style Selector=":is(Window).dialog > dialogHost|DialogHost > DockPanel > Border.formcard">
+    <Style Selector=":is(Window).dialog > dialogHost|DialogHost > DockPanel > Border.formcard, Panel.dialogframe > dialogHost|DialogHost > DockPanel > Border.formcard">
         <Setter Property="Margin" Value="16,14,16,14" />
+    </Style>
+
+    <!--  V2pn's frame for its dialog windows (Common/DialogFrame.cs), like the main window: a tray, the title bar on
+          it, the content on raised panels with the main window's corners. On Windows the window draws its own edge
+          (Border.dialogwindow) with 24 px corners and its own shadow.  -->
+    <Style Selector=":is(Window).framed:not(.drawn)">
+        <Setter Property="Background" Value="{DynamicResource V2WindowBackground}" />
+    </Style>
+    <Style Selector="Border.dialogwindow">
+        <Setter Property="Background" Value="{DynamicResource V2WindowBackground}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusWindow}" />
+        <Setter Property="BoxShadow" Value="{DynamicResource V2WindowShadow}" />
+    </Style>
+    <!--  A question has no tray: its edge holds the dialog surface itself.  -->
+    <Style Selector=":is(Window).bare Border.dialogwindow">
+        <Setter Property="Background" Value="{DynamicResource V2DialogBackground}" />
+    </Style>
+    <Style Selector="Border.dialogwindowclip">
+        <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusWindow}" />
+    </Style>
+    <Style Selector=":is(Window).inactive Border.dialogwindow">
+        <Setter Property="BoxShadow" Value="{DynamicResource V2WindowShadowInactive}" />
+    </Style>
+    <Style Selector=":is(Window).maximized Border.dialogwindow, :is(Window).maximized Border.dialogwindowclip">
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+    </Style>
+    <Style Selector=":is(Window).maximized Border.dialoggrip">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Panel.dialogframe Border.framepanel, Panel.dialogframe Border.settingsnav">
+        <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusPanel}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource V2PanelBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BoxShadow" Value="{DynamicResource V2PanelShadow}" />
+    </Style>
+    <Style Selector="Panel.dialogframe Border.framepanel">
+        <Setter Property="Background" Value="{DynamicResource V2DialogBackground}" />
+        <!--  What the page paints (a footer, a list) keeps to the panel's corners.  -->
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Panel.dialogframe Border.settingsnav">
+        <Setter Property="Margin" Value="0,0,10,0" />
+    </Style>
+    <!--  On a panel the footer is the panel's own bottom: no strip of another colour, only the line above it.  -->
+    <Style Selector="Panel.dialogframe Border.dialogfooter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="TextBlock.dialogbartitle">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource V2InkSoft}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector=":is(Window).inactive StackPanel.dialogbrand">
+        <Setter Property="Opacity" Value="0.6" />
     </Style>
     <!--  Tables fill their card edge to edge; the card clips them to its corners.  -->
     <Style Selector="Border.formcard.table">
@@ -381,17 +439,17 @@
     <!--  Buttons inside dialog forms: raised neutral keys, like the main window's secondary actions.  -->
     <!--  Not the Settings navigation links: they are nav entries, flat like the list above them. Not
           "plain" ones either: row actions (up, down, remove) keep their own V2Button look.  -->
-    <Style Selector=":is(Window).dialog Button:not(.IconButton):not(.navlink):not(.plain), UserControl Border.formcard Button:not(.IconButton)">
+    <Style Selector=":is(Window).dialog Button:not(.IconButton):not(.navlink):not(.plain):not(.caption), UserControl Border.formcard Button:not(.IconButton)">
         <Setter Property="Theme" Value="{StaticResource V2Button}" />
         <Setter Property="Background" Value="{DynamicResource V2NeutralFill}" />
         <Setter Property="Foreground" Value="{DynamicResource V2Ink}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="MinHeight" Value="32" />
     </Style>
-    <Style Selector=":is(Window).dialog Button:not(.IconButton):not(.navlink):not(.plain) /template/ ContentPresenter#PART_ContentPresenter, UserControl Border.formcard Button:not(.IconButton) /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector=":is(Window).dialog Button:not(.IconButton):not(.navlink):not(.plain):not(.caption) /template/ ContentPresenter#PART_ContentPresenter, UserControl Border.formcard Button:not(.IconButton) /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="BoxShadow" Value="{DynamicResource V2NeutralShadow}" />
     </Style>
-    <Style Selector=":is(Window).dialog Button:not(.IconButton):not(.navlink):not(.plain):pointerover /template/ ContentPresenter#PART_ContentPresenter, UserControl Border.formcard Button:not(.IconButton):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector=":is(Window).dialog Button:not(.IconButton):not(.navlink):not(.plain):not(.caption):pointerover /template/ ContentPresenter#PART_ContentPresenter, UserControl Border.formcard Button:not(.IconButton):pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource V2NeutralFillHover}" />
     </Style>
 

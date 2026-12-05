@@ -8,11 +8,12 @@ internal static class DesktopDialog
     internal static Window? MainWindow =>
         (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
 
+    // A dialog window's DialogHost sits under its title bar (DialogFrame).
     internal static bool IsOpen(Window? owner) =>
-        owner?.Content is DialogHost { IsOpen: true } or DialogHost { CurrentSession: not null };
+        DialogFrame.Body(owner) is DialogHost { IsOpen: true } or DialogHost { CurrentSession: not null };
 
     internal static Task<object?> ShowAsync(Window? owner, Control content) =>
-        owner?.Content is DialogHost { IsOpen: false, CurrentSession: null } host && host.IsAttachedToVisualTree()
+        DialogFrame.Body(owner) is DialogHost { IsOpen: false, CurrentSession: null } host && host.IsAttachedToVisualTree()
             ? DialogHost.Show(content, host)
             : Task.FromResult<object?>(null);
 
@@ -28,5 +29,5 @@ internal static class DesktopDialog
     }
 
     private static DialogSession? CurrentSession(Window? owner) =>
-        owner?.Content is DialogHost { CurrentSession: { IsEnded: false } session } ? session : null;
+        DialogFrame.Body(owner) is DialogHost { CurrentSession: { IsEnded: false } session } ? session : null;
 }

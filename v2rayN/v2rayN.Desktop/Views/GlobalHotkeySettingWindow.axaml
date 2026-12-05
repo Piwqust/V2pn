@@ -9,7 +9,7 @@
     xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
     Title="{x:Static loc:L.TlKeysTitle}"
     Width="740"
-    Height="560"
+    SizeToContent="Height"
     x:DataType="vms:GlobalHotkeySettingViewModel"
     Design.DataContext="{x:Static dd:DesignData.GlobalHotkeySetting}"
     ShowInTaskbar="False"

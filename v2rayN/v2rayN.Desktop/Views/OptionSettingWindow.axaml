@@ -241,8 +241,8 @@
                 x:Name="svContent"
                 Grid.Column="1"
                 HorizontalScrollBarVisibility="Disabled">
-                <!--  Only the pages asked for are in the tree (Common/DeferredStack.cs).  -->
-                <common:DeferredStack x:Name="pagesHost" Margin="32,24,32,32" Spacing="6">
+                <!--  A page joins the tree when it is first shown (Common/DeferredStack.cs).  -->
+                <common:DeferredStack Margin="32,24,32,32" Spacing="6">
                 <common:DeferredStack.Held>
                     <StackPanel x:Name="pageGeneral" Classes="spage">
                         <TextBlock Classes="spagetitle" Text="{x:Static loc:L.SetGeneral}" />

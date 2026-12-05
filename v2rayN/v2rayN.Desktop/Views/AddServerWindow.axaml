@@ -2,6 +2,7 @@
     x:Class="v2rayN.Desktop.Views.AddServerWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:common="using:v2rayN.Desktop.Common"
     xmlns:loc="using:v2rayN.Desktop"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
@@ -38,7 +39,9 @@
         </StackPanel>
         </Border>
         <ScrollViewer x:Name="svForm" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Classes="spagebody">
+            <!--  A section or a set of rows joins the tree when it is first shown (Common/DeferredStack.cs).  -->
+            <common:DeferredStack Classes="spagebody">
+            <common:DeferredStack.Held>
                 <TextBlock x:Name="tbPageTitle" Classes="spagetitle" Text="{x:Static loc:L.SvTitlePlain}" />
                 <TextBlock Classes="spagehint" Text="{x:Static loc:L.SvHint}" />
 
@@ -735,7 +738,8 @@
                 <StackPanel Classes="sgroup" x:Name="gridTransport">
                     <TextBlock Classes="sgrouplabel" Text="{x:Static loc:L.SvGrpTransport}" />
                     <Border Classes="sgroupcard">
-                        <StackPanel>
+                        <common:DeferredStack>
+                        <common:DeferredStack.Held>
                             <Border Classes="srow adv">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Classes="srowtext">
@@ -1053,7 +1057,8 @@
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
-                        </StackPanel>
+                        </common:DeferredStack.Held>
+                        </common:DeferredStack>
                     </Border>
                     <!--  Shown when the server's core cannot carry the chosen transport (sing-box: kcp, xhttp, XDRIVE).  -->
                     <TextBlock x:Name="txtTransportCoreNote" Classes="sgroupnote" IsVisible="False" />
@@ -1097,7 +1102,8 @@
                 <StackPanel Classes="sgroup" x:Name="gridTls">
                     <TextBlock Classes="sgrouplabel" Text="{x:Static loc:L.SvGrpSecurity}" />
                     <Border Classes="sgroupcard">
-                        <StackPanel>
+                        <common:DeferredStack>
+                        <common:DeferredStack.Held>
                             <Border Classes="srow adv">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Classes="srowtext">
@@ -1285,11 +1291,13 @@
                                     </Grid>
                                 </Border>
                             </StackPanel>
-                        </StackPanel>
+                        </common:DeferredStack.Held>
+                        </common:DeferredStack>
                     </Border>
                 </StackPanel>
                 <Button x:Name="btnMoreFields" Classes="morefields" Theme="{StaticResource V2Button}" />
-            </StackPanel>
+            </common:DeferredStack.Held>
+            </common:DeferredStack>
         </ScrollViewer>
     </DockPanel>
 </Window>

@@ -1,11 +1,10 @@
-using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 
 namespace v2rayN.Desktop.Common;
 
 /// <summary>
 /// Shared behaviour of the V2pn settings layouts: pages (StackPanel.spage) made of groups
-/// (StackPanel.sgroup) made of rows (Border.srow).
+/// (StackPanel.sgroup) made of rows (Border.srow). Rows a <see cref="DeferredStack"/> still holds count too.
 /// <list type="bullet">
 /// <item>Rows tagged win / nonwin / linux / mac are hidden on other platforms; nonmac rows are hidden on a Mac.</item>
 /// <item>Search hides rows whose texts don't match, then empty groups and pages.</item>
@@ -72,7 +71,7 @@ internal static class SettingsKit
     {
         foreach (var row in Rows(root))
         {
-            var title = row.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Classes.Contains("srowtitle"));
+            var title = DeferredStack.Descendants(row).OfType<TextBlock>().FirstOrDefault(t => t.Classes.Contains("srowtitle"));
             if (title == null)
             {
                 continue;
@@ -94,7 +93,7 @@ internal static class SettingsKit
     /// </summary>
     public static void NameEmptyChoices(Control root)
     {
-        foreach (var combo in root.GetLogicalDescendants().OfType<ComboBox>().Where(c => !c.IsEditable))
+        foreach (var combo in DeferredStack.Descendants(root).OfType<ComboBox>().Where(c => !c.IsEditable))
         {
             if (combo.ItemTemplate == null && combo.DisplayMemberBinding == null)
             {
@@ -123,7 +122,7 @@ internal static class SettingsKit
     // "toggle switch". Rows with an explicitly named control (two pickers in one row) keep their names.
     private static void LabelControl(Border row, TextBlock title)
     {
-        var control = row.GetLogicalDescendants().OfType<Control>()
+        var control = DeferredStack.Descendants(row).OfType<Control>()
             .FirstOrDefault(c => c is ToggleSwitch or TextBox or ComboBox or NumericUpDown or CheckBox);
         if (control == null || !string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetName(control))
             || Avalonia.Automation.AutomationProperties.GetLabeledBy(control) != null)
@@ -148,7 +147,7 @@ internal static class SettingsKit
             LabelField();
             combo.TemplateApplied += (_, _) => Dispatcher.UIThread.Post(LabelField);
         }
-        var hint = row.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Classes.Contains("srowhint"));
+        var hint = DeferredStack.Descendants(row).OfType<TextBlock>().FirstOrDefault(t => t.Classes.Contains("srowhint"));
         if (hint?.Text is { Length: > 0 } help && string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetHelpText(control)))
         {
             Avalonia.Automation.AutomationProperties.SetHelpText(control, help);
@@ -165,13 +164,13 @@ internal static class SettingsKit
         {
             row.Classes.Set("advhidden", !show && row.Classes.Contains("adv"));
         }
-        foreach (var group in root.GetLogicalDescendants().OfType<StackPanel>().Where(p => p.Classes.Contains("sgroup")))
+        foreach (var group in DeferredStack.Descendants(root).OfType<StackPanel>().Where(p => p.Classes.Contains("sgroup")))
         {
             var anyShown = Rows(group).Any(r => !r.Classes.Contains("advhidden") && !r.Classes.Contains("hidden"));
             group.Classes.Set("advhidden", !anyShown);
         }
         // Navigation entries of expert-only pages (nobody else drives their visibility).
-        foreach (var list in root.GetLogicalDescendants().OfType<ListBox>())
+        foreach (var list in DeferredStack.Descendants(root).OfType<ListBox>())
         {
             foreach (var item in list.Items.OfType<ListBoxItem>().Where(i => i.Classes.Contains("adv")))
             {
@@ -241,7 +240,7 @@ internal static class SettingsKit
         foreach (var page in pages)
         {
             var pageHit = false;
-            foreach (var group in page.GetLogicalDescendants().OfType<StackPanel>().Where(p => p.Classes.Contains("sgroup")))
+            foreach (var group in DeferredStack.Descendants(page).OfType<StackPanel>().Where(p => p.Classes.Contains("sgroup")))
             {
                 var groupHit = false;
                 foreach (var row in Rows(group))
@@ -261,9 +260,9 @@ internal static class SettingsKit
     }
 
     private static IEnumerable<Border> Rows(Control root) =>
-        root.GetLogicalDescendants().OfType<Border>().Where(b => b.Classes.Contains("srow"));
+        DeferredStack.Descendants(root).OfType<Border>().Where(b => b.Classes.Contains("srow"));
 
     private static IEnumerable<string> Texts(Control row) =>
-        row.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? string.Empty)
+        DeferredStack.Descendants(row).OfType<TextBlock>().Select(t => t.Text ?? string.Empty)
             .Where(t => t.Length > 0);
 }

@@ -30,9 +30,10 @@ public partial class MainWindow
             var name = Path.GetFileName(e.FullPath);
             var dot = name.LastIndexOf('.');
             name = dot > 0 ? name[..dot] : name;
-            if (name != "dialogclose" && !name.StartsWith("search-", StringComparison.Ordinal)
+            if (name != "dialogclose" && name != "pagedown" && !name.StartsWith("search-", StringComparison.Ordinal)
                 && !name.StartsWith("row-", StringComparison.Ordinal) && !name.StartsWith("scroll-", StringComparison.Ordinal)
-                && !name.StartsWith("page-", StringComparison.Ordinal) && !name.StartsWith("find-", StringComparison.Ordinal))
+                && !name.StartsWith("page-", StringComparison.Ordinal) && !name.StartsWith("find-", StringComparison.Ordinal)
+                && !name.StartsWith("edit-", StringComparison.Ordinal))
             {
                 return;
             }
@@ -86,7 +87,8 @@ public partial class MainWindow
 
     // "search-<text>" types the text into the sidebar's search (empty after the dash clears it), "row-<n>" picks the
     // sidebar list's row n as a click would, "scroll-<n>" brings row n into view. In a window the main one owns
-    // (Settings): "page-<n>" picks entry n of its navigation, "find-<text>" types into its search.
+    // (Settings): "page-<n>" picks entry n of its navigation, "find-<text>" types into its search. "edit-<n>" opens
+    // the editor of the server table's row n; "pagedown" scrolls that window's form one screen down.
     private void DebugStallCommand(string name)
     {
         var dash = name.IndexOf('-');
@@ -104,6 +106,20 @@ public partial class MainWindow
                 break;
             case "scroll" when int.TryParse(rest, out var at):
                 lstRows.ScrollIntoView(at);
+                break;
+            case "pagedown":
+                foreach (var form in OwnedWindows.SelectMany(w => w.GetVisualDescendants()).OfType<ScrollViewer>().Where(v => v.Name is "svForm" or "svContent"))
+                {
+                    form.PageDown();
+                }
+                break;
+            case "edit" when int.TryParse(rest, out var server):
+                if (ViewModel?.ProfilesViewModel is { } profiles && server < profiles.ProfileItems.Count)
+                {
+                    profiles.SelectedProfile = profiles.ProfileItems[server];
+                    profiles.SelectedProfiles = [profiles.SelectedProfile];
+                    profiles.EditServerCmd.Execute().Subscribe();
+                }
                 break;
             case "page" when int.TryParse(rest, out var page):
                 if (OwnedNamed<ListBox>("lstNav") is { } nav)

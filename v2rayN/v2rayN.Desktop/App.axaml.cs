@@ -33,6 +33,7 @@ public partial class App : Application
         }
         Common.SemiRounding.Apply(this);
         Common.Motion.Install(this);
+        Common.ScrollFade.Install(); // V2pn: content never ends in a hard cut
         Common.Appearance.Install(this); // V2pn
         Common.Icons.Install(this); // V2pn: before any window resolves its icons
         if (OperatingSystem.IsWindows())

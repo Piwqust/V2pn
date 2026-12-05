@@ -8,8 +8,10 @@ namespace v2rayN.Desktop.Views;
 /// "My IP" from the statistics card: the address sites see, where it is, whose network it is in,
 /// whether databases take it for a VPN, and the person's own address beside it to show it is hidden.
 /// </summary>
-public sealed class IpInfoView : UserControl
+public sealed class IpInfoView : UserControl, IPopupView
 {
+    public string PopupTitle => L.IpTitle;
+
     private readonly ContentControl _body = new();
     private readonly TextBlock _hint = new() { Classes = { "spagehint" } };
     private readonly Button _refresh;
@@ -21,18 +23,7 @@ public sealed class IpInfoView : UserControl
         _lookUp = lookUp;
         Width = 600;
 
-        var close = IconButton("SemiIconClose", L.Close);
-        close.VerticalAlignment = VerticalAlignment.Top;
-        close.Click += (_, _) => DesktopDialog.Close(this);
-
-        var header = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new Thickness(28, 22, 18, 4) };
-        header.Children.Add(new StackPanel
-        {
-            Spacing = 4,
-            Children = { new TextBlock { Classes = { "spagetitle" }, Text = L.IpTitle }, _hint },
-        });
-        Grid.SetColumn(close, 1);
-        header.Children.Add(close);
+        _hint.Margin = new Thickness(28, 18, 28, 6);
 
         _refresh = TextButton(L.IpRefresh, "SemiIconRefresh");
         _refresh.Click += (_, _) => _ = LoadAsync();
@@ -52,10 +43,10 @@ public sealed class IpInfoView : UserControl
             Content = new Border { Padding = new Thickness(28, 6, 28, 0), Child = _body },
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
         };
-        var root = new DockPanel { MaxHeight = 720 };
-        DockPanel.SetDock(header, Dock.Top);
+        var root = new DockPanel { MaxHeight = 820 };
+        DockPanel.SetDock(_hint, Dock.Top);
         DockPanel.SetDock(footer, Dock.Bottom);
-        root.Children.Add(header);
+        root.Children.Add(_hint);
         root.Children.Add(footer);
         root.Children.Add(scroll);
         Content = root;

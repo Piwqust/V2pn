@@ -44,6 +44,9 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
         }
     }
 
+    // V2pn: false for a window whose size says nothing about the next one it shows (Views/PopupWindow.cs).
+    protected virtual bool RemembersSize => true;
+
     protected virtual void OnLoaded(object? sender, RoutedEventArgs e)
     {
         if (Classes.Contains("dialog"))
@@ -52,7 +55,7 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
         }
         try
         {
-            var sizeItem = ConfigTextHandler.GetWindowSizeItem(GetType().Name);
+            var sizeItem = RemembersSize ? ConfigTextHandler.GetWindowSizeItem(GetType().Name) : null;
             // V2pn: the main window also fits the screen on its first launch, before anything is saved.
             if (this is not Views.MainWindow)
             {
@@ -158,6 +161,30 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
         var x = Math.Clamp(centerX - (totalWidth / 2), area.X, Math.Max(area.X, area.Right - totalWidth));
         var y = Math.Clamp(centerY - (totalHeight / 2), area.Y, Math.Max(area.Y, area.Bottom - totalHeight));
         Position = Common.OffscreenMode.Place(new PixelPoint((int)x, (int)y));
+
+        // A window that fits its content grows after it opened (an answer arrives, more settings open): it keeps its
+        // middle where it was and stays on the screen, instead of running off the bottom of it.
+        if (SizeToContent != SizeToContent.Manual && !_staysOnScreen)
+        {
+            _staysOnScreen = true;
+            SizeChanged += (_, e) => StayOnScreen(e);
+        }
+    }
+
+    private bool _staysOnScreen;
+
+    private void StayOnScreen(SizeChangedEventArgs e)
+    {
+        if (!e.HeightChanged || e.PreviousSize.Height <= 0 || WindowState != WindowState.Normal || Screens.ScreenFromWindow(this) is not { } screen)
+        {
+            return;
+        }
+        var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
+        var area = screen.WorkingArea;
+        var height = e.NewSize.Height * scaling;
+        var top = Position.Y - ((e.NewSize.Height - e.PreviousSize.Height) * scaling / 2);
+        top = Math.Clamp(top, area.Y, Math.Max(area.Y, area.Bottom - height));
+        Position = Common.OffscreenMode.Place(new PixelPoint(Position.X, (int)top));
     }
 
     // The screen that shows the saved window's title strip, or null (never saved, or that monitor is gone).
@@ -184,7 +211,7 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
         base.OnClosed(e);
         // The main window saves its normal bounds itself (MainWindow.StorageUI); Width here may be the maximized size.
         // A dialog left maximized keeps the size it had before: it opens as a window again, not across the screen.
-        if (this is Views.MainWindow || WindowState != WindowState.Normal)
+        if (this is Views.MainWindow || !RemembersSize || WindowState != WindowState.Normal)
         {
             return;
         }

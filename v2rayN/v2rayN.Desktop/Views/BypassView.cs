@@ -10,8 +10,10 @@ namespace v2rayN.Desktop.Views;
 /// find a way for the server, go through a server in Russia, build a chain through the person's own one. Below,
 /// what in the selected server's settings makes it easy to block.
 /// </summary>
-public sealed class BypassView : UserControl
+public sealed class BypassView : UserControl, IPopupView
 {
+    public string PopupTitle => L.BypassTitle;
+
     private readonly MainWindowViewModel _vm;
     private readonly Func<ProfileItem, string?> _country;
     private readonly Func<List<ProfileItem>, CancellationToken, Task<ProfileItem?>> _fastest;
@@ -32,14 +34,6 @@ public sealed class BypassView : UserControl
         Width = 620;
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
 
-        var close = IconButton("SemiIconClose", L.Close);
-        close.VerticalAlignment = VerticalAlignment.Top;
-        close.Click += (_, _) => DesktopDialog.Close(this);
-        var header = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new Thickness(28, 22, 18, 4) };
-        header.Children.Add(new TextBlock { Classes = { "spagetitle" }, Text = L.BypassTitle });
-        Grid.SetColumn(close, 1);
-        header.Children.Add(close);
-
         _retry = TextButton(L.BypassRetry, "SemiIconRefresh");
         _retry.Click += (_, _) => _ = CheckAsync();
         var footer = new StackPanel
@@ -51,13 +45,11 @@ public sealed class BypassView : UserControl
 
         var scroll = new ScrollViewer
         {
-            Content = new Border { Padding = new Thickness(28, 6, 28, 0), Child = _body },
+            Content = new Border { Padding = new Thickness(28, 20, 28, 0), Child = _body },
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
         };
-        var root = new DockPanel { MaxHeight = 720 };
-        DockPanel.SetDock(header, Dock.Top);
+        var root = new DockPanel { MaxHeight = 820 };
         DockPanel.SetDock(footer, Dock.Bottom);
-        root.Children.Add(header);
         root.Children.Add(footer);
         root.Children.Add(scroll);
         Content = root;

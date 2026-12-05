@@ -205,7 +205,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         // The palette button opens the Appearance page. The theme view model still loads at start:
         // it applies the saved light/dark mode and text size.
         _themeSettings = new ThemeSettingViewModel();
-        conTheme.Content ??= AppearanceView.HeaderButton(() => _ = ShowRoomyDialogAsync(new AppearanceView(_themeSettings)));
+        conTheme.Content ??= AppearanceView.HeaderButton(() => _ = ShowPopupAsync(new AppearanceView(_themeSettings)));
         Appearance.Changed += () => Dispatcher.UIThread.Post(ApplyLayout);
         // The layout follows the width (MainWindow.Adaptive.cs), and the "wide" sidebar steps down in a
         // small window; re-laid out only when one of them changes.
@@ -634,7 +634,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         {
             if (interaction.Input.IsNotEmpty())
             {
-                await ShowRoomyDialogAsync(new QrcodeView(interaction.Input));
+                await ShowPopupAsync(new QrcodeView(interaction.Input));
             }
             interaction.SetOutput(RxVoid.Default);
         })
@@ -1211,14 +1211,14 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         btnSiteRules.Click += async (_, _) =>
         {
             btnRoute.Flyout?.Hide();
-            await ShowRoomyDialog(new SiteRulesView(_config, () => ApplyPresetRulesAsync()));
+            await ShowPopup(new SiteRulesView(_config, () => ApplyPresetRulesAsync()));
             RefreshSiteRulesCount();
         };
         RefreshAppRulesCount();
         btnAppRules.Click += async (_, _) =>
         {
             btnRoute.Flyout?.Hide();
-            await ShowRoomyDialog(new AppRulesView(_config, () => ApplyPresetRulesAsync(vpnOnly: true),
+            await ShowPopup(new AppRulesView(_config, () => ApplyPresetRulesAsync(vpnOnly: true),
                 vpnMode: () => ViewModel?.StatusBarViewModel is { } s && (IsConnected(s) ? s.EnableTun : _config.UiItem.V2pnPreferTun),
                 presetInUse: () => RoutingPresets.IsPreset(ViewModel?.StatusBarViewModel?.SelectedRouting?.Id)));
             RefreshAppRulesCount();
@@ -2533,8 +2533,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
 
     private async void MainWindow_KeyDown(object? sender, KeyEventArgs e)
     {
-        // An in-window dialog (Appearance, QR code, backup) is modal: Esc closes it, and the window's
-        // shortcuts must not act on the page behind its scrim.
+        // A popup (Appearance, QR code, backup) is modal: should a key reach this window anyway, Esc closes
+        // the popup and the window's shortcuts leave the page behind it alone.
         if (IsDialogOpen())
         {
             if (e.Key == Key.Escape)
@@ -2619,7 +2619,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
     }
 
 
-    private bool IsDialogOpen() => _roomyDialogPending || DesktopDialog.IsOpen(this);
+    private bool IsDialogOpen() => DesktopDialog.IsOpen(this);
 
     private async Task PingAllAsync()
     {
@@ -2787,7 +2787,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         }
         _backupAndRestoreView ??= new BackupAndRestoreView();
         _backupAndRestoreView.ViewModel = ViewModel?.BackupAndRestoreViewModel;
-        _ = ShowRoomyDialogAsync(_backupAndRestoreView);
+        _ = ShowPopupAsync(_backupAndRestoreView);
     }
 
     #endregion Event

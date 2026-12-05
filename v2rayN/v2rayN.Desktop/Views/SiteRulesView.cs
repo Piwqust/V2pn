@@ -9,8 +9,10 @@ namespace v2rayN.Desktop.Views;
 /// everything else goes through the server, or one site through the server in "Only blocked". Each change is applied at
 /// once; removing a site puts it back under the preset.
 /// </summary>
-public sealed class SiteRulesView : UserControl
+public sealed class SiteRulesView : UserControl, IPopupView
 {
+    public string PopupTitle => L.SitesTitle;
+
     private readonly Config _config;
     private readonly Func<Task> _applied;
     private readonly StackPanel _list = new() { Spacing = 6 };
@@ -48,11 +50,10 @@ public sealed class SiteRulesView : UserControl
 
         Content = new StackPanel
         {
-            Margin = new Thickness(28, 22, 28, 22),
+            Margin = new Thickness(28, 18, 28, 22),
             Spacing = 12,
             Children =
             {
-                new TextBlock { Classes = { "spagetitle" }, Text = L.SitesTitle },
                 new TextBlock { Classes = { "spagehint" }, Text = L.SitesLead, TextWrapping = TextWrapping.Wrap },
                 _input,
                 new StackPanel

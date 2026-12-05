@@ -13,6 +13,8 @@ public static partial class L
     public static string EdSelectAll => T("Select all", "Выделить всё");
     public static string ApFontSize => T("Font size", "Размер шрифта");
     public static string SudoPassword => T("Administrator password (sudo)", "Пароль администратора (sudo)");
+    public static string QrTitle => T("QR code", "QR-код");
+    public static string LoginWindow => T("Sign in", "Вход");
     public static string SudoPasswordHint => T("V2pn checks it right away and doesn't keep it: after a restart you'll enter it again. If something goes wrong after the check, restart V2pn.",
         "V2pn сразу проверит пароль и не сохранит его: после перезапуска его нужно будет ввести снова. Если после проверки что-то пошло не так, перезапустите V2pn.");
     public static string SudoWrongPassword => T("Wrong password. Try again.", "Неверный пароль. Попробуйте ещё раз.");

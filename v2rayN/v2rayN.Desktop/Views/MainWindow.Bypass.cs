@@ -56,7 +56,7 @@ public partial class MainWindow
         _bypassDialogOpen = true;
         try
         {
-            await ShowRoomyDialog(new BypassView(vm, ServerCountry, ProbeReplacementAsync,
+            await ShowPopup(new BypassView(vm, ServerCountry, ProbeReplacementAsync,
                 id => vm.ProfilesViewModel.SetDefaultServer(id)));
         }
         catch (Exception ex)

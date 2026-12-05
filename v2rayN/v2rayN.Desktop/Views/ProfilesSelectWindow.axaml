@@ -57,7 +57,6 @@
         </Border>
 
         <StackPanel Classes="spagehead" DockPanel.Dock="Top">
-            <TextBlock x:Name="tbTitle" Classes="spagetitle" Text="{x:Static loc:L.PickTitleOne}" />
             <TextBlock x:Name="tbHint" Classes="spagehint" Text="{x:Static loc:L.PickHintOne}" />
             <TextBox
                 x:Name="txtServerFilter"

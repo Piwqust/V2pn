@@ -12,8 +12,10 @@ namespace v2rayN.Desktop.Views;
 /// happening. Asks every two seconds while it is open, and stops when it closes. When the person confirms in the bot,
 /// <see cref="SignedIn"/> hands the subscription to the window, which adds it and closes this view.
 /// </summary>
-public sealed class PartnerLoginView : UserControl
+public sealed class PartnerLoginView : UserControl, IPopupView
 {
+    public string PopupTitle => L.LoginWindow;
+
     private const double QrSize = 188;
     private readonly IReadOnlyList<V2pnPartner> _partners;
     private readonly ContentControl _body = new();

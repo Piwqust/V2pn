@@ -3,8 +3,10 @@ using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
 
-public partial class SudoPasswordInputView : UserControl
+public partial class SudoPasswordInputView : UserControl, IPopupView
 {
+    public string PopupTitle => L.SudoPassword;
+
     public SudoPasswordInputView()
     {
         InitializeComponent();

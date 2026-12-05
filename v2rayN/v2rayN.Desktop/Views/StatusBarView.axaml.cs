@@ -45,7 +45,7 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
         {
             if (TopLevel.GetTopLevel(this) is MainWindow window)
             {
-                _ = window.ShowRoomyDialogAsync(window.CreateIpInfoView());
+                _ = window.ShowPopupAsync(window.CreateIpInfoView());
             }
         };
         // The name is the visible label (WCAG 2.5.3), also when the compact card hides it; the tip explains.
@@ -427,7 +427,7 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
     private async Task<string?> PasswordInputAsync()
     {
         var dialog = new SudoPasswordInputView();
-        var obj = await MainWindow.ShowRoomyDialog(dialog);
+        var obj = await MainWindow.ShowPopup(dialog);
 
         var password = obj?.ToString();
         if (password.IsNullOrEmpty())

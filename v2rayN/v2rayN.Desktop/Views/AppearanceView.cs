@@ -13,8 +13,10 @@ namespace v2rayN.Desktop.Views;
 /// of the main window. Every change is applied and saved at once, so the window behind the dialog
 /// is the preview. A partner's brand (Editions) lays only its accent over these and never changes them.
 /// </summary>
-public sealed class AppearanceView : UserControl
+public sealed class AppearanceView : UserControl, IPopupView
 {
+    public string PopupTitle => L.ApTitle;
+
     private readonly ThemeSettingViewModel _theme;
     private readonly WrapPanel _palettes = new() { Orientation = Orientation.Horizontal };
     private readonly WrapPanel _accents = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -61,28 +63,16 @@ public sealed class AppearanceView : UserControl
         _theme = theme;
         Width = 700;
 
-        var close = new Button { Classes = { "ghost", "icon" }, VerticalAlignment = VerticalAlignment.Top };
-        close.Bind(ThemeProperty, close.GetResourceObservable("V2Button"));
-        var closeIcon = new PathIcon { Classes = { "i14" } };
-        closeIcon.Bind(PathIcon.DataProperty, closeIcon.GetResourceObservable("SemiIconClose"));
-        close.Content = closeIcon;
-        ToolTip.SetTip(close, L.Close);
-        AutomationProperties.SetName(close, L.CloseAppearance);
-        close.Click += (_, _) => DesktopDialog.Close(this);
-
-        var header = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new Thickness(28, 22, 18, 4) };
-        header.Children.Add(new StackPanel
+        var header = new StackPanel
         {
             Spacing = 4,
+            Margin = new Thickness(28, 18, 28, 6),
             Children =
             {
-                new TextBlock { Classes = { "spagetitle" }, Text = L.ApTitle },
                 new TextBlock { Classes = { "spagehint" }, TextWrapping = TextWrapping.Wrap, Text = L.ApHint },
                 _partnerNote,
             },
-        });
-        Grid.SetColumn(close, 1);
-        header.Children.Add(close);
+        };
 
         var reset = new Button { Content = L.ApReset, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 16, 0, 0) };
         reset.Bind(ThemeProperty, reset.GetResourceObservable("V2Button"));
@@ -158,7 +148,7 @@ public sealed class AppearanceView : UserControl
             },
         };
 
-        var root = new DockPanel { MaxHeight = 720 };
+        var root = new DockPanel { MaxHeight = 820 };
         DockPanel.SetDock(header, Dock.Top);
         root.Children.Add(header);
         root.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = body });

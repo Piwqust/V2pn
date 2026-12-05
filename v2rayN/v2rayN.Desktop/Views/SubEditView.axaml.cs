@@ -55,6 +55,9 @@ public partial class SubEditView : ReactiveUserControl<SubEditViewModel>
     /// <summary>True for a subscription that is not saved yet.</summary>
     public bool IsNew => ViewModel?.SelectedSource.Id.IsNullOrEmpty() ?? false;
 
+    /// <summary>In a window of its own the title bar already names the page: its heading would repeat it.</summary>
+    public void HideHeading() => txtPageTitle.IsVisible = false;
+
     /// <summary>Whether the page shows its own title and hint (a window does; the list beside it names the subscription).</summary>
     public bool ShowsTitle
     {

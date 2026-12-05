@@ -10,8 +10,10 @@ namespace v2rayN.Desktop.Views;
 /// game, a work program. Programs are added from those running now or by their file; each change is applied at once,
 /// like the sites (SiteRulesView). The view has two pages: the list, and the running programs to add from.
 /// </summary>
-public sealed class AppRulesView : UserControl
+public sealed class AppRulesView : UserControl, IPopupView
 {
+    public string PopupTitle => L.AppsTitle;
+
     private readonly Config _config;
     private readonly Func<Task> _applied;
     private readonly Func<bool> _vpnMode;
@@ -47,11 +49,10 @@ public sealed class AppRulesView : UserControl
 
         _listPage = new StackPanel
         {
-            Margin = new Thickness(28, 22, 28, 22),
+            Margin = new Thickness(28, 18, 28, 22),
             Spacing = 12,
             Children =
             {
-                new TextBlock { Classes = { "spagetitle" }, Text = L.AppsTitle },
                 new TextBlock { Classes = { "spagehint" }, Text = L.AppsLead, TextWrapping = TextWrapping.Wrap },
                 _state,
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { addRunning, chooseFile } },
@@ -71,11 +72,10 @@ public sealed class AppRulesView : UserControl
         back.Click += (_, _) => ShowList();
         _runningPage = new StackPanel
         {
-            Margin = new Thickness(28, 22, 28, 22),
+            Margin = new Thickness(28, 18, 28, 22),
             Spacing = 12,
             Children =
             {
-                new TextBlock { Classes = { "spagetitle" }, Text = L.AppsRunningTitle },
                 new TextBlock { Classes = { "spagehint" }, Text = L.AppsRunningHint, TextWrapping = TextWrapping.Wrap },
                 _filter,
                 _runningState,
@@ -190,6 +190,7 @@ public sealed class AppRulesView : UserControl
     private void ShowList()
     {
         Content = _listPage;
+        DesktopDialog.SetTitle(this, L.AppsTitle);
         Refresh();
     }
 
@@ -201,6 +202,7 @@ public sealed class AppRulesView : UserControl
         _runningState.Text = L.AppsRunningLoading;
         _runningState.IsVisible = true;
         Content = _runningPage;
+        DesktopDialog.SetTitle(this, L.AppsRunningTitle);
         _programs = await Task.Run(() => V2pnRunningPrograms.Snapshot()
             .Select(p => (p, ProgramIcons.Load(p.Path)))
             .ToList());

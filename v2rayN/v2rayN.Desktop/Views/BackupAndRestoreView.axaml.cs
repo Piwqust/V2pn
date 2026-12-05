@@ -2,12 +2,13 @@ using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
 
-public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestoreViewModel>
+public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestoreViewModel>, IPopupView
 {
+    public string PopupTitle => L.TlBackupTitle;
+
     public BackupAndRestoreView()
     {
         InitializeComponent();
-        btnCloseDialog.Click += (_, _) => DesktopDialog.Close(this);
         menuLocalBackup.Click += MenuLocalBackup_Click;
         menuLocalRestore.Click += MenuLocalRestore_Click;
 

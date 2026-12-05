@@ -180,7 +180,7 @@ public partial class MainWindow
         ]));
         items.Add(new Separator());
         items.Add(new MenuItem { Header = L.SbDragHint, IsEnabled = false });
-        items.Add(Item(L.SbAllAppearance, () => ShowRoomyDialogAsync(new AppearanceView(_themeSettings)), "SemiIconColorPalette"));
+        items.Add(Item(L.SbAllAppearance, () => ShowPopupAsync(new AppearanceView(_themeSettings)), "SemiIconColorPalette"));
         items.Add(Item(L.SbReset, () => { Look(s => s.ResetSidebar()); return Task.CompletedTask; }, "SemiIconHistory"));
         return items;
     }

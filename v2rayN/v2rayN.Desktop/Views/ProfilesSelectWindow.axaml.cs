@@ -82,7 +82,7 @@ public partial class ProfilesSelectWindow : WindowBase<ProfilesSelectViewModel>
     {
         lstProfiles.SelectionMode = multi ? SelectionMode.Multiple | SelectionMode.Toggle : SelectionMode.Single;
         lstProfiles.Classes.Set("single", !multi);
-        Title = tbTitle.Text = multi ? L.PickTitleMany : L.PickTitleOne;
+        Title = multi ? L.PickTitleMany : L.PickTitleOne;
         tbHint.Text = multi ? L.PickHintMany : L.PickHintOne;
         btnSave.Content = multi ? L.PickAdd : L.PickChoose;
         Rebuild();

@@ -40,7 +40,6 @@
 
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Classes="spagebody">
-                <TextBlock x:Name="tbPageTitle" Classes="spagetitle" Text="{x:Static loc:L.TlGroupTitle}" />
                 <TextBlock x:Name="tbPageHint" Classes="spagehint" Text="{x:Static loc:L.TlGroupHint}" />
 
                 <StackPanel Classes="sgroup">

@@ -9,8 +9,10 @@ namespace v2rayN.Desktop.Views;
 /// "Copy diagnostics": the report for support, shown in full before anything is copied. It is built from an
 /// allow list (V2pnDiagnostics), so it carries no links, keys, server addresses or names.
 /// </summary>
-public sealed class DiagnosticsView : UserControl
+public sealed class DiagnosticsView : UserControl, IPopupView
 {
+    public string PopupTitle => L.DiagTitle;
+
     public DiagnosticsView(string report)
     {
         Width = 640;
@@ -50,11 +52,10 @@ public sealed class DiagnosticsView : UserControl
 
         Content = new StackPanel
         {
-            Margin = new Thickness(28, 22, 28, 22),
+            Margin = new Thickness(28, 18, 28, 22),
             Spacing = 12,
             Children =
             {
-                new TextBlock { Classes = { "spagetitle" }, Text = L.DiagTitle },
                 new TextBlock { Classes = { "spagehint" }, Text = L.DiagLead, TextWrapping = TextWrapping.Wrap },
                 text,
                 new StackPanel

@@ -31,7 +31,6 @@
             IsVisible="False" />
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Classes="spagebody">
-                <TextBlock Classes="spagetitle" Text="{x:Static loc:L.PinTitle}" />
                 <TextBlock Classes="spagehint" Text="{x:Static loc:L.PinHint}" />
 
                 <StackPanel Classes="sgroup">

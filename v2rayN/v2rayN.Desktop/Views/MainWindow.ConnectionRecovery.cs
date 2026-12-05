@@ -166,7 +166,7 @@ public partial class MainWindow
             var routeId = status?.SelectedRouting?.Id;
             var route = RoutingPresets.KindOf(routeId) is { } kind ? RoutingPresets.Id(kind) : routeId.IsNullOrEmpty() ? "none" : "custom";
             var snapshot = await V2pnDiagnostics.CollectAsync(_config, status?.CurrentAvailability, status?.AvailabilityCheckedAt, route);
-            await ShowRoomyDialog(new DiagnosticsView(V2pnDiagnostics.Format(snapshot)));
+            await ShowPopup(new DiagnosticsView(V2pnDiagnostics.Format(snapshot)));
         }
         catch (Exception ex)
         {

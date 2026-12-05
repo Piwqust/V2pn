@@ -91,7 +91,7 @@ public partial class MainWindow
             var view = new PartnerLoginView(offers);
             view.SignedIn += (partner, answer) => _ = FinishProviderLoginAsync(view, partner, answer);
             // A dialog of its own sits above the walkthrough's scrim.
-            await ShowRoomyDialogAsync(view);
+            await ShowPopupAsync(view);
         }
         catch (Exception ex)
         {

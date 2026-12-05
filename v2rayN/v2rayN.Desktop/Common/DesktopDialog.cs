@@ -1,6 +1,3 @@
-using Avalonia.VisualTree;
-using DialogHostAvalonia;
-
 namespace v2rayN.Desktop.Common;
 
 internal static class DesktopDialog
@@ -8,26 +5,46 @@ internal static class DesktopDialog
     internal static Window? MainWindow =>
         (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
 
-    // A dialog window's DialogHost sits under its title bar (DialogFrame).
-    internal static bool IsOpen(Window? owner) =>
-        DialogFrame.Body(owner) is DialogHost { IsOpen: true } or DialogHost { CurrentSession: not null };
+    // The popup (Views/PopupWindow.cs) open over a window; one at a time.
+    private static Views.PopupWindow? Current(Window? owner) => owner?.OwnedWindows.OfType<Views.PopupWindow>().FirstOrDefault();
 
-    internal static Task<object?> ShowAsync(Window? owner, Control content) =>
-        DialogFrame.Body(owner) is DialogHost { IsOpen: false, CurrentSession: null } host && host.IsAttachedToVisualTree()
-            ? DialogHost.Show(content, host)
-            : Task.FromResult<object?>(null);
+    internal static bool IsOpen(Window? owner) => Current(owner) != null;
 
-    internal static void CloseCurrent(Window owner) => CurrentSession(owner)?.Close();
+    /// <summary>Shows <paramref name="content"/> in a popup over <paramref name="owner"/>; the task ends with what it was closed with.</summary>
+    internal static Task<object?> ShowAsync(Window? owner, Control content)
+    {
+        if (owner == null || IsOpen(owner))
+        {
+            return Task.FromResult<object?>(null);
+        }
+        // A modal window needs one that is on the screen: V2pn comes out of the tray first.
+        if (!owner.IsVisible)
+        {
+            (owner as Views.MainWindow)?.ShowHideWindow(true);
+            if (!owner.IsVisible)
+            {
+                return Task.FromResult<object?>(null);
+            }
+        }
+        return new Views.PopupWindow(content).ShowDialog<object?>(owner);
+    }
+
+    internal static void CloseCurrent(Window owner) => Current(owner)?.Close();
 
     internal static void Close(Control content, object? result = null)
     {
-        var owner = TopLevel.GetTopLevel(content) as Window ?? MainWindow;
-        if (CurrentSession(owner) is { } session && ReferenceEquals(session.Content, content))
+        if (TopLevel.GetTopLevel(content) is Views.PopupWindow popup && ReferenceEquals(popup.View, content))
         {
-            session.Close(result);
+            popup.Close(result);
         }
     }
 
-    private static DialogSession? CurrentSession(Window? owner) =>
-        DialogFrame.Body(owner) is DialogHost { CurrentSession: { IsEnded: false } session } ? session : null;
+    /// <summary>Renames the popup <paramref name="content"/> is shown in (a view with more than one page).</summary>
+    internal static void SetTitle(Control content, string title)
+    {
+        if (TopLevel.GetTopLevel(content) is Views.PopupWindow popup)
+        {
+            popup.Title = title;
+        }
+    }
 }

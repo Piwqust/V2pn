@@ -92,20 +92,22 @@ public sealed class PartnerActionsBar : UserControl
 }
 
 /// <summary>
-/// A short message from a partner (info.card) or V2pn's check of the services, in a frame that names who it comes from:
-/// nothing a partner sends can pass for a window of V2pn or of the system.
+/// A short message from a partner (info.card) or V2pn's check of the services, in a window whose title bar names who it
+/// comes from: nothing a partner sends can pass for a window of V2pn or of the system.
 /// </summary>
-public sealed class PartnerCardView : UserControl
+public sealed class PartnerCardView : UserControl, IPopupView
 {
+    public string PopupTitle { get; }
+
     public PartnerCardView(string from, string? title, Control body)
     {
+        PopupTitle = from;
         MaxWidth = 440;
         MinWidth = 280;
         var close = new Button { Content = L.CardClose, IsDefault = true, IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right };
         close.Bind(ThemeProperty, close.GetResourceObservable("V2Button"));
         close.Click += (_, _) => DesktopDialog.Close(this);
         var stack = new StackPanel { Margin = new Thickness(24, 20, 24, 18), Spacing = 10 };
-        stack.Children.Add(new TextBlock { Classes = { "srowhint" }, Text = from, Margin = new Thickness(0) });
         if (title.IsNotEmpty())
         {
             stack.Children.Add(new TextBlock { Classes = { "spagetitle" }, Text = title, TextWrapping = TextWrapping.Wrap });
@@ -117,5 +119,11 @@ public sealed class PartnerCardView : UserControl
     }
 
     /// <summary>Plain text of the partner, lines kept, selectable.</summary>
-    public static Control Text(string text) => new SelectableTextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxHeight = 320 };
+    public static Control Text(string text) => new ScrollViewer
+    {
+        // Scrolls (under a fade) where a bare text box of this height would cut the last line in half.
+        MaxHeight = 320,
+        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+        Content = new SelectableTextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+    };
 }

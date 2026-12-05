@@ -409,7 +409,7 @@ public partial class MainWindow
         }
     }
 
-    internal void DebugOpenIp() => _ = ShowRoomyDialogAsync(CreateIpInfoView());
+    internal void DebugOpenIp() => _ = ShowPopupAsync(CreateIpInfoView());
 
     internal void DebugOpenTable() => ShowPage(L.MenuTable, TablePage);
 
@@ -423,7 +423,7 @@ public partial class MainWindow
     {
         if (_themeSettings != null)
         {
-            _ = ShowRoomyDialogAsync(new AppearanceView(_themeSettings));
+            _ = ShowPopupAsync(new AppearanceView(_themeSettings));
         }
     }
 

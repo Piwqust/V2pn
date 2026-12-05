@@ -102,7 +102,7 @@ public partial class AddGroupServerWindow : WindowBase<AddGroupServerViewModel>
     private void InitializeData(ProfileItem profileItem)
     {
         _chain = profileItem.ConfigType == EConfigType.ProxyChain;
-        Title = tbPageTitle.Text = _chain ? L.TlChainTitle : L.TlGroupTitle;
+        Title = _chain ? L.TlChainTitle : L.TlGroupTitle;
         tbPageHint.Text = _chain ? L.TlChainHint : L.TlGroupHint;
         txtRemarks.PlaceholderText = _chain ? L.TlChainNamePlaceholder : L.TlGroupNamePlaceholder;
         // A chain has no "how to pick": it uses every server, in order; nor a subscription to fill it.

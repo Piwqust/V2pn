@@ -32,7 +32,6 @@
         </Border>
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Classes="spagebody">
-                <TextBlock x:Name="tbPageTitle" Classes="spagetitle" Text="{x:Static loc:L.SvCustomTitle}" />
                 <TextBlock x:Name="tbPageHint" Classes="spagehint" Text="{x:Static loc:L.SvCustomHint}" />
                 <StackPanel Classes="sgroup">
                     <TextBlock Classes="sgrouplabel" Text="{x:Static loc:L.SvGrpServer}" />

@@ -38,8 +38,6 @@ public partial class MainWindow
     private const double StackedStageBottom = 12;
     // Connect and the mode bar in a wide one-column window: as wide as Connect gets anyway.
     private const double StackedColumnMax = 520;
-    // The widest in-window dialog (Appearance, 700 px) with its frame.
-    private const double RoomyDialogWidth = 720;
 
     // Where the title-bar button returns to. "MainWindow" itself is what V2pn reopens with.
     private const string MiniKey = "MainWindow.Mini";
@@ -48,7 +46,6 @@ public partial class MainWindow
     private BodyTier _tier;
     private bool _laidOut;
     private bool _placed;
-    private bool _roomyDialogPending;
     // The height that shows the whole top part (or the whole first-run card) in one column.
     private double _stackedMinHeight;
 
@@ -332,45 +329,12 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// The in-window dialogs (updates, backup, a QR code) are wider than a narrow window: the full size
-    /// opens for them, and the narrow one comes back when they close.
+    /// Shows a view in a popup over this window (Views/PopupWindow.cs); one at a time.
     /// </summary>
-    internal async Task<object?> ShowRoomyDialogAsync(Control content)
-    {
-        if (IsDialogOpen())
-        {
-            return null;
-        }
-        var widened = _tier == BodyTier.Stacked && CurrentWidth() < RoomyDialogWidth;
-        if (!widened)
-        {
-            return await DesktopDialog.ShowAsync(this, content);
-        }
+    internal Task<object?> ShowPopupAsync(Control content) => DesktopDialog.ShowAsync(this, content);
 
-        _roomyDialogPending = true;
-        try
-        {
-            await SnapAsync();
-            return await DesktopDialog.ShowAsync(this, content);
-        }
-        finally
-        {
-            try
-            {
-                if (_tier != BodyTier.Stacked)
-                {
-                    await SnapAsync();
-                }
-            }
-            finally
-            {
-                _roomyDialogPending = false;
-            }
-        }
-    }
-
-    internal static Task<object?> ShowRoomyDialog(Control content) =>
+    internal static Task<object?> ShowPopup(Control content) =>
         DesktopDialog.MainWindow is MainWindow main
-            ? main.ShowRoomyDialogAsync(content)
+            ? main.ShowPopupAsync(content)
             : Task.FromResult<object?>(null);
 }

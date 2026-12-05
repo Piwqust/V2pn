@@ -232,7 +232,7 @@ public partial class AddServerWindow : WindowBase<AddServerViewModel>
     private void InitializeData(ProfileItem profileItem)
     {
         // V2pn: the window title says what it is, like the heading ("VLESS server", not "VLESS").
-        Title = tbPageTitle.Text = string.Format(L.SvTitle, profileItem.ConfigType);
+        Title = string.Format(L.SvTitle, profileItem.ConfigType);
         var lstStreamSecurity = new List<string> { string.Empty, Global.StreamSecurity };
         switch (profileItem.ConfigType)
         {

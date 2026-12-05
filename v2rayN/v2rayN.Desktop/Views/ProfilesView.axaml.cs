@@ -133,7 +133,7 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
             {
                 if (interaction.Input.IsNotEmpty())
                 {
-                    await MainWindow.ShowRoomyDialog(new QrcodeView(interaction.Input));
+                    await MainWindow.ShowPopup(new QrcodeView(interaction.Input));
                 }
                 interaction.SetOutput(RxVoid.Default);
             }).DisposeWith(disposables);

@@ -11,6 +11,10 @@ What changes for the people who use the app. Each version's section becomes the 
 
 ### Windows
 
+- My IP, appearance, backup, site and program rules, the blocking check, diagnostics, QR codes, partner messages and partner sign-in open in windows of their own, built like the others, instead of cards over the main window. They can be moved, and are as tall as the screen allows rather than the main window.
+- Content no longer ends in a hard cut: where a page, list, table or long text holds more than it shows, it fades out into that edge.
+- The busy spinner turns in place; in some windows it wobbled round a point beside it.
+- Windows whose title bar already names them no longer repeat the name as a large heading.
 - Settings, Updates, DNS, rule sets, subscriptions, hotkeys and the server editors are built like the main window: V2pn's mark and the window's name in the title bar, the content on raised panels with the same rounded corners. Before, they had the system's strip in another colour, with a small grey title and a greyed-out minimize button. On Windows the windows have rounder corners (24 px; Windows itself rounds by 8 at most) and their own shadow; drag the space just outside the edge to resize.
 - V2pn's questions ("Delete?", "Minimize to the tray or quit?", "Add this subscription?") are redesigned: a compact card whose header says what kind of question it is (red for a deletion, blue for information), with what the question is about and the answers below it.
 - In Settings, Save and Cancel sit under the pages, so the list of sections runs the full height of the window.

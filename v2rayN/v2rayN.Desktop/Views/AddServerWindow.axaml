@@ -42,7 +42,6 @@
             <!--  A section or a set of rows joins the tree when it is first shown (Common/DeferredStack.cs).  -->
             <common:DeferredStack Classes="spagebody">
             <common:DeferredStack.Held>
-                <TextBlock x:Name="tbPageTitle" Classes="spagetitle" Text="{x:Static loc:L.SvTitlePlain}" />
                 <TextBlock Classes="spagehint" Text="{x:Static loc:L.SvHint}" />
 
                 <!--  Server  -->

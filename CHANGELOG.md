@@ -2,6 +2,15 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## Unreleased
+
+### Ping and servers
+
+- With "Careful connections" on (blocking bypass), testing a long list is faster: V2pn no longer starts a core for every dozen servers and waits for the slowest of them. Servers on one address are still tested one at a time, 3 seconds apart.
+- NaiveProxy servers work again with the blocking bypass on. Before, the core refused their settings, so they neither answered a ping nor connected.
+- A stopped test no longer counts as a finished one, so Quick connect tests again instead of choosing from half a list. Testing one server while the whole list is being tested no longer turns the stop button back into "Test ping".
+- The divider lines some subscriptions put in their lists are no longer shown as servers that never answer.
+
 ## 1.6.2
 
 Fixes for the moments when V2pn acts on its own — when a server cannot start or stops answering, and when a script or an AI assistant drives V2pn — along with security and reliability hardening across updates, Kill Switch, config filters, and the desktop app.

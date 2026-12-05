@@ -298,7 +298,7 @@ public sealed class PartnerLoginView : UserControl
 
     private Control StateLine()
     {
-        _spinner = new Avalonia.Controls.Shapes.Path { Classes = { "spinner" }, Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center };
+        _spinner = new Avalonia.Controls.Shapes.Path { Classes = { "spinner" }, VerticalAlignment = VerticalAlignment.Center };
         _state = new TextBlock { Classes = { "small" }, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         // A screen reader hears the state change by itself (waiting, confirmed).
         AutomationProperties.SetLiveSetting(_state, AutomationLiveSetting.Polite);
@@ -366,7 +366,7 @@ public sealed class PartnerLoginView : UserControl
         HorizontalAlignment = HorizontalAlignment.Center,
         Children =
         {
-            new Avalonia.Controls.Shapes.Path { Classes = { "spinner" }, Width = 16, Height = 16 },
+            new Avalonia.Controls.Shapes.Path { Classes = { "spinner" } },
             new TextBlock { Classes = { "muted" }, Text = text, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap },
         },
     };

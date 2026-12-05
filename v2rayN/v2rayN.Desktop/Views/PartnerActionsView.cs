@@ -73,7 +73,7 @@ public sealed class PartnerActionsBar : UserControl
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             if (action.Id == busyId)
             {
-                content.Children.Add(new Avalonia.Controls.Shapes.Path { Classes = { "spinner" }, Width = 12, Height = 12, VerticalAlignment = VerticalAlignment.Center });
+                content.Children.Add(new Avalonia.Controls.Shapes.Path { Classes = { "spinner" }, VerticalAlignment = VerticalAlignment.Center });
             }
             else if (PartnerActionIcons.Of(action.Icon) is { } glyph)
             {

@@ -503,7 +503,7 @@ public sealed class StickerScene : EditionScene
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             if (action.Id == s.BusyAction)
             {
-                head.Children.Add(new Avalonia.Controls.Shapes.Path { Classes = { "spinner" }, Width = 13, Height = 13, Stroke = Scene.B(Ink), VerticalAlignment = VerticalAlignment.Center });
+                head.Children.Add(new Avalonia.Controls.Shapes.Path { Classes = { "spinner" }, Stroke = Scene.B(Ink), VerticalAlignment = VerticalAlignment.Center });
             }
             else if (PartnerActionIcons.Of(action.Icon) is { } glyph)
             {

@@ -115,7 +115,7 @@ public sealed class IpInfoView : UserControl
         HorizontalAlignment = HorizontalAlignment.Center,
         Children =
         {
-            new Avalonia.Controls.Shapes.Path { Classes = { "spinner" }, Width = 16, Height = 16 },
+            new Avalonia.Controls.Shapes.Path { Classes = { "spinner" } },
             new TextBlock { Classes = { "muted" }, Text = L.IpLoading, VerticalAlignment = VerticalAlignment.Center },
         },
     };

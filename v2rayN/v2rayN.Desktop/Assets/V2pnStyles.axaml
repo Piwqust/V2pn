@@ -629,10 +629,13 @@
         Busy indicator: an arc that turns, only while it is on screen (like the map pin ripple in V2pnMotion.axaml).
         Its own IsVisible is not enough: a spinner inside a hidden panel or a window in the tray kept the frame
         clock running; .spin comes and goes with what is really shown (Common/ShownMotion.cs).
+        The arc is stretched to its box, so its circle is centred in it at any size. Drawn at its own coordinates
+        (Stretch None) in a box of another size, it turned round the box's centre instead of its own and wobbled.
     -->
     <Style Selector="Path.spinner">
-        <Setter Property="Width" Value="12" />
-        <Setter Property="Height" Value="12" />
+        <Setter Property="Width" Value="10" />
+        <Setter Property="Height" Value="10" />
+        <Setter Property="Stretch" Value="Uniform" />
         <Setter Property="Data" Value="{StaticResource V2SpinnerArc}" />
         <Setter Property="Stroke" Value="{DynamicResource V2Muted}" />
         <Setter Property="StrokeThickness" Value="1.6" />

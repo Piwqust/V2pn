@@ -80,7 +80,7 @@ public sealed class BypassView : UserControl
             Spacing = 10,
             Margin = new Thickness(0, 24, 0, 24),
             HorizontalAlignment = HorizontalAlignment.Center,
-            Children = { new Avalonia.Controls.Shapes.Path { Classes = { "spinner" }, Width = 16, Height = 16 }, steps },
+            Children = { new Avalonia.Controls.Shapes.Path { Classes = { "spinner" } }, steps },
         });
         try
         {

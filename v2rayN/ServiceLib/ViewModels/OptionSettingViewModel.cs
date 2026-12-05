@@ -394,6 +394,7 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
         _config.Fragment4RayItem.Delays = fragmentDelays;
         _config.Fragment4RayItem.MaxSplit = FragmentMaxSplit;
 
+        var autoRunChanged = _config.GuiItem.AutoRun != AutoRun;
         _config.GuiItem.AutoRun = AutoRun;
         _config.GuiItem.EnableStatistics = EnableStatistics;
         _config.GuiItem.DisplayRealTimeSpeed = DisplayRealTimeSpeed;
@@ -470,7 +471,13 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
 
         if (await ConfigTextHandler.SaveConfig() == 0)
         {
-            await AutoStartupHandler.UpdateTask(_config);
+            // V2pn: writing the sign-in entry runs schtasks, which takes about a second when Windows has many tasks.
+            // It ran at every save on the window's thread, and Settings hung before closing. Only a changed switch
+            // needs it (every start tidies the entries, MigrateAutostartArg), and off the window's thread.
+            if (autoRunChanged)
+            {
+                await Task.Run(() => AutoStartupHandler.UpdateTask(_config));
+            }
             AppManager.Instance.Reset();
             // May ask Windows for administrator rights; a "no" keeps the settings and says what is not in place.
             if (await V2pnAppKillSwitch.SyncAsync(_config) is { } appKillSwitchError)

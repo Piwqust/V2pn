@@ -2,24 +2,40 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
-## Unreleased
+## 1.7.0
 
-### Updates window
+Every window now looks like V2pn, content fades out instead of being cut off, Settings opens about twice as fast, and testing servers is quicker and more honest.
 
-- Updates open in a window of their own instead of a panel over the main window: move it anywhere, keep working in the main window, and it keeps its width while its height follows what it shows. The window is also simpler. V2pn itself is at the top with one button and the automatic-update switch. Below it, the cores and site lists say what they are for and how each one stands, such as "Version 26.11.9 is available", and have their own Check and Update buttons, so it is clear what Update replaces. The window checks the cores when it opens, at most once an hour.
-- Beta versions, downloading through the VPN, failure reports and developer mode moved under "More settings". One beta switch now covers V2pn and the Xray core; before, Xray had a switch of its own in its row.
+<p align="center"><img src="docs/images/changelog/1.7.0-hero.png" width="800" alt="V2pn 1.7.0: the new Settings, Appearance and My IP windows and a deletion question"></p>
 
-### Windows
+### Every popup is a window of its own
 
-- My IP, appearance, backup, site and program rules, the blocking check, diagnostics, QR codes, partner messages and partner sign-in open in windows of their own, built like the others, instead of cards over the main window. They can be moved, and are as tall as the screen allows rather than the main window.
-- Content no longer ends in a hard cut: where a page, list, table or long text holds more than it shows, it fades out into that edge.
+<p align="center"><img src="docs/images/changelog/1.7.0-windows.png" width="800" alt="My IP, backup, blocking bypass and diagnostics as separate windows in V2pn's frame"></p>
+
+- My IP, backup, appearance, site and program rules, the blocking check, diagnostics, QR codes, partner messages and partner sign-in open in windows of their own instead of cards over the main window. You can move them, and they are as tall as the screen allows rather than the main window. On a small screen they scroll.
+
+### Nothing is cut off
+
+<p align="center"><img src="docs/images/changelog/1.7.0-fade.png" width="800" alt="Before: a row sliced in half above the buttons. Now: the row fades out"></p>
+
+- Where a page, list, table or long text holds more than it shows, it fades out into that edge instead of ending in a hard line.
 - The busy spinner turns in place; in some windows it wobbled round a point beside it.
-- Windows whose title bar already names them no longer repeat the name as a large heading.
-- Settings, Updates, DNS, rule sets, subscriptions, hotkeys and the server editors are built like the main window: V2pn's mark and the window's name in the title bar, the content on raised panels with the same rounded corners. Before, they had the system's strip in another colour, with a small grey title and a greyed-out minimize button. On Windows the windows have rounder corners (24 px; Windows itself rounds by 8 at most) and their own shadow; drag the space just outside the edge to resize.
-- V2pn's questions ("Delete?", "Minimize to the tray or quit?", "Add this subscription?") are redesigned: a compact card whose header says what kind of question it is (red for a deletion, blue for information), with what the question is about and the answers below it.
-- In Settings, Save and Cancel sit under the pages, so the list of sections runs the full height of the window.
-- Windows open over the main window, on its screen, instead of in the middle of the main screen. A window left maximized opens at its normal size next time, and none opens larger than the screen.
-- Hotkeys and Updates are as tall as what they show, without an empty area at the bottom.
+
+### One frame for all windows
+
+<p align="center"><img src="docs/images/changelog/1.7.0-frame.png" width="800" alt="Settings, Updates and a deletion question in V2pn's frame"></p>
+
+- Settings, Updates, DNS, rule sets, subscriptions, hotkeys and the server editors are built like the main window: V2pn's mark and the window's name in the title bar, the content on raised panels with the same rounded corners. On Windows the windows have rounder corners and their own shadow; drag the space just outside the edge to resize. A window whose title bar names it no longer repeats the name as a large heading.
+- V2pn's questions ("Delete?", "Minimize to the tray or quit?", "Add this subscription?") are compact cards whose header says what kind of question it is: red for a deletion, blue for information.
+- Updates open in a window of their own. V2pn is at the top with one button and the automatic-update switch; below it, the cores and site lists say how each one stands and have their own Check and Update buttons. Beta versions (one switch now, for V2pn and Xray), downloading through the VPN, failure reports and developer mode are under "More settings".
+- Windows open over the main window, on its screen. A window left maximized opens at its normal size next time, and none opens larger than the screen.
+
+### Faster
+
+<p align="center"><img src="docs/images/changelog/1.7.0-speed.png" width="800" alt="Settings first opening 509 to 243 ms, later 244 to 84 ms; server editor 433 to 237 ms, later 173 to 88 ms"></p>
+
+- Settings and the server editor open about twice as fast: they build only the page and the fields you see.
+- Saving Settings no longer freezes the window for about a second when V2pn starts with the system.
 
 ### Ping and servers
 
@@ -27,11 +43,6 @@ What changes for the people who use the app. Each version's section becomes the 
 - NaiveProxy servers work again with the blocking bypass on. Before, the core refused their settings, so they neither answered a ping nor connected.
 - A stopped test no longer counts as a finished one, so Quick connect tests again instead of choosing from half a list. Testing one server while the whole list is being tested no longer turns the stop button back into "Test ping".
 - The divider lines some subscriptions put in their lists are no longer shown as servers that never answer.
-
-### Faster windows
-
-- Settings and the server editor open two to three times faster: they build only the page and the fields you see.
-- Saving Settings no longer freezes the window for about a second when V2pn starts with the system.
 
 ## 1.6.2
 

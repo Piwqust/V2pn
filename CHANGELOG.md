@@ -11,6 +11,11 @@ What changes for the people who use the app. Each version's section becomes the 
 - A stopped test no longer counts as a finished one, so Quick connect tests again instead of choosing from half a list. Testing one server while the whole list is being tested no longer turns the stop button back into "Test ping".
 - The divider lines some subscriptions put in their lists are no longer shown as servers that never answer.
 
+### Faster windows
+
+- Settings and the server editor open two to three times faster: they build only the page and the fields you see.
+- Saving Settings no longer freezes the window for about a second when V2pn starts with the system.
+
 ## 1.6.2
 
 Fixes for the moments when V2pn acts on its own — when a server cannot start or stops answering, and when a script or an AI assistant drives V2pn — along with security and reliability hardening across updates, Kill Switch, config filters, and the desktop app.

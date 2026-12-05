@@ -186,6 +186,21 @@ public class V2pnProviderConfigsTests
     }
 
     [Test]
+    [Arguments("127.0.0.1", 101, true)]
+    [Arguments("127.8.0.1", 1023, true)]
+    [Arguments("[::1]", 80, true)]
+    [Arguments("localhost", 102, true)]
+    [Arguments("127.0.0.1", 1080, false)]
+    [Arguments("192.168.1.1", 101, false)]
+    [Arguments("example.com", 443, false)]
+    public async Task Dividers_AreTold(string host, int port, bool divider)
+    {
+        var item = new ProfileItem { ConfigType = EConfigType.VLESS, Address = host, Port = port };
+
+        await V2pnProviderConfigs.IsDivider(item).Should().BeEqualTo(divider);
+    }
+
+    [Test]
     public async Task Notices_ComeFromLinksToo()
     {
         const string links = """

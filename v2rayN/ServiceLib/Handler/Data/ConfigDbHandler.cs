@@ -1450,8 +1450,10 @@ public static partial class ConfigDbHandler
                 {
                     return;
                 }
-                // V2pn: a made-up server is a panel's line of text (V2pnProviderConfigs.Notices), not a server.
-                if (V2pnProviderConfigs.IsMadeUp(profileItem) || v2pnAccept?.Invoke(str, profileItem) == false)
+                // V2pn: a made-up server is a panel's line of text (V2pnProviderConfigs.Notices), not a server, and
+                // neither is a divider in a subscription's list.
+                if (V2pnProviderConfigs.IsMadeUp(profileItem) || (isSub && V2pnProviderConfigs.IsDivider(profileItem))
+                    || v2pnAccept?.Invoke(str, profileItem) == false)
                 {
                     return;
                 }

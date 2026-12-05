@@ -142,6 +142,22 @@ public static class V2pnProviderConfigs
         !item.ConfigType.IsComplexType() && item.ConfigType != EConfigType.Outbound
         && IsMadeUp(item.Address, item.Port, item.ConfigType is EConfigType.VLESS or EConfigType.VMess ? item.Password : null);
 
+    /// <summary>
+    /// A divider a provider draws in its list ("↓ Обход ↓"): an entry on this computer's own address with a port below
+    /// 1024, where no local relay listens. Asked only about what a subscription sends: by hand such an address stays.
+    /// Unlike a made-up server's, its words are no announcement.
+    /// </summary>
+    public static bool IsDivider(ProfileItem item)
+    {
+        if (item.ConfigType.IsComplexType() || item.ConfigType == EConfigType.Outbound || item.Port >= 1024)
+        {
+            return false;
+        }
+        var host = item.Address?.Trim().Trim('[', ']') ?? string.Empty;
+        return host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || (IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address));
+    }
+
     /// <summary>A group filter (a regex on the servers' names) that takes exactly the servers named.</summary>
     public static string MembersFilter(IEnumerable<string> names) =>
         $@"^\s*(?:{string.Join("|", names.Select(n => Regex.Escape(n.Trim())))})\s*$";

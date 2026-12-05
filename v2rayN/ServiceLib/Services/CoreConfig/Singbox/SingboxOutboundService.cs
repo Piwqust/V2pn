@@ -509,6 +509,16 @@ public partial class CoreConfigSingboxService
             {
                 tls.ech = ech;
             }
+            // V2pn: NaiveProxy makes its TLS itself (Chromium's), and sing-box refuses the whole config over any of
+            // these: a browser ClientHello (the calm defaults add one), a split one, ALPN or an unchecked certificate.
+            if (_node.ConfigType == EConfigType.Naive)
+            {
+                tls.utls = null;
+                tls.fragment = null;
+                tls.record_fragment = null;
+                tls.alpn = null;
+                tls.insecure = null;
+            }
             server.tls = tls;
         }
         catch (Exception ex)

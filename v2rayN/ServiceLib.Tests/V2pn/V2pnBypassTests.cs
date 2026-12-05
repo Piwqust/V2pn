@@ -198,6 +198,43 @@ public class V2pnBypassTests
     }
 
     [Test]
+    public async Task Singbox_Naive_GetsNothingSingboxRefuses()
+    {
+        var config = On();
+        config.CoreBasicItem.EnableFragment = true;
+        config.CoreTypeItem = [new CoreTypeItem { ConfigType = EConfigType.Naive, CoreType = ECoreType.sing_box }];
+        CoreConfigTestFactory.BindAppManagerConfig(config);
+        var node = new ProfileItem
+        {
+            IndexId = "n1",
+            ConfigType = EConfigType.Naive,
+            CoreType = ECoreType.sing_box,
+            Remarks = "n1",
+            Address = "example.com",
+            Port = 443,
+            Username = "user",
+            Password = "secret",
+            StreamSecurity = Global.StreamSecurity,
+            Sni = "example.com",
+            Alpn = "h2",
+            Fingerprint = "chrome",
+        };
+        var plan = new V2pnBypassPlan(true, false, Ways("n1", V2pnBypass.Fragment));
+        var context = CoreConfigTestFactory.CreateContext(config, node, ECoreType.sing_box) with { V2pnBypass = plan };
+
+        var result = new CoreConfigSingboxService(context).GenerateClientConfigContent();
+        var json = (JsonObject)JsonNode.Parse(result.Data!.ToString()!)!;
+        var tls = (JsonObject)json["outbounds"]!.AsArray().First(o => o?["tag"]?.GetValue<string>() == Global.ProxyTag)!["tls"]!;
+
+        await tls["server_name"]!.GetValue<string>().Should().BeEqualTo("example.com");
+        foreach (var refused in new[] { "utls", "fragment", "record_fragment", "alpn", "insecure" })
+        {
+            await tls.ContainsKey(refused).Should().BeFalse();
+        }
+        await V2pnBypass.CandidatesFor(node, ECoreType.sing_box).Count.Should().BeEqualTo(0);
+    }
+
+    [Test]
     public async Task NetworkId_KeysAndHints()
     {
         await V2pnNetworkId.Compose("wifi", "AA-BB-CC-DD-EE-FF", "192.168.1.1")

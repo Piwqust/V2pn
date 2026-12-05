@@ -90,12 +90,14 @@ public static class V2pnBypass
 
     /// <summary>
     /// The ways V2pn may try on <paramref name="node"/>, most likely first. Only servers that speak TLS or REALITY over
-    /// TCP can be helped by fragmentation; sing-box cannot size the pieces, so it gets a single try.
+    /// TCP can be helped by fragmentation; sing-box cannot size the pieces, so it gets a single try. NaiveProxy makes
+    /// its handshake itself and cannot be split at all.
     /// </summary>
     public static IReadOnlyList<V2pnBypassVariant> CandidatesFor(ProfileItem node, ECoreType core)
     {
         if (node.ConfigType.IsGroupType() || node.ConfigType is EConfigType.Custom or EConfigType.Outbound
-            || node.ConfigType is EConfigType.Hysteria2 or EConfigType.TUIC or EConfigType.WireGuard or EConfigType.MASQUE)
+            || node.ConfigType is EConfigType.Hysteria2 or EConfigType.TUIC or EConfigType.WireGuard or EConfigType.MASQUE
+                or EConfigType.Naive)
         {
             return [];
         }

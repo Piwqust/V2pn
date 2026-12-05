@@ -40,6 +40,8 @@
 > [!NOTE]
 > V2pn does not sell or provide servers. You need a subscription link from a VPN provider, or a server of your own.
 
+**New in 1.7:** every window in one design, a soft fade wherever content used to be cut off, Settings that opens about twice as fast, and a quicker ping. [What changed, with pictures](CHANGELOG.md#170).
+
 ## What it does
 
 <table>
@@ -52,7 +54,7 @@
     <td width="50%" valign="top">
       <img src="docs/images/readme/status.png" alt="Local proxy on port 20808, Germany, Frankfurt, Disconnect, and the status card with Works · 39 ms">
       <h3>A status you can trust</h3>
-      The status turns green only after a real connection check. Ping, speed and session traffic are live. When a server stops answering, V2pn offers another one from the same country.
+      The status turns green only after a real connection check, repeated every five minutes. Ping, speed and session traffic are live. When a server stops answering, V2pn moves to the quickest working one in the same country and says so; another country is never chosen without asking.
     </td>
   </tr>
   <tr>
@@ -69,14 +71,38 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/readme/subscriptions.png" alt="A subscription with 44 GB of 200 GB used, valid until 13 December 2026">
-      <h3>Subscriptions that keep your choices</h3>
-      Traffic left and the plan's end date are in the list. Updating a subscription keeps your favorites, recent servers and pings.
+      <img src="docs/images/readme/sites.png" alt="The window Sites that always go one way, with a bank and Gosuslugi going directly and two sites through the server">
+      <h3>Sites and programs their own way <sup><kbd>1.5</kbd></sup></h3>
+      Send your bank directly while everything else goes through the server, or one site through the server in “Only blocked”. In VPN mode the same works for programs: a game or a work program goes past the server whatever the route says.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/readme/appearance.png" alt="The Appearance panel with seven palettes and accent colours">
+      <img src="docs/images/readme/myip.png" alt="The My IP window: the address sites see, Frankfurt, address is hidden">
+      <h3>See what sites see</h3>
+      “My IP” shows the address and place sites see, whether yours is hidden, and whether the address looks like a VPN to the services that check. Diagnostics for support copy the facts, never links, keys or addresses of servers.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/subscriptions.png" alt="A subscription with 44 GB of 200 GB used, valid until 13 December 2026">
+      <h3>Subscriptions that keep your choices</h3>
+      Traffic left and the plan's end date are in the list. Updating a subscription keeps your favorites, recent servers and pings. Panels that send whole Xray configs, as Remnawave does, show real servers too.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/appearance.png" alt="The Appearance window with seven palettes and accent colours">
       <h3>Make it yours</h3>
-      Light or dark, seven palettes, any accent colour, sharp or round corners. Changes show up at once.
+      Light or dark, seven palettes, any accent colour, sharp or round corners. Changes show up at once. Every window, from Settings to a yes-or-no question, wears the same frame, and long content fades out instead of being cut off.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/tray.png" alt="The tray panel: Germany, Frankfurt, the power button, favourite servers, Proxy or VPN and the route">
+      <h3>Everything from the tray <sup><kbd>1.6</kbd></sup></h3>
+      On Windows a right click on the tray icon opens a small panel: the server and its ping, a power button, the servers you go back to, the mode and the route. On a Mac the menu-bar menu shows your servers and says what is chosen.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/terminal.png" alt="A terminal: v2pnctl switches to the fastest server in Germany and lists the servers">
+      <h3>Terminal and AI assistants <sup><kbd>1.5</kbd></sup></h3>
+      <code>v2pnctl</code> connects, switches servers, mode and route and answers with JSON when asked. <code>v2pnctl mcp</code> lets Claude Code, Cursor and other assistants do the same. Off until you turn it on, and it never gives out links, addresses or keys.
     </td>
   </tr>
 </table>
@@ -155,7 +181,7 @@ If there is no **Open Anyway**, run `xattr -cr /Applications/V2pn.app` in Termin
 
 <p align="center"><img src="docs/images/macos.png" width="640" alt="V2pn on macOS: the first-run window"></p>
 
-- V2pn has an icon in the menu bar and can keep running there with the window closed: Settings → General → “Hide to tray when closing the window”. <kbd>⌘</kbd>+<kbd>Q</kbd> quits.
+- V2pn has an icon in the menu bar and can keep running there with the window closed: Settings → General → “Hide to the tray on close”. <kbd>⌘</kbd>+<kbd>Q</kbd> quits.
 - VPN mode asks for your Mac password: it creates a network interface, which macOS allows only to an administrator.
 - Settings and servers are in `~/Library/Application Support/V2pn`.
 - The macOS build is new: an automated check builds it and starts it on a Mac, but few people have used it on real machines yet. If something does not work, [open an issue](https://github.com/Piwqust/V2pn/issues/new/choose).
@@ -191,6 +217,7 @@ V2pn keeps its data in the same files as v2rayN, so moving takes one button. Whe
 - **The internet stays after exit.** The system proxy is set only while the core runs and is cleared on exit, shutdown and a crash. A proxy set by another program is left alone.
 - **A busy port is named.** If another program holds the port, V2pn does not start on top of it and says so.
 - **Settings in plain words.** The everyday options fit on one page. Routing rules, DNS, cores and custom configs are still there, under “More settings” and “Advanced settings”.
+- **A dead server is not a dead end.** V2pn notices, moves to a working server of the same country and tells you.
 - **It updates itself,** with signed packages and a rollback (see below).
 
 ## Updates

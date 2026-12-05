@@ -12,7 +12,8 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
     private readonly int _speedTestPageSize = config.SpeedTestItem.SpeedTestPageSize ?? Global.SpeedTestPageSize;
     private readonly TimeSpan _delayInterval = TimeSpan.FromSeconds(config.SpeedTestItem.SpeedTestDelayInterval ?? 1);
 
-    public Task RunLoop(ESpeedActionType actionType, List<ProfileItem> selecteds, CancellationToken ct = default)
+    /// <summary>V2pn: false when the run was stopped before it reached every server.</summary>
+    public Task<bool> RunLoop(ESpeedActionType actionType, List<ProfileItem> selecteds, CancellationToken ct = default)
     {
         CancellationTokenSource runCts;
 
@@ -55,11 +56,13 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
         }
     }
 
-    private async Task RunLoopAsync(ESpeedActionType actionType, List<ProfileItem> selecteds, CancellationTokenSource runCts)
+    private async Task<bool> RunLoopAsync(ESpeedActionType actionType, List<ProfileItem> selecteds, CancellationTokenSource runCts)
     {
+        var completed = false; // V2pn
         try
         {
             await RunAsync(actionType, selecteds, runCts.Token);
+            completed = !runCts.IsCancellationRequested;
         }
         catch (OperationCanceledException) when (runCts.IsCancellationRequested)
         {
@@ -83,6 +86,7 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
 
             runCts.Dispose();
         }
+        return completed;
     }
 
     private async Task RunAsync(ESpeedActionType actionType, List<ProfileItem> selecteds, CancellationToken ct = default)

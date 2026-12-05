@@ -20,6 +20,9 @@ public partial class ProfilesViewModel : MyReactiveObject
     private SpeedtestService? _speedtestService;
     private HashSet<string> _pingPending = [];
 
+    // V2pn: the progress belongs to the runs started by PingProfilesAsync, not to whatever run ends first.
+    private readonly V2pnPingRuns _pingRuns = new();
+
     /// <summary>Raised when a ping run finishes or is stopped.</summary>
     public EventChannel<RxVoid> PingTestFinished { get; } = new();
 
@@ -328,22 +331,10 @@ public partial class ProfilesViewModel : MyReactiveObject
         if (result.IndexId.IsNullOrEmpty())
         {
             NoticeManager.Instance.SendMessageEx(result.Delay);
-            var finished = result.Delay == ResUI.SpeedtestingCompleted || result.Delay == ResUI.SpeedtestingStop;
-            if (finished)
-            {
-                // The sidebar shows progress and completion inline, so no toast for the routine ending.
-                IsPingTesting = false;
-                _pingPending.Clear();
-                // V2pn: a run stopped half way is not a fresh result: "fastest" would pick from what it reached.
-                LastPingStopped = result.Delay == ResUI.SpeedtestingStop;
-                if (!LastPingStopped)
-                {
-                    _config.UiItem.V2pnLastPing = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                }
-                PingTestFinished.Publish(RxVoid.Default);
-                _ = ServerUsageManager.Instance.SaveAsync();
-            }
-            else
+            // The sidebar shows progress and completion inline, so no toast for the routine ending.
+            // V2pn: a run's end is taken from the run itself (PingRunEnded), not from these words: a stopped run
+            // says "completed" too, and so does one server pinged while the whole list is still going.
+            if (result.Delay != ResUI.SpeedtestingCompleted && result.Delay != ResUI.SpeedtestingStop)
             {
                 NoticeManager.Instance.Enqueue(result.Delay);
             }
@@ -573,11 +564,41 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             return;
         }
-        _pingPending = profiles.Select(t => t.IndexId).ToHashSet();
-        PingTotal = _pingPending.Count;
-        PingDone = 0;
+        // V2pn: a second list pinged while the first still runs adds to its progress.
+        if (_pingRuns.Begin())
+        {
+            _pingPending = [];
+            PingTotal = 0;
+        }
+        foreach (var profile in profiles)
+        {
+            if (_pingPending.Add(profile.IndexId))
+            {
+                PingTotal++;
+            }
+        }
+        PingDone = PingTotal - _pingPending.Count;
         IsPingTesting = true;
-        await RunSpeedtest(ESpeedActionType.Realping, profiles);
+        await RunSpeedtest(ESpeedActionType.Realping, profiles, tracked: true);
+    }
+
+    // V2pn: on the window's thread, once every result of the run is in.
+    private void PingRunEnded(bool tracked, bool stopped)
+    {
+        if (_pingRuns.End(tracked, stopped) is not { } partial)
+        {
+            return;
+        }
+        IsPingTesting = false;
+        _pingPending.Clear();
+        // A run stopped half way is not a fresh result: "fastest" would pick from what it reached.
+        LastPingStopped = partial;
+        if (!partial)
+        {
+            _config.UiItem.V2pnLastPing = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        }
+        PingTestFinished.Publish(RxVoid.Default);
+        _ = ServerUsageManager.Instance.SaveAsync();
     }
 
     public async Task PingProfileAsync(ProfileItemModel? item)
@@ -998,7 +1019,7 @@ public partial class ProfilesViewModel : MyReactiveObject
         await RunSpeedtest(actionType, lstSelected);
     }
 
-    private async Task RunSpeedtest(ESpeedActionType actionType, List<ProfileItem>? lstSelected)
+    private async Task RunSpeedtest(ESpeedActionType actionType, List<ProfileItem>? lstSelected, bool tracked = false)
     {
         if (lstSelected is null || lstSelected.Count <= 0)
         {
@@ -1017,7 +1038,20 @@ public partial class ProfilesViewModel : MyReactiveObject
         // the test config for all the servers (about a second for 1000) while the window stood still. Results reach
         // the UI through the callback above.
         var service = _speedtestService;
-        _ = Task.Run(() => service?.RunLoop(actionType, lstSelected) ?? Task.CompletedTask);
+        _ = Task.Run(async () =>
+        {
+            var completed = false;
+            try
+            {
+                completed = await service.RunLoop(actionType, lstSelected);
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog(nameof(RunSpeedtest), ex);
+            }
+            // Queued behind the results the run posted, so they are all in when the end is taken.
+            RxSchedulers.MainThreadScheduler.Schedule(() => PingRunEnded(tracked, !completed));
+        });
         await Task.CompletedTask;
     }
 

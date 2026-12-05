@@ -11,12 +11,20 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
     {
         InitializeComponent();
 
-        SettingsKit.ApplyPlatform(this);
+        // The other pages join the tree when they are asked for (Common/DeferredStack.cs). What is set on their
+        // rows is set through Pages, since the window does not see them yet.
+        pagesHost.Realize(pageGeneral);
+        pagesHost.Realize(txtNoResults);
+        foreach (var page in Pages)
+        {
+            SettingsKit.ApplyPlatform(page);
+            SettingsKit.FollowTitles(page);
+        }
         // V2pn: administrator rights and the VPN-mode block are Windows' (the rows are tagged "win"; this line is not a row).
         txtKillSwitchAdminNote.IsVisible = Utils.IsWindows();
         _advanced = ConfigTextHandler.Config.UiItem.V2pnSettingsAdvanced;
         togAdvanced.IsChecked = _advanced;
-        SettingsKit.ApplyAdvanced(this, _advanced);
+        ApplyAdvanced(_advanced);
         togAdvanced.IsCheckedChanged += (_, _) => SetAdvanced(togAdvanced.IsChecked == true);
         lstNav.SelectionChanged += (_, _) => ShowPage(lstNav.SelectedIndex);
         txtSearch.TextChanged += (_, _) => ApplySearch();
@@ -80,7 +88,7 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         cmbRoutingRulesSourceUrl.ItemsSource = Global.RoutingRulesSources;
         cmbIPAPIUrl.ItemsSource = Global.IPAPIUrls;
         cmbRootCertificateProvider.ItemsSource = Global.RootCertProviders;
-        cmbbindInterface.ItemsSource = NetworkUtils.GetBindInterfaceNames();
+        _ = InitBindInterfaces();
 
         cmbMainGirdOrientation.ItemsSource = Utils.GetEnumNames<EGirdOrientation>();
 
@@ -196,6 +204,23 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         });
     }
 
+    // Asking Windows for its network adapters takes tens of milliseconds with virtual ones around: off the window's
+    // thread. What was typed or bound meanwhile stays.
+    private async Task InitBindInterfaces()
+    {
+        try
+        {
+            var names = await Task.Run(NetworkUtils.GetBindInterfaceNames);
+            var text = cmbbindInterface.Text;
+            cmbbindInterface.ItemsSource = names;
+            cmbbindInterface.Text = text;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(InitBindInterfaces), ex);
+        }
+    }
+
     private async Task InitSettingFont()
     {
         // The list the main window gathered in the background after the start, else gathered now.
@@ -304,7 +329,7 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
     private void Window_Loaded(object? sender, RoutedEventArgs e)
     {
         // Again once the list has realised its items: preparing them resets their visibility.
-        SettingsKit.ApplyAdvanced(this, _advanced);
+        ApplyAdvanced(_advanced);
         btnCancel.Focus();
         if (ViewModel?.StartPage is > 0 and var page)
         {
@@ -326,6 +351,7 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
             return;
         }
         var pages = Pages;
+        pagesHost.Realize(pages[index]);
         for (var i = 0; i < pages.Length; i++)
         {
             pages[i].IsVisible = i == index;
@@ -334,6 +360,16 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
     }
 
     private bool _advanced;
+
+    // The navigation through the window, every page's rows through the page: most are not in the window yet.
+    private void ApplyAdvanced(bool show)
+    {
+        SettingsKit.ApplyAdvanced(this, show);
+        foreach (var page in Pages)
+        {
+            SettingsKit.ApplyAdvanced(page, show);
+        }
+    }
 
     // The main window's commands open these, so a saved change reloads the core as it did from the old
     // menu. The dialog service gives the new window the active one, this window, as its owner.
@@ -389,7 +425,7 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         // The config template is an expert tool, like the advanced pages.
         btnMoreTemplate.IsVisible = show;
         _config.UiItem.V2pnSettingsAdvanced = show;
-        SettingsKit.ApplyAdvanced(this, show || txtSearch.Text.IsNotEmpty());
+        ApplyAdvanced(show || txtSearch.Text.IsNotEmpty());
         // Leaving an expert-only page when going back to simple settings.
         if (!show && lstNav.SelectedItem is ListBoxItem { } item && item.Classes.Contains("adv"))
         {
@@ -402,7 +438,11 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
     private void ApplySearch()
     {
         var query = txtSearch.Text;
-        SettingsKit.ApplyAdvanced(this, _advanced || query.IsNotEmpty());
+        if (query.IsNotEmpty())
+        {
+            pagesHost.RealizeAll();
+        }
+        ApplyAdvanced(_advanced || query.IsNotEmpty());
         var found = SettingsKit.Search(Pages, query);
         if (query.IsNullOrEmpty())
         {

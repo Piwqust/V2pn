@@ -2,6 +2,7 @@
     x:Class="v2rayN.Desktop.Views.OptionSettingWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:common="using:v2rayN.Desktop.Common"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
     xmlns:loc="using:v2rayN.Desktop"
@@ -240,7 +241,9 @@
                 x:Name="svContent"
                 Grid.Column="1"
                 HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="32,24,32,32" Spacing="6">
+                <!--  Only the pages asked for are in the tree (Common/DeferredStack.cs).  -->
+                <common:DeferredStack x:Name="pagesHost" Margin="32,24,32,32" Spacing="6">
+                <common:DeferredStack.Held>
                     <StackPanel x:Name="pageGeneral" Classes="spage">
                         <TextBlock Classes="spagetitle" Text="{x:Static loc:L.SetGeneral}" />
                         <TextBlock Classes="spagehint" Text="{x:Static loc:L.SetGeneralHint}" />
@@ -1524,7 +1527,8 @@
                         Classes="muted"
                         IsVisible="False"
                         Text="{x:Static loc:L.NothingFound}" />
-                </StackPanel>
+                </common:DeferredStack.Held>
+                </common:DeferredStack>
             </ScrollViewer>
         </Grid>
     </DockPanel>

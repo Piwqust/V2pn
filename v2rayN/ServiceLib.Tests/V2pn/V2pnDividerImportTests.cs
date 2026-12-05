@@ -39,6 +39,36 @@ public class V2pnDividerImportTests
     }
 
     [Test]
+    public async Task OneStoredBeforeAndChosen_GoesAtTheNextUpdate()
+    {
+        var config = CoreConfigTestFactory.CreateConfig();
+        CoreConfigTestFactory.BindAppManagerConfig(config);
+        SQLiteHelper.Instance.CreateTable<SubItem>();
+        SQLiteHelper.Instance.CreateTable<ProfileItem>();
+        SQLiteHelper.Instance.CreateTable<ProfileExItem>();
+        var subId = $"sub-{Guid.NewGuid():N}";
+        await SQLiteHelper.Instance.ReplaceAsync(new SubItem { Id = subId, Remarks = "sub", Url = "http://127.0.0.1/sub" });
+        var stored = new ProfileItem
+        {
+            IndexId = $"old-{Guid.NewGuid():N}",
+            Subid = subId,
+            IsSub = true,
+            ConfigType = EConfigType.VLESS,
+            Remarks = "↓ Лучше для iPhone ↓",
+            Address = "127.0.0.1",
+            Port = 101,
+            Password = Uuid,
+        };
+        await SQLiteHelper.Instance.ReplaceAsync(stored);
+        config.IndexId = stored.IndexId;
+
+        await ConfigDbHandler.AddBatchServers(Answer, subId, true);
+
+        var left = (await ConfigDbQuery.ProfileItems(subId))!.Select(t => t.Remarks).Order().ToList();
+        await left.Should().BeEquivalentTo(["Germany", "My relay"]);
+    }
+
+    [Test]
     public async Task PastedByHand_EverythingStays()
     {
         await (await ImportAsync(isSub: false)).Count.Should().BeEqualTo(4);

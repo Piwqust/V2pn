@@ -1986,7 +1986,9 @@ public static partial class ConfigDbHandler
 
         ProfileItem? followActive = null;
         var keepActive = false;
-        if (counter > 0 && activeProfile is { IsSub: true } && lstOriSub != null && !keptIds.Contains(activeProfile.IndexId))
+        // V2pn: a divider stored as a server before it was told from one is not kept for having been chosen.
+        if (counter > 0 && activeProfile is { IsSub: true } && lstOriSub != null && !keptIds.Contains(activeProfile.IndexId)
+            && !V2pnProviderConfigs.IsDivider(activeProfile))
         {
             var oriIds = lstOriSub.Select(t => t.IndexId).ToHashSet();
             var fresh = (await ConfigDbQuery.ProfileItems(subid))?.Where(t => !oriIds.Contains(t.IndexId)).ToList();

@@ -320,8 +320,9 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
             }
             await Task.Delay(1000, ct);
             // V2pn: a core can take longer than its start check to refuse a config; the servers are then retried in
-            // smaller groups instead of all reading as dead.
-            if (processService.HasExited)
+            // smaller groups instead of all reading as dead. A server alone has no smaller group: it is pinged and
+            // reads as not answering, rather than keeping its last delay.
+            if (processService.HasExited && selecteds.Count > 1)
             {
                 return false;
             }
@@ -416,10 +417,6 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
                 return false;
             }
             await Task.Delay(1000, ct);
-            if (processService.HasExited)
-            {
-                return false; // V2pn: as in RunRealPingAsync
-            }
 
             var parallelOptions = new ParallelOptions
             {

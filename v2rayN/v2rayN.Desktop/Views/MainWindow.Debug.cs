@@ -60,6 +60,7 @@ public partial class MainWindow
             return;
         }
         _perfFolder = folder;
+        InitDebugStalls();
         // A watcher, not a timer: a timer would keep the hidden window's code in memory, and how fast a window that
         // was left alone comes back is what is measured.
         var watcher = new FileSystemWatcher(folder) { EnableRaisingEvents = true };

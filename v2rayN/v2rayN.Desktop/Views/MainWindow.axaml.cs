@@ -2796,8 +2796,10 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
 
     public void ShowHideWindow(bool? blShow)
     {
+        // V2pn: while a popup is open, a toggle only brings V2pn forward: hiding would close the popup with its state.
         var bl = blShow ??
-                    (Utils.IsLinux() || Utils.IsMacOS()
+                    (IsDialogOpen() ? true
+                    : Utils.IsLinux() || Utils.IsMacOS()
                     ? (!AppManager.Instance.ShowInTaskbar ^ (WindowState == WindowState.Minimized))
                     : !IsInFront());
         if (bl)

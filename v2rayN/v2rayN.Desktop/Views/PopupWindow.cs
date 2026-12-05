@@ -8,6 +8,9 @@ namespace v2rayN.Desktop.Views;
 internal interface IPopupView
 {
     string PopupTitle { get; }
+
+    /// <summary>True for a view with a scrolling area of its own between a fixed top and bottom.</summary>
+    bool ScrollsItself => false;
 }
 
 /// <summary>
@@ -18,7 +21,7 @@ internal interface IPopupView
 /// </summary>
 public sealed class PopupWindow : WindowBase<object>
 {
-    private readonly Decorator _holder;
+    private readonly ScrollViewer _holder;
 
     public PopupWindow(Control view)
     {
@@ -31,7 +34,15 @@ public sealed class PopupWindow : WindowBase<object>
         // As in UpdatesWindow: these views style their own buttons, as they did over the main window.
         Classes.Remove("dialog");
         // The view goes in a holder so that it can leave again: one is kept and shown a second time (backup).
-        _holder = new Decorator { Child = view };
+        // The holder scrolls what a small screen has no room for; a view with its own scrolling area keeps the height.
+        _holder = new ScrollViewer
+        {
+            Content = view,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = view is IPopupView { ScrollsItself: true }
+                ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+                : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+        };
         DialogFrame.SetContent(this, _holder);
 
         KeyDown += (_, e) =>
@@ -53,6 +64,6 @@ public sealed class PopupWindow : WindowBase<object>
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
-        _holder.Child = null;
+        _holder.Content = null;
     }
 }

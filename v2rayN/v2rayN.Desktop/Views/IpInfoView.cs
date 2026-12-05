@@ -12,6 +12,8 @@ public sealed class IpInfoView : UserControl, IPopupView
 {
     public string PopupTitle => L.IpTitle;
 
+    public bool ScrollsItself => true;
+
     private readonly ContentControl _body = new();
     private readonly TextBlock _hint = new() { Classes = { "spagehint" } };
     private readonly Button _refresh;

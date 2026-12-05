@@ -120,7 +120,7 @@ public partial class SubSettingWindow : WindowBase<SubSettingViewModel>
         }
         _edit = new SubEditViewModel(source);
         _edit.RequestClose += Edit_RequestClose;
-        _form = new SubEditView { ViewModel = _edit, ShowsTitle = false };
+        _form = new SubEditView { ViewModel = _edit, ShowsHint = false };
         _shownId = source.Id.IsNullOrEmpty() ? null : source.Id;
         formHost.Content = _form;
         paneScroll.Offset = default;

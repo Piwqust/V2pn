@@ -135,6 +135,10 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
             var designWidth = double.IsNaN(Width) ? 0 : Width;
             Width = Math.Min(Math.Max(sizeItem?.Width ?? 0, designWidth), maxWidth);
         }
+        if (SizeToContent is SizeToContent.Width or SizeToContent.WidthAndHeight)
+        {
+            MaxWidth = Math.Min(MaxWidth, maxWidth);
+        }
         if (fitsHeight)
         {
             MaxHeight = Math.Min(MaxHeight, maxHeight);

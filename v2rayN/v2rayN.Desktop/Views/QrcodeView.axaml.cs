@@ -2,7 +2,7 @@ namespace v2rayN.Desktop.Views;
 
 public partial class QrcodeView : UserControl, Views.IPopupView
 {
-    public string PopupTitle => L.QrTitle;
+    public string PopupTitle => L.HandQr;
 
     public QrcodeView()
     {

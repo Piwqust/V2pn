@@ -8,9 +8,6 @@ public partial class SubEditWindow : WindowBase<SubEditViewModel>
     public SubEditWindow()
     {
         InitializeComponent();
-        // V2pn: the window's title bar names the page.
-        form.HideHeading();
-
         btnCancel.Click += (s, e) => Close();
         btnSave.Click += (s, e) =>
         {

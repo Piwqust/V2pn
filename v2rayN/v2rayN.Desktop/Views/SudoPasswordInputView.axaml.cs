@@ -28,6 +28,7 @@ public partial class SudoPasswordInputView : UserControl, IPopupView
 
         var password = txtPassword.Text;
         btnSave.IsEnabled = false;
+        txtWrong.IsVisible = false;
 
         try
         {
@@ -40,7 +41,7 @@ public partial class SudoPasswordInputView : UserControl, IPopupView
             else
             {
                 // Password verification failed, display error and let user try again
-                NoticeManager.Instance.Enqueue(L.SudoWrongPassword);
+                txtWrong.IsVisible = true;
                 txtPassword.Focus();
             }
         }

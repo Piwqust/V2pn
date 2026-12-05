@@ -297,7 +297,7 @@ public partial class MainWindow
                     return;
                 }
                 // Not awaited: the button is free again while the card is open.
-                _ = ShowPartnerDialogAsync(new PartnerCardView(string.Format(L.CardFrom, partner.Name), card.Title ?? action.Label, PartnerCardView.Text(card.Text)));
+                _ = ShowPopupAsync(new PartnerCardView(string.Format(L.CardFrom, partner.Name), card.Title ?? action.Label, PartnerCardView.Text(card.Text)));
                 break;
         }
     }
@@ -321,7 +321,7 @@ public partial class MainWindow
         var status = new TextBlock { Classes = { "srowhint" }, Margin = new Thickness(0), Text = L.ServicesChecking, TextWrapping = TextWrapping.Wrap };
         rows.Children.Add(status);
         var view = new PartnerCardView(L.AppName, L.ServicesTitle, rows);
-        _ = ShowPartnerDialogAsync(view);
+        _ = ShowPopupAsync(view);
         var results = await Task.Run(() => V2pnServiceCheck.RunAsync());
         if (results == null)
         {
@@ -352,7 +352,4 @@ public partial class MainWindow
             }
         }
     }
-
-    private Task<object?> ShowPartnerDialogAsync(Control view) =>
-        IsDialogOpen() ? Task.FromResult<object?>(null) : DesktopDialog.ShowAsync(this, view);
 }

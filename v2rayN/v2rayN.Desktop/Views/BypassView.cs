@@ -14,6 +14,8 @@ public sealed class BypassView : UserControl, IPopupView
 {
     public string PopupTitle => L.BypassTitle;
 
+    public bool ScrollsItself => true;
+
     private readonly MainWindowViewModel _vm;
     private readonly Func<ProfileItem, string?> _country;
     private readonly Func<List<ProfileItem>, CancellationToken, Task<ProfileItem?>> _fastest;
@@ -431,17 +433,6 @@ public sealed class BypassView : UserControl, IPopupView
         Text = text,
         TextWrapping = TextWrapping.Wrap,
     };
-
-    private static Button IconButton(string icon, string name)
-    {
-        var path = new PathIcon { Classes = { "i14" } };
-        path.Bind(PathIcon.DataProperty, path.GetResourceObservable(icon));
-        var button = new Button { Classes = { "ghost", "icon" }, Content = path };
-        button.Bind(ThemeProperty, button.GetResourceObservable("V2Button"));
-        ToolTip.SetTip(button, name);
-        AutomationProperties.SetName(button, name);
-        return button;
-    }
 
     private static Button TextButton(string text, string icon, bool accent = false)
     {

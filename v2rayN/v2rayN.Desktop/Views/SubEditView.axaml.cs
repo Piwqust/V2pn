@@ -55,16 +55,12 @@ public partial class SubEditView : ReactiveUserControl<SubEditViewModel>
     /// <summary>True for a subscription that is not saved yet.</summary>
     public bool IsNew => ViewModel?.SelectedSource.Id.IsNullOrEmpty() ?? false;
 
-    /// <summary>In a window of its own the title bar already names the page: its heading would repeat it.</summary>
-    public void HideHeading() => txtPageTitle.IsVisible = false;
-
-    /// <summary>Whether the page shows its own title and hint (a window does; the list beside it names the subscription).</summary>
-    public bool ShowsTitle
+    /// <summary>Whether the page shows its own hint (a window does; the list beside it names the subscription).</summary>
+    public bool ShowsHint
     {
-        get => txtPageTitle.IsVisible;
+        get => txtPageHint.IsVisible;
         set
         {
-            txtPageTitle.IsVisible = value;
             txtPageHint.IsVisible = value;
             // Under a header of its own the form starts right away.
             pageBody.Margin = value ? new Thickness(28, 20, 28, 28) : new Thickness(28, 0, 28, 28);
@@ -101,7 +97,6 @@ public partial class SubEditView : ReactiveUserControl<SubEditViewModel>
         ShowProviderInfo();
         if (_isNew)
         {
-            txtPageTitle.Text = L.NewSubscription;
             // V2pn: subscriptions keep themselves up to date unless the person turns it off; v2rayN's 0 never updates.
             // Posted: the bindings fill the fields after Loaded.
             Dispatcher.UIThread.Post(() =>

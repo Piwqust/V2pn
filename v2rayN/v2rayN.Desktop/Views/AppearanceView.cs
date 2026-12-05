@@ -17,6 +17,8 @@ public sealed class AppearanceView : UserControl, IPopupView
 {
     public string PopupTitle => L.ApTitle;
 
+    public bool ScrollsItself => true;
+
     private readonly ThemeSettingViewModel _theme;
     private readonly WrapPanel _palettes = new() { Orientation = Orientation.Horizontal };
     private readonly WrapPanel _accents = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };

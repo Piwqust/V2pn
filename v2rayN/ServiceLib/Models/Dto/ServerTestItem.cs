@@ -10,4 +10,7 @@ public class ServerTestItem
     public int QueueNum { get; set; }
     public ProfileItem Profile { get; set; }
     public ECoreType CoreType { get; set; }
+
+    /// <summary>V2pn: what the run's pings take turns at under "Бережные подключения"; null otherwise.</summary>
+    public V2pnCalmGate? V2pnCalm { get; set; }
 }

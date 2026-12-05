@@ -10,9 +10,7 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
     private readonly Lock _runLock = new();
     private readonly List<CancellationTokenSource> _runCtsList = [];
     private readonly int _speedTestPageSize = config.SpeedTestItem.SpeedTestPageSize ?? Global.SpeedTestPageSize;
-    private readonly TimeSpan _delayInterval = V2pnBypass.Calm(config)
-        ? V2pnBypass.CalmPause
-        : TimeSpan.FromSeconds(config.SpeedTestItem.SpeedTestDelayInterval ?? 1);
+    private readonly TimeSpan _delayInterval = TimeSpan.FromSeconds(config.SpeedTestItem.SpeedTestDelayInterval ?? 1);
 
     public Task RunLoop(ESpeedActionType actionType, List<ProfileItem> selecteds, CancellationToken ct = default)
     {
@@ -91,6 +89,12 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
     {
         var lstSelected = await GetClearItem(actionType, selecteds);
         var completedIds = new ConcurrentDictionary<string, byte>();
+        // V2pn: under "Бережные подключения" the run's pings take turns, one at a time per server address.
+        if (V2pnBypass.Calm(_config))
+        {
+            var gate = new V2pnCalmGate(V2pnBypass.CalmAtOnce, V2pnBypass.CalmPause);
+            lstSelected.ForEach(it => it.V2pnCalm = gate);
+        }
         // V2pn: whole configs are tested on cores of their own, after the rest (V2pnCustomPing).
         var lstCustom = lstSelected.Where(it => it.ConfigType == EConfigType.Custom).ToList();
         var lstOwn = lstSelected.Except(lstCustom).ToList();
@@ -240,7 +244,7 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
             {
                 try
                 {
-                    var responseTime = await GetTcpingTime(item.Address, item.Port, innerCt);
+                    var responseTime = await InTurn(item, () => GetTcpingTime(item.Address, item.Port, innerCt), innerCt);
 
                     ProfileExManager.Instance.SetTestDelay(item.IndexId, responseTime);
                     await UpdateFunc(item.IndexId, responseTime.ToString());
@@ -311,6 +315,12 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
                 return false;
             }
             await Task.Delay(1000, ct);
+            // V2pn: a core can take longer than its start check to refuse a config; the servers are then retried in
+            // smaller groups instead of all reading as dead.
+            if (processService.HasExited)
+            {
+                return false;
+            }
 
             var parallelOptions = new ParallelOptions
             {
@@ -329,7 +339,7 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
 
                 try
                 {
-                    await DoRealPing(it, completedIds, innerCt);
+                    await InTurn(it, () => DoRealPing(it, completedIds, innerCt), innerCt);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -402,6 +412,10 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
                 return false;
             }
             await Task.Delay(1000, ct);
+            if (processService.HasExited)
+            {
+                return false; // V2pn: as in RunRealPingAsync
+            }
 
             var parallelOptions = new ParallelOptions
             {
@@ -420,7 +434,7 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
 
                 try
                 {
-                    await DoUdpTest(it, completedIds, innerCt);
+                    await InTurn(it, () => DoUdpTest(it, completedIds, innerCt), innerCt);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -476,7 +490,7 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
 
                 await Task.Delay(1000, innerCt);
 
-                var delay = await DoRealPing(it, completedIds, innerCt);
+                var delay = await InTurn(it, () => DoRealPing(it, completedIds, innerCt), innerCt);
                 if (blSpeedTest)
                 {
                     if (delay > 0)
@@ -506,6 +520,10 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
             }
         });
     }
+
+    // V2pn: one ping of a server, in its turn when the run takes turns (V2pnCalmGate).
+    private static Task<int> InTurn(ServerTestItem it, Func<Task<int>> ping, CancellationToken ct) =>
+        it.V2pnCalm?.RunAsync(it.Address, ping, ct) ?? ping();
 
     private async Task<int> DoRealPing(ServerTestItem it,
         ConcurrentDictionary<string, byte> completedIds, CancellationToken ct = default)
@@ -653,15 +671,6 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
         pageSize = Math.Max(pageSize, 1);
         var lst1 = lstSelected.Where(t => t.CoreType == ECoreType.Xray).ToList();
         var lst2 = lstSelected.Where(t => t.CoreType == ECoreType.sing_box).ToList();
-
-        // V2pn: "Обход блокировок" keeps tests from looking like a burst: a few servers at a time, never two
-        // entries of one server address in the same batch.
-        if (V2pnBypass.Calm(_config))
-        {
-            lstTest.AddRange(V2pnBypass.CalmBatches(lst1, t => t.Address, pageSize));
-            lstTest.AddRange(V2pnBypass.CalmBatches(lst2, t => t.Address, pageSize));
-            return lstTest;
-        }
 
         for (var num = 0; num < (int)Math.Ceiling(lst1.Count * 1.0 / pageSize); num++)
         {

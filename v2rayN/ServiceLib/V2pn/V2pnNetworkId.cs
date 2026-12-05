@@ -29,7 +29,9 @@ public static class V2pnNetworkId
     {
         try
         {
-            var gateway = FindGateway();
+            // Windows' list of adapters takes tens of milliseconds and an unanswered ARP seconds, and the callers
+            // are the window's thread (saving Settings among them).
+            var gateway = await Task.Run(FindGateway);
             if (gateway == null)
             {
                 var changed = Current.IsNotEmpty();
@@ -138,7 +140,7 @@ public static class V2pnNetworkId
         {
             if (OperatingSystem.IsWindows())
             {
-                return WindowsArp(gateway);
+                return await Task.Run(() => OperatingSystem.IsWindows() ? WindowsArp(gateway) : null);
             }
             if (Utils.IsMacOS() || Utils.IsLinux())
             {

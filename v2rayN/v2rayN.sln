@@ -18,6 +18,22 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Files", "Solution 
 		Directory.Packages.props = Directory.Packages.props
 	EndProjectSection
 EndProject
+<<<<<<< HEAD
+=======
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "GitHub Action", "GitHub Action", "{1EACFDC8-ADD8-4F29-AF60-92AA55D59908}"
+	ProjectSection(SolutionItems) = preProject
+		..\.github\workflows\build-all.yml = ..\.github\workflows\build-all.yml
+		..\.github\workflows\build-linux.yml = ..\.github\workflows\build-linux.yml
+		..\.github\workflows\build-osx.yml = ..\.github\workflows\build-osx.yml
+		..\.github\workflows\build-windows-desktop.yml = ..\.github\workflows\build-windows-desktop.yml
+		..\.github\workflows\build-windows.yml = ..\.github\workflows\build-windows.yml
+		..\scripts\package-debian.sh = ..\scripts\package-debian.sh
+		..\scripts\package-osx.sh = ..\scripts\package-osx.sh
+		..\package-release-zip.sh = ..\package-release-zip.sh
+		..\.github\workflows\winget-publish.yml = ..\.github\workflows\winget-publish.yml
+	EndProjectSection
+EndProject
+>>>>>>> dcebc5a6 (V2pn: v2rayN 8.0.3 (4300586b))
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ServiceLib.Tests", "ServiceLib.Tests\ServiceLib.Tests.csproj", "{E0B6C5C7-ED48-42EB-947A-877779E9F555}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "V2pnCtl", "V2pnCtl\V2pnCtl.csproj", "{7B3E2A51-9C4D-4E8F-A1B6-2D5C8E9F0A13}"

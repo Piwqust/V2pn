@@ -1,4 +1,19 @@
 <Solution>
+<<<<<<< HEAD
+=======
+  <Folder Name="/GitHub Action/">
+    <File Path="../.github/workflows/build-all.yml" />
+    <File Path="../.github/workflows/build-linux.yml" />
+    <File Path="../.github/workflows/build-WebAPI.yml" />
+    <File Path="../.github/workflows/build-osx.yml" />
+    <File Path="../.github/workflows/build-windows-desktop.yml" />
+    <File Path="../.github/workflows/build-windows.yml" />
+    <File Path="../.github/workflows/winget-publish.yml" />
+    <File Path="../scripts/package-debian.sh" />
+    <File Path="../scripts/package-osx.sh" />
+    <File Path="../package-release-zip.sh" />
+  </Folder>
+>>>>>>> dcebc5a6 (V2pn: v2rayN 8.0.3 (4300586b))
   <Folder Name="/Solution Files/">
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />

@@ -2,7 +2,10 @@ using System.Collections.Specialized;
 using Avalonia.Controls.Templates;
 using v2rayN.Desktop.Base;
 using v2rayN.Desktop.Common;
+<<<<<<< HEAD
 using v2rayN.Desktop.ViewModels;
+=======
+>>>>>>> dcebc5a6 (V2pn: v2rayN 8.0.3 (4300586b))
 
 namespace v2rayN.Desktop.Views;
 
@@ -25,10 +28,14 @@ public sealed class GroupMemberRow
 /// </summary>
 public partial class AddGroupServerWindow : WindowBase<AddGroupServerViewModel>
 {
+<<<<<<< HEAD
     // Every server as the main list knows it (readable name, subscription, last ping), for the rows.
     private readonly Dictionary<string, ProfileItemModel> _models = [];
     private bool _chain;
     private bool _rebuildQueued;
+=======
+    private bool _isDndRegistered = false;
+>>>>>>> dcebc5a6 (V2pn: v2rayN 8.0.3 (4300586b))
 
     public AddGroupServerWindow()
     {
@@ -87,6 +94,7 @@ public partial class AddGroupServerWindow : WindowBase<AddGroupServerViewModel>
                 vm.SubItems.CollectionChanged -= OnSubsChanged;
             }).DisposeWith(disposables);
 
+<<<<<<< HEAD
             // How many servers the subscription brings, once the choice or the name filter settles.
             this.WhenAnyValue(v => v.ViewModel.SelectedSubItem, v => v.ViewModel.Filter)
                 .Throttle(TimeSpan.FromMilliseconds(300))
@@ -96,6 +104,15 @@ public partial class AddGroupServerWindow : WindowBase<AddGroupServerViewModel>
 
             RebuildMembers();
             _ = LoadModelsAsync();
+=======
+            this.BindCommand(ViewModel, vm => vm.SaveCmd, v => v.btnSave).DisposeWith(disposables);
+
+            if (ConfigTextHandler.Config.UiItem.EnableDragDropSort && !_isDndRegistered)
+            {
+                DataGridDragSort.Attach(lstChild, new DataGridRowReorderHandler());
+                _isDndRegistered = true;
+            }
+>>>>>>> dcebc5a6 (V2pn: v2rayN 8.0.3 (4300586b))
         });
     }
 

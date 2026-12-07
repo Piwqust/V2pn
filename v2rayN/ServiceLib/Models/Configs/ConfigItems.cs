@@ -65,10 +65,13 @@ public class GUIItem
     public bool EnableStatistics { get; set; }
     public bool DisplayRealTimeSpeed { get; set; }
     public bool KeepOlderDedupl { get; set; }
+
+    [Obsolete("Use RoutingBasicItem instead.")]
     public int AutoUpdateInterval { get; set; }
     public bool EnableHWA { get; set; } = false;
     public bool EnableLog { get; set; } = true;
     public string? RootCertProvider { get; set; }
+    public string? SubConvertUrl { get; set; }
 }
 
 public class MsgUIItem
@@ -99,6 +102,7 @@ public partial class UIItem
     public int? FrozenColumnCount { get; set; }
 }
 
+[Obsolete("Use RoutingBasicItem instead.")]
 public class ConstItem
 {
     public string? SubConvertUrl { get; set; }
@@ -160,9 +164,16 @@ public class RoutingBasicItem
     public string DomainStrategy { get; set; }
     public string DomainStrategy4Singbox { get; set; }
     public string RoutingIndexId { get; set; }
+<<<<<<< HEAD
 
     // V2pn: programs and sites that always go through one server or group, ahead of any rule set.
     public List<V2pnPin>? V2pnPins { get; set; }
+=======
+    public string? GeoSourceUrl { get; set; }
+    public string? SrsSourceUrl { get; set; }
+    public string? RouteRulesTemplateSourceUrl { get; set; }
+    public int AutoUpdateInterval { get; set; }
+>>>>>>> dcebc5a6 (V2pn: v2rayN 8.0.3 (4300586b))
 }
 
 public class ColumnItem

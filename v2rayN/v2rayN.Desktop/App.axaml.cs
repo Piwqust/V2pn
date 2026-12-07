@@ -53,6 +53,7 @@ public partial class App : Application
 
         AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
         TaskScheduler.UnobservedTaskException += TaskScheduler_UnobservedTaskException;
+<<<<<<< HEAD
         var uptime = System.Diagnostics.Stopwatch.StartNew();
         var errors = new UiErrorBurst();
         // A one-off UI failure can be reported in place. A failing render can throw again on every frame.
@@ -103,6 +104,9 @@ public partial class App : Application
                 desktop.Shutdown();
             }
         }
+=======
+        Dispatcher.UIThread.UnhandledException += Dispatcher_UnhandledException;
+>>>>>>> dcebc5a6 (V2pn: v2rayN 8.0.3 (4300586b))
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -336,8 +340,27 @@ public partial class App : Application
         Logging.SaveLog("TaskScheduler_UnobservedTaskException", e.Exception);
     }
 
+<<<<<<< HEAD
     private static MainWindow? TrayWindow =>
         (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow;
+=======
+    private void Dispatcher_UnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        // An unhandled exception escaping a dispatcher operation on the UI thread
+        // terminates the process (SIGABRT on macOS). This is observed when the Mac
+        // sleeps/wakes: shutdown- and startup-time callbacks throw while the app is
+        // already closing or not fully initialized. Log and keep the process alive.
+        try
+        {
+            Logging.SaveLog("Dispatcher_UnhandledException", e.Exception);
+        }
+        catch
+        {
+            // Ignore logging failures
+        }
+        e.Handled = true;
+    }
+>>>>>>> dcebc5a6 (V2pn: v2rayN 8.0.3 (4300586b))
 
     private async void MenuAddServerViaClipboardClick(object? sender, EventArgs e)
     {

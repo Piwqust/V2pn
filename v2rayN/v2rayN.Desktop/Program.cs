@@ -24,6 +24,7 @@ internal class Program
     [STAThread]
     public static void Main(string[] args)
     {
+<<<<<<< HEAD
         // V2pn started elevated only to put the "only through V2pn" filters in place, or to remove them (the uninstaller).
         if (V2pnAppKillSwitch.TryRunCommand(args, out var killSwitchExit))
         {
@@ -36,9 +37,33 @@ internal class Program
             Environment.Exit(Environment.ExitCode);
             return;
         }
+=======
+        try
+        {
+            if (OnStartup(args) == false)
+            {
+                Environment.Exit(0);
+                return;
+            }
+>>>>>>> dcebc5a6 (V2pn: v2rayN 8.0.3 (4300586b))
 
-        BuildAvaloniaApp()
-            .StartWithClassicDesktopLifetime(args);
+            BuildAvaloniaApp()
+                .StartWithClassicDesktopLifetime(args);
+        }
+        catch (Exception ex)
+        {
+            // Last line of defense: an unhandled exception raised before the dispatcher
+            // unhandled-exception handler is active aborts the process without any trace
+            // in the app log (observed on macOS when relaunching right after wake).
+            try
+            {
+                Logging.SaveLog("Unhandled exception during startup or shutdown", ex);
+            }
+            catch
+            {
+                // Ignore logging failures
+            }
+        }
     }
 
     private static bool OnStartup(string[]? Args)

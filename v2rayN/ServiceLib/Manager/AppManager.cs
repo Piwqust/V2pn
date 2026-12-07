@@ -106,6 +106,8 @@ public sealed class AppManager
 
         Task.Run(async () => await ConfigDbHandler.MigrateProfileExtra()).Wait();
 
+        Task.Run(async () => await ConfigTextHandler.MigrateConfigText()).Wait();
+
         return true;
     }
 

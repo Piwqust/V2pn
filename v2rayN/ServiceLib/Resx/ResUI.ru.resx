@@ -2037,6 +2037,7 @@
   <data name="TransportPathTip6" xml:space="preserve">
     <value>Удаленная папка XDRIVE</value>
   </data>
+<<<<<<< HEAD
   <data name="MsgCheckUpdateViaLatest" xml:space="preserve">
     <value>Проверяю обновления {0} по ссылке на последний выпуск...</value>
   </data>
@@ -2053,3 +2054,24 @@
     <value>Теги git-репозитория {0} недоступны</value>
   </data>
 </root>
+=======
+  <data name="TbSpeedtestSettings" xml:space="preserve">
+    <value>Настройки тестирования скорости</value>
+  </data>
+  <data name="MsgCheckUpdateViaLatest" xml:space="preserve">
+    <value>Проверка обновлений {0} через перенаправление на последний релиз...</value>
+  </data>
+  <data name="MsgCheckUpdateViaApi" xml:space="preserve">
+    <value>Проверка обновлений {0} через API GitHub...</value>
+  </data>
+  <data name="MsgCheckUpdateViaApiFailed" xml:space="preserve">
+    <value>API GitHub для {0} недоступен</value>
+  </data>
+  <data name="MsgCheckUpdateViaGitRefs" xml:space="preserve">
+    <value>Проверка обновлений {0} по ссылкам Git...</value>
+  </data>
+  <data name="MsgCheckUpdateViaGitRefsFailed" xml:space="preserve">
+    <value>Ссылки Git для {0} недоступны</value>
+  </data>
+</root>
+>>>>>>> dcebc5a6 (V2pn: v2rayN 8.0.3 (4300586b))

@@ -16,6 +16,13 @@
 			window instead of 1.6 s. Per-assembly images keep the runtime as Microsoft ships it.
 		-->
 		<PublishReadyToRunComposite>false</PublishReadyToRunComposite>
+		<!--
+			V2pn: no profile-guided recompiling. With it every method that gets warm is compiled once more with counters in it,
+			run, and compiled a third time; on top of ReadyToRun code that is work for a few percent in loops V2pn does not
+			have (it waits most of its life). Sandbox, the same clicks after a start, 8 pairs: CPU over the first minute
+			9.3 -> 7.6 s (median), on the clicks alone 5.1 -> 4.2 s; window times within the noise.
+		-->
+		<TieredPGO>false</TieredPGO>
 	</PropertyGroup>
 
 	<!--

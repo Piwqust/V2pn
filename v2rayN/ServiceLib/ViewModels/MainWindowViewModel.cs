@@ -356,6 +356,8 @@ public partial class MainWindowViewModel : MyReactiveObject
         await Reload();
         _networkWatch = new V2pnNetworkWatch(OnNetworkSettledAsync);
         _networkWatch.Start();
+        // The adapters as they are now, so the first network event can say what changed.
+        _ = Task.Run(V2pnNetworkSnapshot.Change);
     }
 
     private V2pnNetworkWatch? _networkWatch;
@@ -373,7 +375,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         {
             return;
         }
-        Logging.SaveLog($"V2pn: {reason}; checking the connection again");
+        Logging.SaveLog($"V2pn: {reason}; checking the connection again ({V2pnNetworkSnapshot.Change()})");
         V2pnDiagnostics.NoteNetworkEvent(reason);
         // After a wake the adapters come up one by one; a check made before there is a route proves nothing, and a core
         // restarted then meets a network that is not there. Wait for a route (up to 45 s) before judging the connection.
@@ -956,6 +958,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             }
             V2pnKillSwitch.SetHolding(false);
             V2pnCoreWatch.MarkRunning();
+            V2pnRunTrail.Phase("core started");
             // The tunnel adapter is up now; the block lets traffic through it by the adapter as well as by address.
             await Task.Run(() => V2pnKillSwitch.Sync(_config));
             _runningConnectionKey = await V2pnSubUpdate.ConnectionKey(profileItem);
@@ -970,6 +973,11 @@ public partial class MainWindowViewModel : MyReactiveObject
                 if (result == null || profileItem.IndexId.IsNullOrEmpty())
                 {
                     return;
+                }
+                if (result.IsAvailable)
+                {
+                    V2pnRunTrail.Phase("connection verified");
+                    V2pnRunTrail.LogPhases();
                 }
 
                 await ProfilesViewModel.SetSpeedTestResult(new()

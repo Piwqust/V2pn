@@ -213,6 +213,11 @@ public static class V2pnRunTrail
                     Logging.SaveLog($"V2pn: {Span(now - lastBeat)} passed since the previous heartbeat; the computer was probably asleep.");
                 }
                 lastBeat = now;
+                if (now - _started > TimeSpan.FromMinutes(5))
+                {
+                    // A start that never reached "connection verified" still says how far it got.
+                    LogPhases();
+                }
                 if (_ending || !Write(RunState.Running, null))
                 {
                     return;
@@ -262,6 +267,78 @@ public static class V2pnRunTrail
             Logging.SaveLog(nameof(V2pnRunTrail), ex);
         }
     }
+
+    #region Start phases
+
+    // On 2026-12-10 the first line of the log came 47 s after Windows had started the process (a start at sign-in, with the
+    // whole PC starting its programs); the same copy restarted by hand took 1.4 s. The log could not say where the time
+    // went, so each step of the start is noted with the time since the process began, and written as one line at the end.
+    private static readonly object PhaseGate = new();
+    private static readonly List<(string Name, TimeSpan At)> Phases = [];
+    private static DateTimeOffset? _processStart;
+    private static bool _phasesLogged;
+
+    /// <summary>A step of the start was reached. Safe to call before logging is set up; a step noted twice counts once.</summary>
+    public static void Phase(string name)
+    {
+        try
+        {
+            lock (PhaseGate)
+            {
+                if (_phasesLogged || Phases.Any(p => p.Name == name))
+                {
+                    return;
+                }
+                if (_processStart == null)
+                {
+                    using var me = Process.GetCurrentProcess();
+                    _processStart = new DateTimeOffset(me.StartTime);
+                }
+                Phases.Add((name, DateTimeOffset.Now - _processStart.Value));
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    /// <summary>Writes the steps reached so far as one line, once.</summary>
+    public static void LogPhases()
+    {
+        string line;
+        lock (PhaseGate)
+        {
+            if (_phasesLogged || Phases.Count == 0)
+            {
+                return;
+            }
+            _phasesLogged = true;
+            line = "V2pn: the start, from the process beginning: " + FormatPhases(Phases, AfterWindowsStarted(_processStart));
+        }
+        Logging.SaveLog(line);
+    }
+
+    private static TimeSpan? AfterWindowsStarted(DateTimeOffset? processStart)
+    {
+        if (!Utils.IsWindows() || processStart == null)
+        {
+            return null;
+        }
+        // GetTickCount64 keeps counting through sleep, so this is the real boot time.
+        var boot = DateTimeOffset.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
+        var after = processStart.Value - boot;
+        return after >= TimeSpan.Zero ? after : null;
+    }
+
+    internal static string FormatPhases(IReadOnlyList<(string Name, TimeSpan At)> phases, TimeSpan? afterWindowsStarted)
+    {
+        var text = string.Join(", ", phases.Select(p => $"{p.Name} {p.At.TotalSeconds:0.0} s"));
+        return afterWindowsStarted is { } after && after < TimeSpan.FromMinutes(10)
+            ? $"{text} (the process began {after.TotalSeconds:0} s after Windows did)"
+            : text;
+    }
+
+    #endregion Start phases
 
     #region Record
 

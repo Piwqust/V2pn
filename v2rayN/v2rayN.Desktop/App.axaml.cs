@@ -107,6 +107,7 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        V2pnRunTrail.Phase("window system up");
         var viewLocator = SimpleViewLocator.Instance;
         DataTemplates.Add(viewLocator);
 
@@ -115,6 +116,7 @@ public partial class App : Application
             if (!Design.IsDesignMode)
             {
                 AppManager.Instance.InitComponents();
+                V2pnRunTrail.Phase("components ready");
                 V2pnRunTrail.Begin();
                 DataContext = StatusBarViewModel.Instance;
             }
@@ -123,6 +125,7 @@ public partial class App : Application
             var mainWindow = (MainWindow)viewLocator.Build(mainWindowViewModel);
             mainWindow.ViewModel = mainWindowViewModel;
             desktop.MainWindow = mainWindow;
+            V2pnRunTrail.Phase("window built");
 
             if (OperatingSystem.IsMacOS())
             {

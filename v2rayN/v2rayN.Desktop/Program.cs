@@ -24,6 +24,7 @@ internal class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        V2pnRunTrail.Phase("runtime up");
         // V2pn started elevated only to put the "only through V2pn" filters in place, or to remove them (the uninstaller).
         if (V2pnAppKillSwitch.TryRunCommand(args, out var killSwitchExit))
         {
@@ -94,6 +95,7 @@ internal class Program
         {
             return false;
         }
+        V2pnRunTrail.Phase("settings and database read");
 
         AppManager.Instance.WindowDialog = new WindowDialog();
         V2pnDeepLink.RegisterScheme();

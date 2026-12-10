@@ -16,7 +16,13 @@ public sealed class SQLiteHelper
         _connstr = Utils.GetConfigPath(_configDB);
         _db = new SQLiteConnection(_connstr, false);
         _dbAsync = new SQLiteAsyncConnection(_connstr, false);
+        // V2pn: the two connections write one file from different threads. sqlite-net waits 0.1 s for a lock by default,
+        // and a write that meets another one's transaction in that time fails with "database is locked".
+        _db.BusyTimeout = BusyWait;
+        _dbAsync.SetBusyTimeoutAsync(BusyWait).GetAwaiter().GetResult();
     }
+
+    private static readonly TimeSpan BusyWait = TimeSpan.FromSeconds(5);
 
     public CreateTableResult CreateTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>()
     {

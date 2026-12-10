@@ -628,6 +628,8 @@ public class CoreManager
             {
                 await procService.DrainOutputAsync(OutputDrain);
                 said = V2pnCoreError.Read(procService.OutputTail);
+                // Nobody else holds it: without this its handles lived until a garbage collection.
+                procService.Dispose();
             }
             throw new CoreExitedAtOnceException(ResUI.FailedToRunCore, said);
         }

@@ -320,6 +320,11 @@ public partial class MainWindowViewModel : MyReactiveObject
             .ObserveOn(RxSchedulers.MainThreadScheduler)
             .SubscribeAsync(async blProxy => await UpdateSubscriptionProcess("", blProxy));
 
+        // The app is closing: a network event now must not restart the core that is being stopped, or start a check.
+        AppEvents.AppExitRequested
+            .AsObservable()
+            .Subscribe(_ => _networkWatch?.Dispose());
+
         Initialized = Init();
     }
 

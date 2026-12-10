@@ -368,7 +368,8 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
         {
             if (processService != null)
             {
-                await processService?.StopAsync();
+                await processService.StopAsync();
+                processService.Dispose();
             }
         }
         return true;
@@ -459,7 +460,8 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
         {
             if (processService != null)
             {
-                await processService?.StopAsync();
+                await processService.StopAsync();
+                processService.Dispose();
             }
         }
         return true;
@@ -517,6 +519,7 @@ public partial class SpeedtestService(Config config, Func<SpeedTestResult, Task>
                 if (processService != null)
                 {
                     await processService.StopAsync();
+                    processService.Dispose();
                 }
             }
         });

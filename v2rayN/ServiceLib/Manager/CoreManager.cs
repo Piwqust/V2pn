@@ -36,6 +36,30 @@ public class CoreManager
         }
     }
 
+    /// <summary>
+    /// V2pn: the connection runs as the mode asked: the main core, and the helper (the tunnel's) when the mode has one.
+    /// <see cref="IsCoreAlive"/> alone said "running" for a tunnel whose helper had exited, so nothing restarted it.
+    /// </summary>
+    public bool IsConnectionAlive
+    {
+        get
+        {
+            var main = _processService;
+            var helper = _processPreService;
+            try
+            {
+                return ConnectionAlive(main is { HasExited: false }, helper != null, helper is { HasExited: false });
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+        }
+    }
+
+    internal static bool ConnectionAlive(bool mainAlive, bool hasHelper, bool helperAlive) =>
+        mainAlive && (!hasHelper || helperAlive);
+
     // How long a core that exited gets to deliver the last of what it wrote.
     private static readonly TimeSpan OutputDrain = TimeSpan.FromSeconds(2);
 

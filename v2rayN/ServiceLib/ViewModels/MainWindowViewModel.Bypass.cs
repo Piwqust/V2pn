@@ -102,8 +102,7 @@ public partial class MainWindowViewModel
     /// <summary>A reload that waits for one already running, so the way on trial is the one connected.</summary>
     private async Task ReloadSettledAsync()
     {
-        await _reloadSemaphore.WaitAsync();
-        _reloadSemaphore.Release();
+        await _reloadGate.WhenIdleAsync();
         await Reload();
     }
 

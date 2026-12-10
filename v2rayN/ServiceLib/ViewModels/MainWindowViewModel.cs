@@ -735,8 +735,7 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     // V2pn: every request counts, so one that comes while a reload runs is never lost (a plain flag set after the
     // running reload had read it was: a subscription update with new keys could leave the core on the old ones).
-    private int _reloadRequests;
-    private readonly SemaphoreSlim _reloadSemaphore = new(1, 1);
+    private readonly V2pnReloadGate _reloadGate = new();
 
     // V2pn: V2pnSubUpdate.ConnectionKey of the server the running core was started with.
     private string? _runningConnectionKey;
@@ -796,19 +795,20 @@ public partial class MainWindowViewModel : MyReactiveObject
         try
         {
             // A reload in flight restarts or checks the core itself; look again once it is done.
-            await _reloadSemaphore.WaitAsync();
-            _reloadSemaphore.Release();
-            var requestsAtExit = Volatile.Read(ref _reloadRequests);
+            await _reloadGate.WhenIdleAsync();
+            var requestsAtExit = _reloadGate.Requests;
+            // The helper core (the tunnel's) counts: with the main core alive and the helper gone the connection is
+            // not the one that was asked for, and this returned as if nothing had happened.
             if (V2pnConnection.IsOff(_config)
-                || CoreManager.Instance.IsCoreAlive
+                || CoreManager.Instance.IsConnectionAlive
                 || !V2pnCoreWatch.TryBeginRestart(out var delay))
             {
                 return;
             }
 
-            bool StillRecovering() => requestsAtExit == Volatile.Read(ref _reloadRequests)
+            bool StillRecovering() => requestsAtExit == _reloadGate.Requests
                 && V2pnCoreWatch.State == EV2pnCoreState.Restarting
-                && !V2pnConnection.IsOff(_config) && !CoreManager.Instance.IsCoreAlive;
+                && !V2pnConnection.IsOff(_config) && !CoreManager.Instance.IsConnectionAlive;
 
             if (delay == null)
             {
@@ -836,18 +836,18 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     public async Task Reload()
     {
-        var availabilityGeneration = StatusBarViewModel.InvalidateAvailability();
-        //If there are unfinished reload job, marked with next job.
-        Interlocked.Increment(ref _reloadRequests);
-        if (!await _reloadSemaphore.WaitAsync(0))
-        {
-            return;
-        }
-        var requestsSeen = Volatile.Read(ref _reloadRequests);
+        // The stale result goes at once, even when the request only queues behind a reload that is running.
+        StatusBarViewModel.InvalidateAvailability();
+        // If a reload is running, it goes once more for this request (V2pnReloadGate).
+        _reloadGate.Request();
+        await _reloadGate.RunAsync(ReloadOnceAsync, ex => Logging.SaveLog(nameof(Reload), ex));
+    }
 
+    private async Task ReloadOnceAsync()
+    {
+        var availabilityGeneration = StatusBarViewModel.InvalidateAvailability();
         if (DesignMode)
         {
-            _reloadSemaphore.Release();
             return;
         }
 
@@ -984,13 +984,6 @@ public partial class MainWindowViewModel : MyReactiveObject
         finally
         {
             SetReloadEnabled(true);
-            _reloadSemaphore.Release();
-            //If there is a next reload job, execute it.
-            // Read after the release: a request counted later either is seen here or finds the semaphore free.
-            if (Volatile.Read(ref _reloadRequests) != requestsSeen)
-            {
-                await Reload();
-            }
         }
     }
 

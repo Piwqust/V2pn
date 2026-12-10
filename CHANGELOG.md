@@ -2,6 +2,25 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## Unreleased
+
+The connection holds up better: when the computer is busy, after it wakes from sleep, and when V2pn has to restart its core.
+
+### A steadier connection
+
+- V2pn and the cores it starts at sign-in no longer run at "below normal" priority. The sign-in task did not name one, so Windows gave it the class for background jobs, and a core starved by a build or a game answered late and was taken for a dead server. It now runs at normal priority, including on a PC where the old sign-in entry is still in place.
+- After the computer wakes, V2pn waits for the network to come up (an adapter with an address and a gateway, up to 45 seconds) before it judges the connection. A server that worked is no longer swapped away because the Wi-Fi was still connecting, and the one restart after a wake no longer gets lost when a check is already running.
+- Switching to another server by itself looks at the connection once more first. Only a failure seen at that moment lets a server go; a result from minutes earlier, or the empty state after a reload, does not.
+- When the local port is still held after V2pn stopped its core, V2pn waits until that core is really gone, stops it if it is V2pn's own, names the program if it is not, and tries to start again twice before it switches itself off. The Windows proxy is no longer left pointing at a closed port.
+- A connection whose second core (the tunnel's) did not start, or exited later, is no longer shown as running: V2pn restarts it. A server whose settings could not be built no longer leaves the previous server connected under the new name.
+- A program that listens on V2pn's port but has stopped accepting connections is now recognised as holding it; before, V2pn started its core onto a taken port and the core exited with a bind error.
+- A server record that no core can be made for ends as a failed start with the reason shown, instead of leaving V2pn "starting" with nothing running.
+- Reloads of the connection never run beside each other, and a request that arrives during one costs one more pass, not two.
+
+### Easier to diagnose
+
+- The log notes how the start went, step by step, and which network adapters came up or went when the network changes (names only, no addresses). Servers are named in it, not only numbered.
+
 ## 1.7.0
 
 Every window now looks like V2pn, content fades out instead of being cut off, Settings opens about twice as fast, and testing servers is quicker and more honest.

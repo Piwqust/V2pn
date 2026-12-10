@@ -1365,25 +1365,8 @@ public sealed partial class V2rayRuntime(
         return null;
     }
 
-    private static async Task<bool> WaitForListenerAsync(int port, CancellationToken cancellationToken)
-    {
-        if (port is <= 0 or > 65535)
-        {
-            return false;
-        }
-
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(3);
-        while (DateTimeOffset.UtcNow < deadline)
-        {
-            if (await IsListeningAsync(port, cancellationToken))
-            {
-                return true;
-            }
-            await Task.Delay(100, cancellationToken);
-        }
-
-        return false;
-    }
+    private static Task<bool> WaitForListenerAsync(int port, CancellationToken cancellationToken) =>
+        V2pnLoopback.WaitListeningAsync(port, TimeSpan.FromSeconds(3), () => false, TimeSpan.FromMilliseconds(100), cancellationToken);
 
     private static async Task<bool> IsListeningAsync(int port, CancellationToken cancellationToken)
     {

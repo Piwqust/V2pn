@@ -959,7 +959,7 @@ public partial class MainWindowViewModel : MyReactiveObject
                 // catches a core that started and exited at once (a config it rejects).
                 if (loaded == EV2pnCoreLoad.Started && CoreManager.Instance.IsCoreAlive)
                 {
-                    if (context.IsTunEnabled || allResult.PreSocksResult?.Context?.IsTunEnabled == true)
+                    if (CoreManager.UsesTunnel(context, allResult.PreSocksResult?.Context))
                     {
                         // The tunnel's adapter comes up during this second, and what follows (the VPN block, the check)
                         // counts on it being there.

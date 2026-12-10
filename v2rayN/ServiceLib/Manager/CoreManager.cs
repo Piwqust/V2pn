@@ -201,7 +201,7 @@ public class CoreManager
             return EV2pnCoreLoad.PortBusy;
         }
 
-        if (Utils.IsWindows() && (mainContext?.IsTunEnabled == true || preContext?.IsTunEnabled == true))
+        if (Utils.IsWindows() && UsesTunnel(mainContext, preContext))
         {
             await Task.Delay(100);
             await WindowsUtils.RemoveTunDevice();
@@ -210,8 +210,7 @@ public class CoreManager
         // V2pn: in proxy mode the reload waits for the core to listen on its port, which also ends at once when it exits,
         // so the pause RunProcess makes to catch a core that exits at once is not needed there. The tunnel's helper is
         // started right after the main core and wants to know first.
-        var tunnel = mainContext.IsTunEnabled || preContext != null;
-        if (!await CoreStart(mainContext, settle: tunnel))
+        if (!await CoreStart(mainContext, settle: mainContext.IsTunEnabled || preContext != null))
         {
             return EV2pnCoreLoad.MainFailed;
         }
@@ -303,6 +302,10 @@ public class CoreManager
         var coreInfo = CoreInfoManager.Instance.GetCoreInfo(coreType);
         return await RunProcess(coreInfo, fileName, false, false);
     }
+
+    /// <summary>V2pn: the start runs the tunnel (VPN mode), in the main core or in its helper.</summary>
+    public static bool UsesTunnel(CoreConfigContext? mainContext, CoreConfigContext? preContext) =>
+        mainContext?.IsTunEnabled == true || preContext?.IsTunEnabled == true;
 
     // V2pn: how long a started core gets to take connections on its port, and the look after it does.
     private static readonly TimeSpan CoreUpLimit = TimeSpan.FromSeconds(1);

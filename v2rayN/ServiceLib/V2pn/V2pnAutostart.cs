@@ -168,7 +168,7 @@ public static class V2pnAutostart
     // already has the new priority.
     private static readonly Lazy<string?> TemplatePriority = new(() =>
     {
-        var match = Regex.Match(EmbedUtils.GetEmbedText(Global.TaskXmlTemplateFileName) ?? string.Empty, @"<Priority>\d+</Priority>");
+        var match = Regex.Match(EmbedUtils.GetEmbedText(Global.TaskXmlTemplateFileName), @"<Priority>\d+</Priority>");
         return match.Success ? match.Value : null;
     });
 

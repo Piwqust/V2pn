@@ -77,7 +77,8 @@ public static class V2pnLoopback
     /// Waits until 127.0.0.1:<paramref name="port"/> takes connections, at most <paramref name="limit"/>; stops early
     /// when <paramref name="gaveUp"/> says so (the process that was to listen has exited). True when it listens.
     /// </summary>
-    public static async Task<bool> WaitListeningAsync(int port, TimeSpan limit, Func<bool> gaveUp, TimeSpan? step = null)
+    public static async Task<bool> WaitListeningAsync(int port, TimeSpan limit, Func<bool> gaveUp, TimeSpan? step = null,
+        CancellationToken cancellationToken = default)
     {
         if (port is <= 0 or > IPEndPoint.MaxPort)
         {
@@ -92,7 +93,8 @@ public static class V2pnLoopback
             {
                 return false;
             }
-            var answer = await KnockAsync(port, left < TimeSpan.FromMilliseconds(200) ? left : TimeSpan.FromMilliseconds(200)).ConfigureAwait(false);
+            var answer = await KnockAsync(port, left < TimeSpan.FromMilliseconds(200) ? left : TimeSpan.FromMilliseconds(200), cancellationToken)
+                .ConfigureAwait(false);
             if (answer == Answer.Accepted)
             {
                 return true;
@@ -101,7 +103,7 @@ public static class V2pnLoopback
             {
                 return false;
             }
-            await Task.Delay(pause).ConfigureAwait(false);
+            await Task.Delay(pause, cancellationToken).ConfigureAwait(false);
         }
     }
 }

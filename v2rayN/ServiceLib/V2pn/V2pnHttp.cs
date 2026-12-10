@@ -31,13 +31,12 @@ public static class V2pnHttp
         try
         {
             var port = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
-            using var tcp = new TcpClient();
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromMilliseconds(400));
-            await tcp.ConnectAsync(Global.Loopback, port, timeout.Token);
-            return new WebProxy($"socks5://{Global.Loopback}:{port}");
+            // With no core running the port is refused at once (V2pnLoopback) instead of using up the whole 400 ms.
+            return await V2pnLoopback.KnockAsync(port, TimeSpan.FromMilliseconds(400), cancellationToken) == V2pnLoopback.Answer.Accepted
+                ? new WebProxy($"socks5://{Global.Loopback}:{port}")
+                : null;
         }
-        catch (Exception ex) when (ex is SocketException or OperationCanceledException or InvalidOperationException)
+        catch (Exception ex) when (ex is SocketException or OperationCanceledException or InvalidOperationException or ArgumentOutOfRangeException)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return null;

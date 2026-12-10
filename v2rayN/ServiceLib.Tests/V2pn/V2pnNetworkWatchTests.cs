@@ -75,6 +75,40 @@ public class V2pnNetworkWatchTests
     }
 
     [Test]
+    public async Task BurstsThatEndDuringACheck_ShareOneFollowUpCheck()
+    {
+        var reasons = new List<string>();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var watch = new V2pnNetworkWatch(async reason =>
+        {
+            bool first;
+            lock (reasons)
+            {
+                reasons.Add(reason);
+                first = reasons.Count == 1;
+            }
+            if (first)
+            {
+                await release.Task;
+            }
+        }, delay: (_, _) => Task.CompletedTask);
+
+        var running = watch.SignalAsync("first");
+        // Four bursts end while the first check runs (the adapters of a computer that woke, one after another).
+        for (var i = 0; i < 4; i++)
+        {
+            await watch.SignalAsync($"burst {i}");
+        }
+        release.SetResult();
+        await running;
+
+        // The newest network gets one check, however many bursts ended meanwhile; they did not queue a check each.
+        await reasons.Count.Should().BeEqualTo(2);
+        await reasons[0].Should().BeEqualTo("first");
+        await reasons[1].Should().BeEqualTo("burst 3");
+    }
+
+    [Test]
     public async Task ATimerGapMeansTheComputerSlept()
     {
         var reasons = new List<string>();

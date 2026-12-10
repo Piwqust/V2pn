@@ -17,8 +17,10 @@ public sealed class V2pnNetworkWatch : IDisposable
     private readonly Func<string, Task> _settled;
     private readonly TimeSpan _quiet;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
-    private readonly SemaphoreSlim _running = new(1, 1);
     private readonly object _gate = new();
+    private bool _checking;
+    private bool _followUp;
+    private string _followUpReason = string.Empty;
     private CancellationTokenSource? _pending;
     private string _reason = string.Empty;
     private Timer? _timer;
@@ -132,28 +134,45 @@ public sealed class V2pnNetworkWatch : IDisposable
             return;
         }
 
-        // A check still running from the previous burst finishes first; this one then reflects the newest network.
-        await _running.WaitAsync();
-        try
+        // A check still running from the previous burst started on the network that is gone. It finishes first, and one
+        // more follows it for the newest network: any number of bursts that end meanwhile share that one check. They
+        // used to queue a check each, and every check that failed could ask for a restart of the core.
+        lock (_gate)
         {
-            Task check;
+            if (_disposed)
+            {
+                return;
+            }
+            if (_checking)
+            {
+                _followUp = true;
+                _followUpReason = reason;
+                return;
+            }
+            _checking = true;
+        }
+
+        var next = reason;
+        while (true)
+        {
+            try
+            {
+                await _settled(next);
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog(nameof(V2pnNetworkWatch), ex);
+            }
             lock (_gate)
             {
-                if (_disposed)
+                if (_disposed || !_followUp)
                 {
+                    _checking = false;
                     return;
                 }
-                check = _settled(reason);
+                _followUp = false;
+                next = _followUpReason;
             }
-            await check;
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog(nameof(V2pnNetworkWatch), ex);
-        }
-        finally
-        {
-            _running.Release();
         }
     }
 

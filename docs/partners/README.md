@@ -43,7 +43,9 @@ V2pn also reads `#key: value` lines at the start of a subscription that lists li
 
 What V2pn never takes from headers: routes, fragmentation, noise and other settings that change the way traffic goes, and colour profiles and settings of other apps.
 
-**User-Agent.** V2pn downloads a subscription with `v2rayN/7.25.6 V2pn/1.3.0`: panels pick the format by v2rayN's agent, and V2pn reads the same formats. If the person set their own User-Agent for the subscription, that one goes.
+**User-Agent.** V2pn downloads a subscription with `v2rayN/8.0.1 V2pn/1.7.1` (the v2rayN it is built on, then its own version): panels pick the format by v2rayN's agent, and V2pn reads the same formats. If the person set their own User-Agent for the subscription, that one goes.
+
+**Device limit.** With every download V2pn sends the headers panels count devices by (Remnawave's HWID limit, as Happ and INCY do): `x-hwid`, `x-device-os`, `x-ver-os` and `x-device-model`. The id is a hash of the computer's own id under a salt only V2pn uses, so a reinstall does not take another slot and the id is not the one other apps send. When the plan's limit is reached, V2pn says so and where to free a slot. An `x-hwid` header the person set on the subscription goes instead.
 
 **A whole config.** If a subscription sends a whole Xray, sing-box or Clash config, V2pn runs it after a filter. Servers, routing between them, DNS and balancing stay. The core's API, log files, file paths, TUN and ports not on `127.0.0.1` go. Server links are simpler.
 
@@ -156,7 +158,7 @@ You need the API address in the form's special rights (https, on the subscriptio
 
 ### POST `<api>login/start`
 
-V2pn sends it when the person opens the sign-in and on "New code". Headers `Content-Type: application/json; charset=utf-8` and `User-Agent: V2pn/1.3.0`. Body:
+V2pn sends it when the person opens the sign-in and on "New code". Headers `Content-Type: application/json; charset=utf-8` and `User-Agent: V2pn/<version>`. Body:
 
 ```json
 { "device": "Windows · DESKTOP-7Q2", "app": "V2pn 1.3.0" }

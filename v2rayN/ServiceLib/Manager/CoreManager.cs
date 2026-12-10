@@ -207,7 +207,11 @@ public class CoreManager
             await WindowsUtils.RemoveTunDevice();
         }
 
-        if (!await CoreStart(mainContext))
+        // V2pn: in proxy mode the reload waits for the core to listen on its port, which also ends at once when it exits,
+        // so the pause RunProcess makes to catch a core that exits at once is not needed there. The tunnel's helper is
+        // started right after the main core and wants to know first.
+        var tunnel = mainContext.IsTunEnabled || preContext != null;
+        if (!await CoreStart(mainContext, settle: tunnel))
         {
             return EV2pnCoreLoad.MainFailed;
         }
@@ -391,14 +395,14 @@ public class CoreManager
 
     #region Private
 
-    private async Task<bool> CoreStart(CoreConfigContext context)
+    private async Task<bool> CoreStart(CoreConfigContext context, bool settle = true)
     {
         var node = context.Node;
         var coreType = AppManager.Instance.GetCoreType(node, node.ConfigType);
         var coreInfo = CoreInfoManager.Instance.GetCoreInfo(coreType);
 
         var displayLog = node.ConfigType != EConfigType.Custom || node.DisplayLog;
-        var proc = await RunProcess(coreInfo, Global.CoreConfigFileName, displayLog, true, context.IsTunEnabled);
+        var proc = await RunProcess(coreInfo, Global.CoreConfigFileName, displayLog, true, context.IsTunEnabled, settle);
         if (proc is null)
         {
             return false;
@@ -547,7 +551,8 @@ public class CoreManager
             && isNonWindows;
     }
 
-    private async Task<ProcessService?> RunProcess(CoreInfo? coreInfo, string configPath, bool displayLog, bool mayNeedSudo, bool isTunLaunch = false)
+    private async Task<ProcessService?> RunProcess(CoreInfo? coreInfo, string configPath, bool displayLog, bool mayNeedSudo, bool isTunLaunch = false,
+        bool settle = true)
     {
         var fileName = CoreInfoManager.Instance.GetCoreExecFile(coreInfo, out var msg);
         if (fileName.IsNullOrEmpty())
@@ -571,7 +576,7 @@ public class CoreManager
                 return await CoreAdminManager.Instance.RunProcessAsLinuxSudo(fileName, coreInfo, configPath);
             }
 
-            return await RunProcessNormal(fileName, coreInfo, configPath, displayLog);
+            return await RunProcessNormal(fileName, coreInfo, configPath, displayLog, settle);
         }
         catch (Exception ex)
         {
@@ -586,7 +591,8 @@ public class CoreManager
         }
     }
 
-    private async Task<ProcessService?> RunProcessNormal(string fileName, CoreInfo? coreInfo, string configPath, bool displayLog)
+    /// <param name="settle">Pause 100 ms and fail when the process is gone by then; false when the caller watches for that itself.</param>
+    private async Task<ProcessService?> RunProcessNormal(string fileName, CoreInfo? coreInfo, string configPath, bool displayLog, bool settle = true)
     {
         var environmentVars = new Dictionary<string, string>();
         foreach (var kv in coreInfo.Environment)
@@ -606,7 +612,10 @@ public class CoreManager
 
         await procService.StartAsync();
 
-        await Task.Delay(100);
+        if (settle)
+        {
+            await Task.Delay(100);
+        }
 
         if (procService is null or { HasExited: true })
         {

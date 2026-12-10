@@ -2,18 +2,36 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
-## Unreleased
+## 1.7.1
 
-The connection holds up better: when the computer is busy, after it wakes from sleep, and when V2pn has to restart its core.
+A steadier connection: when the computer is busy, after it wakes from sleep, and when V2pn has to restart its core.
 
-### A steadier connection
+<p align="center"><img src="docs/images/changelog/1.7.1-hero.png" width="800" alt="V2pn 1.7.1: waits for the network after sleep, keeps the same server, stops its own old core"></p>
+
+### Under pressure
+
+<p align="center"><img src="docs/images/changelog/1.7.1-priority.png" width="800" alt="V2pn and its cores run at normal priority instead of the background class"></p>
 
 - V2pn and the cores it starts at sign-in no longer run at "below normal" priority. The sign-in task did not name one, so Windows gave it the class for background jobs, and a core starved by a build or a game answered late and was taken for a dead server. It now runs at normal priority, including on a PC where the old sign-in entry is still in place.
-- After the computer wakes, V2pn waits for the network to come up (an adapter with an address and a gateway, up to 45 seconds) before it judges the connection. A server that worked is no longer swapped away because the Wi-Fi was still connecting, and the one restart after a wake no longer gets lost when a check is already running.
+
+### After the computer wakes
+
+<p align="center"><img src="docs/images/changelog/1.7.1-wake.png" width="800" alt="Before and now: what V2pn does after the computer wakes from sleep"></p>
+
+- V2pn waits for the network to come up (an adapter with an address and a gateway, up to 45 seconds) before it judges the connection. A server that worked is no longer swapped away because the Wi-Fi was still connecting, and the one restart after a wake no longer gets lost when a check is already running.
+- Network events that arrive while a check runs share one follow-up check instead of queuing one each.
 - Switching to another server by itself looks at the connection once more first. Only a failure seen at that moment lets a server go; a result from minutes earlier, or the empty state after a reload, does not.
-- When the local port is still held after V2pn stopped its core, V2pn waits until that core is really gone, stops it if it is V2pn's own, names the program if it is not, and tries to start again twice before it switches itself off. The Windows proxy is no longer left pointing at a closed port.
-- A connection whose second core (the tunnel's) did not start, or exited later, is no longer shown as running: V2pn restarts it. A server whose settings could not be built no longer leaves the previous server connected under the new name.
+
+### A busy port
+
+<p align="center"><img src="docs/images/changelog/1.7.1-port.png" width="800" alt="What V2pn does when its local port is held: its own old core, another program, a program that stopped accepting"></p>
+
+- When the local port is still held after V2pn stopped its core, V2pn waits until that core is really gone, stops it if it is V2pn's own, names the program if it is not (and never touches it), and tries to start again twice before it switches itself off. The Windows proxy is no longer left pointing at a closed port.
 - A program that listens on V2pn's port but has stopped accepting connections is now recognised as holding it; before, V2pn started its core onto a taken port and the core exited with a bind error.
+
+### When something does not start
+
+- A connection whose second core (the tunnel's) did not start, or exited later, is no longer shown as running: V2pn restarts it. A server whose settings could not be built no longer leaves the previous server connected under the new name.
 - A server record that no core can be made for ends as a failed start with the reason shown, instead of leaving V2pn "starting" with nothing running.
 - Reloads of the connection never run beside each other, and a request that arrives during one costs one more pass, not two.
 

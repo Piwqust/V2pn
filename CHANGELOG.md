@@ -2,6 +2,20 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## Unreleased
+
+A faster connection, and a quicker start after you sign in to Windows.
+
+### Connecting
+
+- Connecting and switching to another server take about a second less. V2pn used to wait a fixed second after starting its core, and lost a fifth of a second more on every check of its local port (Windows answers a connection to a free local port only after two seconds of retries, so the check ran into its time limit every time). It now starts the moment the core is ready, and the Windows proxy is pointed at the core only once it takes connections. Measured from the start of the app to a verified connection: 2.9 s before, 1.8 s now; a change of server through `v2pnctl`: 2.0 s before, 1.0 s now. VPN mode keeps its pause, since the tunnel's adapter comes up during it.
+- `v2pnctl` and the MCP server answer a change of server, mode or route about a tenth of a second sooner.
+
+### At sign-in and under load
+
+- V2pn and its cores no longer run with the low disk priority and the low memory priority. A sign-in entry made before 1.7.1 named no priority, and Windows then lowers all three, not only the processor's: every read from the disk waited behind other programs, most of all right after sign-in, when V2pn reads its program file while everything else starts too, and Windows took V2pn's memory back first. V2pn now raises both at start, and rewrites such an old sign-in entry once, so that the start itself runs at normal priority too.
+- Less processor time in the first minutes after a start and on the first opening of each window: about a fifth less in our measurements, with the same window times.
+
 ## 1.7.1
 
 A steadier connection: when the computer is busy, after it wakes from sleep, and when V2pn has to restart its core.

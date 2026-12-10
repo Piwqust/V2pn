@@ -114,14 +114,32 @@ public class CoreManager
         }
     }
 
+    // V2pn: starting and stopping the connection's cores never overlap: a stop that came from the update window or from a
+    // failure while a start was running used to reach the process fields half way through the other's work.
+    private readonly SemaphoreSlim _lifecycle = new(1, 1);
+
     /// <param name="mainContext">Resolved main context (with pre-socks ports already merged if applicable).</param>
     /// <param name="preContext">Optional pre-socks context passed to <see cref="CoreStartPreService"/>.</param>
-    public async Task LoadCore(CoreConfigContext? mainContext, CoreConfigContext? preContext)
+    /// <returns>V2pn: how it ended; only <see cref="EV2pnCoreLoad.Started"/> is a connection that runs what was asked.</returns>
+    public async Task<EV2pnCoreLoad> LoadCore(CoreConfigContext? mainContext, CoreConfigContext? preContext)
+    {
+        await _lifecycle.WaitAsync();
+        try
+        {
+            return await LoadCoreLockedAsync(mainContext, preContext);
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
+
+    private async Task<EV2pnCoreLoad> LoadCoreLockedAsync(CoreConfigContext? mainContext, CoreConfigContext? preContext)
     {
         if (mainContext == null)
         {
             await UpdateFunc(false, ResUI.CheckServerSettings);
-            return;
+            return EV2pnCoreLoad.ConfigFailed;
         }
 
         var node = mainContext.Node;
@@ -131,34 +149,26 @@ public class CoreManager
         {
             V2pnCoreWatch.NoteProblem(result.Msg); // V2pn
             await UpdateFunc(true, result.Msg);
-            return;
+            return EV2pnCoreLoad.ConfigFailed;
         }
 
         await UpdateFunc(false, $"{node.GetSummary()}");
         await UpdateFunc(false, $"{Utils.GetRuntimeInfo()}");
         await UpdateFunc(false, string.Format(ResUI.StartService, DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss")));
-        await CoreStop();
+        var oldCoreGone = await CoreStopLockedAsync();
         await Task.Delay(100);
 
         // V2pn: with our core stopped, whatever answers on the local port is another program (often the original
         // v2rayN, which uses the same 10808). Our core then fails to listen, or listens beside it while local
         // traffic reaches the other client: V2pn looks connected through a server it does not control. Say so.
         var localPort = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
-        var busy = V2pnConnection.LocalPortBusy(localPort);
-        // The old core is killed without waiting for it to exit; give a slow exit (TUN teardown) time first.
-        for (var i = 0; busy && i < 12; i++)
-        {
-            await Task.Delay(250);
-            busy = V2pnConnection.LocalPortBusy(localPort);
-        }
-        if (busy)
+        if (!await PortFreeAsync(localPort, oldCoreGone))
         {
             // Starting anyway would point Windows at the other program's port and report its traffic as ours.
             var portBusy = string.Format(ResUI.MsgV2pnLocalPortBusy, localPort);
-            Logging.SaveLog($"V2pn: local port {localPort} is held by another program; the core is not started");
             V2pnCoreWatch.NoteProblem(portBusy, EV2pnFailureCause.PortBusy);
             await UpdateFunc(true, portBusy);
-            return;
+            return EV2pnCoreLoad.PortBusy;
         }
 
         if (Utils.IsWindows() && (mainContext?.IsTunEnabled == true || preContext?.IsTunEnabled == true))
@@ -169,16 +179,15 @@ public class CoreManager
 
         if (!await CoreStart(mainContext))
         {
-            return;
+            return EV2pnCoreLoad.MainFailed;
         }
 
         await WaitForProxyPort(preContext);
         if (!await CoreStartPreService(preContext))
         {
-            // Keep the ordinary proxy core available when only the optional TUN
-            // protection core failed. The error is reported above and the caller
-            // must not treat this as a successful TUN startup.
-            return;
+            // The main core runs, but the connection the mode asked for does not: the caller stops it and says so
+            // instead of showing a tunnel that is not there.
+            return IsCoreAlive ? EV2pnCoreLoad.HelperFailed : EV2pnCoreLoad.MainFailed;
         }
 
         AppManager.Instance.RunningCoreType = preContext?.RunCoreType ?? mainContext.RunCoreType;
@@ -187,6 +196,53 @@ public class CoreManager
         {
             await UpdateFunc(true, $"{node.GetSummary()}");
         }
+        return EV2pnCoreLoad.Started;
+    }
+
+    /// <summary>
+    /// V2pn: waits until the local port is free after our core was stopped. The wait is the old one (about 3 s); if the
+    /// port is still held then, Windows is asked who holds it: a core from V2pn's own bin folder (one that did not
+    /// finish exiting, or one a lost reference left running) is stopped, since it serves nobody; any other program is
+    /// named in the log and the port is reported busy.
+    /// </summary>
+    private async Task<bool> PortFreeAsync(int port, bool oldCoreGone)
+    {
+        var busy = V2pnConnection.LocalPortBusy(port);
+        // The old core is killed and waited for, but a slow exit (TUN teardown) can still take its time.
+        for (var i = 0; busy && i < 12; i++)
+        {
+            await Task.Delay(250);
+            busy = V2pnConnection.LocalPortBusy(port);
+        }
+        if (!busy)
+        {
+            return true;
+        }
+
+        var holder = V2pnPortOwner.Find(port);
+        var own = holder?.IsFrom(Utils.GetBinPath(string.Empty)) == true;
+        if (own)
+        {
+            Logging.SaveLog($"V2pn: local port {port} is still held by V2pn's own core {holder!.Describe()} "
+                + $"(the stop {(oldCoreGone ? "was confirmed" : "was not confirmed")}); stopping it");
+            if (V2pnPortOwner.TryKill(holder.Pid))
+            {
+                for (var i = 0; busy && i < 12; i++)
+                {
+                    await Task.Delay(250);
+                    busy = V2pnConnection.LocalPortBusy(port);
+                }
+            }
+            if (!busy)
+            {
+                return true;
+            }
+        }
+
+        Logging.SaveLog(holder == null
+            ? $"V2pn: local port {port} is held by another program (Windows did not say which); the core is not started"
+            : $"V2pn: local port {port} is held by {holder.Describe()}; the core is not started");
+        return false;
     }
 
     public async Task<ProcessService?> LoadCoreConfigSpeedtest(List<ServerTestItem> selecteds)
@@ -241,6 +297,25 @@ public class CoreManager
 
     public async Task CoreStop()
     {
+        await _lifecycle.WaitAsync();
+        try
+        {
+            await CoreStopLockedAsync();
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
+
+    /// <summary>
+    /// V2pn: stops the main core and the helper and waits for both to be gone. Each process is held in a local for the
+    /// whole stop: the field is cleared only when it still names that process, so a process that was started meanwhile
+    /// is never disposed by a stop that began before it. True when both are confirmed gone.
+    /// </summary>
+    private async Task<bool> CoreStopLockedAsync()
+    {
+        var gone = true;
         try
         {
             if (_linuxSudo)
@@ -248,25 +323,57 @@ public class CoreManager
                 await CoreAdminManager.Instance.KillProcessAsLinuxSudo();
                 _linuxSudo = false;
             }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(_tag, ex);
+            gone = false;
+        }
 
-            if (_processService != null)
+        var main = _processService;
+        if (main != null)
+        {
+            gone &= await StopOneAsync(main);
+            if (ReferenceEquals(_processService, main))
             {
-                await _processService.StopAsync();
-                _processService.Dispose();
                 _processService = null;
             }
+        }
 
-            if (_processPreService != null)
+        var pre = _processPreService;
+        if (pre != null)
+        {
+            gone &= await StopOneAsync(pre);
+            if (ReferenceEquals(_processPreService, pre))
             {
-                await _processPreService.StopAsync();
-                _processPreService.Dispose();
                 _processPreService = null;
+            }
+        }
+        return gone;
+    }
+
+    private static async Task<bool> StopOneAsync(ProcessService process)
+    {
+        var gone = false;
+        var pid = 0;
+        try
+        {
+            pid = process.Id;
+            gone = await process.StopAsync();
+            if (!gone)
+            {
+                Logging.SaveLog($"V2pn: the core (pid {pid}) was still running 3 s after it was told to stop");
             }
         }
         catch (Exception ex)
         {
             Logging.SaveLog(_tag, ex);
         }
+        finally
+        {
+            process.Dispose();
+        }
+        return gone;
     }
 
     #region Private

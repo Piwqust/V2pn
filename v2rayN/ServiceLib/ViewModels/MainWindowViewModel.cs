@@ -909,6 +909,7 @@ public partial class MainWindowViewModel : MyReactiveObject
                     Logging.SaveLog("Availability probe port", ex);
                 }
             }
+            var loaded = EV2pnCoreLoad.MainFailed;
             await Task.Run(async () =>
             {
                 // The VPN-mode block goes up before the core starts: nothing leaves directly while the tunnel comes up.
@@ -918,17 +919,21 @@ public partial class MainWindowViewModel : MyReactiveObject
                 {
                     await SysProxyHandler.UpdateSysProxy(_config, true);
                 }
-                await LoadCore(context with { AvailabilityProbe = probe }, allResult.PreSocksResult?.Context);
+                loaded = await LoadCoreWithRetryAsync(context with { AvailabilityProbe = probe }, allResult.PreSocksResult?.Context);
                 // V2pn: a core that is not running gets no system proxy; a second look after the pause
                 // catches a core that started and exited at once (a config it rejects).
-                if (CoreManager.Instance.IsCoreAlive)
+                if (loaded == EV2pnCoreLoad.Started && CoreManager.Instance.IsCoreAlive)
                 {
                     await SysProxyHandler.UpdateSysProxy(_config, false);
                     await Task.Delay(1000);
                 }
             });
-            if (!CoreManager.Instance.IsCoreAlive)
+            // V2pn: only a start that ran everything asked for is a connection. A config that was not built (the old
+            // core, if any, kept running) and a helper core that did not start (the main one did) used to pass for
+            // one, with the new server shown as connected.
+            if (loaded != EV2pnCoreLoad.Started || !CoreManager.Instance.IsCoreAlive)
             {
+                Logging.SaveLog($"V2pn: the connection did not start ({loaded})");
                 await StopAfterFailureAsync(EV2pnFailure.StartFailed, error: await CoreManager.Instance.ReadCoreErrorAsync());
                 return;
             }
@@ -1006,9 +1011,34 @@ public partial class MainWindowViewModel : MyReactiveObject
         RxSchedulers.MainThreadScheduler.Schedule(() => BlReloadEnabled = enabled);
     }
 
-    private async Task LoadCore(CoreConfigContext? mainContext, CoreConfigContext? preContext)
+    private async Task<EV2pnCoreLoad> LoadCore(CoreConfigContext? mainContext, CoreConfigContext? preContext)
     {
-        await CoreManager.Instance.LoadCore(mainContext, preContext);
+        return await CoreManager.Instance.LoadCore(mainContext, preContext);
+    }
+
+    // V2pn: a busy local port right after our own core was stopped is usually that core still going down, not another
+    // program. Two more tries (after 2 s and after 4 more) cost nothing when it is another program, and spare a switch-off
+    // that the person had to undo by hand when it was not.
+    private static readonly TimeSpan[] PortRetryPauses = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)];
+
+    private async Task<EV2pnCoreLoad> LoadCoreWithRetryAsync(CoreConfigContext? mainContext, CoreConfigContext? preContext)
+    {
+        var loaded = await LoadCore(mainContext, preContext);
+        foreach (var pause in PortRetryPauses)
+        {
+            if (loaded != EV2pnCoreLoad.PortBusy || V2pnConnection.IsOff(_config))
+            {
+                break;
+            }
+            Logging.SaveLog($"V2pn: the local port is still held; starting the core again in {pause.TotalSeconds:0} s");
+            await Task.Delay(pause);
+            if (V2pnConnection.IsOff(_config))
+            {
+                break;
+            }
+            loaded = await LoadCore(mainContext, preContext);
+        }
+        return loaded;
     }
 
     #endregion core job

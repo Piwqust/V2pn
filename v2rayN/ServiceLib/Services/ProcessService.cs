@@ -139,12 +139,20 @@ public class ProcessService : IDisposable
         }
     }
 
-    public async Task StopAsync()
+    // V2pn: how long a process that was told to stop gets to be gone. Kill() only asks Windows to end it: the sockets it
+    // listened on close when it has really gone, and a new core that starts on the same port before that finds it taken.
+    private static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// V2pn: stops the process and waits (at most three seconds) until it is gone. True when it is; false when it was
+    /// still running after the wait, so the caller does not take its port for free.
+    /// </summary>
+    public async Task<bool> StopAsync()
     {
         StopRequested = true; // V2pn
-        if (_process.HasExited)
+        if (Exited())
         {
-            return;
+            return true;
         }
 
         try
@@ -178,11 +186,30 @@ public class ProcessService : IDisposable
             }
             catch { }
 
-            await Task.Delay(100);
+            var waited = Stopwatch.StartNew();
+            while (!Exited() && waited.Elapsed < ExitWait)
+            {
+                await Task.Delay(10);
+            }
+            return Exited();
         }
         catch (Exception ex)
         {
             await _updateFunc?.Invoke(true, ex.Message);
+            return false;
+        }
+    }
+
+    // A process that was disposed or never started counts as gone.
+    private bool Exited()
+    {
+        try
+        {
+            return _process.HasExited;
+        }
+        catch (InvalidOperationException)
+        {
+            return true;
         }
     }
 

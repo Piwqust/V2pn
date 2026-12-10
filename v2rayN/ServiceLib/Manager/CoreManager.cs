@@ -229,43 +229,18 @@ public class CoreManager
     /// finish exiting, or one a lost reference left running) is stopped, since it serves nobody; any other program is
     /// named in the log and the port is reported busy.
     /// </summary>
-    private async Task<bool> PortFreeAsync(int port, bool oldCoreGone)
+    private static async Task<bool> PortFreeAsync(int port, bool oldCoreGone)
     {
-        var busy = V2pnConnection.LocalPortBusy(port);
-        // The old core is killed and waited for, but a slow exit (TUN teardown) can still take its time.
-        for (var i = 0; busy && i < 12; i++)
-        {
-            await Task.Delay(250);
-            busy = V2pnConnection.LocalPortBusy(port);
-        }
-        if (!busy)
+        var wait = await V2pnPortWait.WaitFreeAsync(port, Utils.GetBinPath(string.Empty),
+            V2pnConnection.LocalPortBusy, V2pnPortOwner.Find, pid => V2pnPortOwner.TryKill(pid), Task.Delay,
+            message => Logging.SaveLog($"{message} (the stop of the old core {(oldCoreGone ? "was confirmed" : "was not confirmed")})"));
+        if (wait.Free)
         {
             return true;
         }
-
-        var holder = V2pnPortOwner.Find(port);
-        var own = holder?.IsFrom(Utils.GetBinPath(string.Empty)) == true;
-        if (own)
-        {
-            Logging.SaveLog($"V2pn: local port {port} is still held by V2pn's own core {holder!.Describe()} "
-                + $"(the stop {(oldCoreGone ? "was confirmed" : "was not confirmed")}); stopping it");
-            if (V2pnPortOwner.TryKill(holder.Pid))
-            {
-                for (var i = 0; busy && i < 12; i++)
-                {
-                    await Task.Delay(250);
-                    busy = V2pnConnection.LocalPortBusy(port);
-                }
-            }
-            if (!busy)
-            {
-                return true;
-            }
-        }
-
-        Logging.SaveLog(holder == null
+        Logging.SaveLog(wait.Holder == null
             ? $"V2pn: local port {port} is held by another program (Windows did not say which); the core is not started"
-            : $"V2pn: local port {port} is held by {holder.Describe()}; the core is not started");
+            : $"V2pn: local port {port} is held by {wait.Holder.Describe()}; the core is not started");
         return false;
     }
 

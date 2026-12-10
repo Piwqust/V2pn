@@ -1,0 +1,54 @@
+---
+// The language of the page: <details> so it opens without a script (a script only closes it on a click outside or
+// Escape). Each link goes to the same page in that language, or to that language's home where the page has none.
+import { t, locales, langInfo, routeIn, localePath, type Lang } from '../i18n';
+
+interface Props { lang: Lang; route: string; variant?: 'dropdown' | 'list' }
+const { lang, route, variant = 'dropdown' } = Astro.props;
+const d = t(lang);
+const items = locales.map((l) => ({ lang: l, ...langInfo[l], href: routeIn(l, route) ?? localePath(l, '/') }));
+---
+{variant === 'dropdown' ? (
+  <details class="langsw" data-langsw>
+    <summary class="langsw__btn" aria-label={d.a11y.language}>
+      <svg class="langsw__globe" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" /><path d="M1.8 8h12.4M8 1.8c2 1.9 2.9 4 2.9 6.2S10 12.3 8 14.2C6 12.3 5.1 10.2 5.1 8S6 3.7 8 1.8z" /></svg>
+      <span>{langInfo[lang].short}</span>
+    </summary>
+    <ul class="langsw__list" role="list">
+      {items.map((i) => (
+        <li><a href={i.href} hreflang={i.hreflang} lang={i.html} aria-current={i.lang === lang ? 'true' : undefined}>{i.native}</a></li>
+      ))}
+    </ul>
+  </details>
+) : (
+  <ul class="langlist" role="list" aria-label={d.a11y.language}>
+    {items.map((i) => (
+      <li><a href={i.href} hreflang={i.hreflang} lang={i.html} aria-current={i.lang === lang ? 'true' : undefined}>{i.native}</a></li>
+    ))}
+  </ul>
+)}
+
+<style>
+  .langsw { position: relative; font-size: var(--t-s); font-weight: 500; }
+  .langsw__btn {
+    display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.75rem; padding: 0 0.35rem; cursor: pointer;
+    list-style: none; color: var(--c-fg); transition: color 0.2s var(--e-standard);
+  }
+  .langsw__btn::-webkit-details-marker { display: none; }
+  .langsw__globe { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.3; }
+  @media (hover: hover) { .langsw__btn:hover { color: var(--c-muted); } }
+  .langsw__list {
+    position: absolute; right: 0; top: calc(100% + 0.35rem); z-index: 2; min-width: 11rem; padding: 0.4rem; margin: 0;
+    list-style: none; background: var(--c-bg); border: 1px solid var(--c-line); box-shadow: 0 24px 50px -24px rgb(0 0 0 / 0.55);
+  }
+  .langsw__list a { display: block; padding: 0.55rem 0.7rem; color: var(--c-muted); white-space: nowrap; transition: color 0.2s var(--e-standard), background-color 0.2s var(--e-standard); }
+  @media (hover: hover) { .langsw__list a:hover { color: var(--c-fg); background: color-mix(in srgb, var(--c-fg) 6%, transparent); } }
+  .langsw__list a:focus-visible { color: var(--c-fg); outline-offset: -2px; }
+  .langsw__list a[aria-current='true'] { color: var(--c-fg); box-shadow: inset 3px 0 0 var(--signal); }
+
+  .langlist { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.1rem 1.25rem; }
+  .langlist a { display: inline-block; padding-block: 0.35rem; color: var(--c-muted); transition: color 0.2s var(--e-standard); }
+  @media (hover: hover) { .langlist a:hover { color: var(--c-fg); } }
+  .langlist a[aria-current='true'] { color: var(--c-fg); font-weight: 600; }
+  .langlist a:focus-visible { color: var(--c-fg); }
+</style>

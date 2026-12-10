@@ -1,29 +1,8 @@
-// The route presets and the sites the fork on the home page sends up its stem. Client-safe (no node imports):
-// the fork's script and the pages both read it.
+// The sites the fork on the home page sends up its stem, and which road each takes under each preset. The presets'
+// names and hints are words: they live in src/i18n. Client-safe (no node imports): the fork's script reads it.
 
 export type PresetId = 'ru' | 'blocked' | 'all';
 export type Kind = 'ru' | 'blocked' | 'world' | 'local';
-
-// The three presets of «Что идёт через VPN» (v2rayN.Desktop/Common/L.cs: RouteRussiaDirect, RouteBlockedOnly,
-// RouteAll). The hints are the app's own words without its dashes.
-export const presets: { id: PresetId; name: string; hint: string; recommended?: boolean }[] = [
-  {
-    id: 'ru',
-    name: 'Российские сайты напрямую',
-    hint: 'Банки, Госуслуги и сайты в .ru открываются напрямую. Остальное, и заблокированные .ru тоже, идёт через VPN.',
-    recommended: true,
-  },
-  {
-    id: 'blocked',
-    name: 'Только заблокированное',
-    hint: 'Через VPN идут только заблокированные сайты, YouTube, Discord, Telegram и ИИ. Остальное открывается напрямую.',
-  },
-  {
-    id: 'all',
-    name: 'Всё через VPN',
-    hint: 'Весь трафик идёт через сервер, напрямую только локальная сеть. Некоторые банки и Госуслуги не пускают с иностранного IP.',
-  },
-];
 
 // ru: Russian sites; blocked: blocked in Russia or named by the preset; world: foreign, not blocked; local: home network.
 export const traffic: { name: string; kind: Kind }[] = [

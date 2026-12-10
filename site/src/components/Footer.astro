@@ -1,48 +1,56 @@
 ---
-// The finale: links on the mark's three lines (left road, stem, right road), then the lockup at full width.
+// The finale: links on the mark's three lines (left road, stem, right road), then the lockup at full width, then every
+// language of the site (plain links, so search engines and people without a script find them).
 import Lockup from './Lockup.astro';
+import LangSwitch from './LangSwitch.astro';
 import { links, site } from '../data/site';
-interface Props { compact?: boolean }
-const { compact = false } = Astro.props;
+import { t, linkTo, splitLang, langInfo, type Lang } from '../i18n';
+
+interface Props { compact?: boolean; lang?: Lang; tool?: boolean }
+const { compact = false, lang = 'ru', tool = false } = Astro.props;
+const d = t(lang).footer;
+const { route } = splitLang(Astro.url.pathname);
 const year = new Date().getFullYear();
+const guide = lang === 'ru' ? '/providers/guide/' : '/providers/guide/en/';
 ---
-<footer class="ftr" lang="ru">
+<footer class="ftr" lang={langInfo[lang].html}>
   <div class="wrap">
     {!compact && (
       <div class="grid ftr__cols">
         <div class="ftr__col on-left">
-          <h2>Приложение</h2>
+          <h2>{d.app}</h2>
           <ul>
-            <li><a class="quiet" href="/download/">Скачать</a></li>
-            <li><a class="quiet" href="/docs/">Документация</a></li>
-            <li><a class="quiet" href="/docs/faq/">Вопросы</a></li>
-            <li><a class="quiet" href={links.changelog} rel="noopener">Что нового</a></li>
+            <li><a class="quiet" href={linkTo(lang, '/download/')}>{d.download}</a></li>
+            <li><a class="quiet" href={linkTo(lang, '/docs/')}>{d.docs}</a></li>
+            <li><a class="quiet" href={linkTo(lang, '/docs/faq/')}>{d.faq}</a></li>
+            <li><a class="quiet" href={links.changelog} rel="noopener">{d.changelog}</a></li>
           </ul>
         </div>
         <div class="ftr__col ftr__col--stem">
-          <h2>Провайдерам</h2>
+          <h2>{d.providers}</h2>
           <ul>
-            <li><a class="quiet" href="/providers/">Своя вкладка в V2pn</a></li>
-            <li><a class="quiet" href="/providers/login/" data-astro-reload>Вход для провайдеров</a></li>
-            <li><a class="quiet" href="/providers/guide/">Руководство</a></li>
-            <li><a class="quiet" href="/p/configra/" data-astro-reload>Configra</a></li>
+            <li><a class="quiet" href={linkTo(lang, '/providers/')}>{d.ownTab}</a></li>
+            <li><a class="quiet" href="/providers/login/" data-astro-reload>{d.providerLogin}</a></li>
+            <li><a class="quiet" href={guide}>{d.guide}</a></li>
+            <li><a class="quiet" href="/p/configra/" data-astro-reload>{d.configra}</a></li>
           </ul>
         </div>
         <div class="ftr__col on-right">
-          <h2>Проект</h2>
+          <h2>{d.project}</h2>
           <ul>
-            <li><a class="quiet" href={site.repo} rel="noopener">Код на GitHub</a></li>
-            <li><a class="quiet" href={links.releases} rel="noopener">Все версии</a></li>
-            <li><a class="quiet" href={links.issues} rel="noopener">Сообщить о проблеме</a></li>
-            <li><a class="quiet" href={links.upstream} rel="noopener">v2rayN, на котором он построен</a></li>
+            <li><a class="quiet" href={site.repo} rel="noopener">{d.code}</a></li>
+            <li><a class="quiet" href={links.releases} rel="noopener">{d.releases}</a></li>
+            <li><a class="quiet" href={links.issues} rel="noopener">{d.issues}</a></li>
+            <li><a class="quiet" href={links.upstream} rel="noopener">{d.upstream}</a></li>
           </ul>
         </div>
       </div>
     )}
     {!compact && <div class="ftr__mark" aria-hidden="true"><Lockup /></div>}
+    {!tool && <div class="ftr__lang"><LangSwitch lang={lang} route={route} variant="list" /></div>}
     <div class="ftr__legal">
-      <span>© {year} V2pn · <a class="quiet" href={links.license} rel="noopener">GPL-3.0</a>{site.version && <> · версия <span class="tnum">{site.version}</span></>}</span>
-      <span>V2pn не продаёт серверы. Названия и логотипы продуктов принадлежат их владельцам.</span>
+      <span>© {year} V2pn · <a class="quiet" href={links.license} rel="noopener">GPL-3.0</a>{site.version && <> · {d.version} <span class="tnum">{site.version}</span></>}</span>
+      <span>{d.legal}</span>
     </div>
   </div>
 </footer>
@@ -50,4 +58,5 @@ const year = new Date().getFullYear();
 <style>
   .ftr__col--stem { grid-column: 5 / span 4; }
   @media (max-width: 767px) { .ftr__col--stem { grid-column: 1 / -1; } }
+  .ftr__lang { margin-top: calc(var(--u) * 4); padding-top: 1rem; border-top: 1px solid var(--c-line); font-size: var(--t-xs); }
 </style>

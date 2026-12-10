@@ -1,19 +1,18 @@
 // Engine core: framework-agnostic page lifecycle. No DOM access at import time.
 //   boot(setup)            once, on first load: setup → page init → intro
-//   leave() → cleanup()    before the route swaps (leave runs in parallel with the fetch)
-//   enter()                after the new page is in the DOM: init → enter animation → intro
+//   cleanup()              before the route swaps
+//   enter()                after the new page is in the DOM: init → intro
 // Project code hooks in with onPage(fn): fn runs on every page load inside a gsap.context, so the tweens and
 // ScrollTriggers it creates are reverted automatically. Return a cleanup for the rest.
-// No loader and no WebGL on this site: the signature is a 2D canvas (motion/fork.ts).
+// No loader and no WebGL on this site: the signature is a 2D canvas (motion/fork.ts). The page change is the
+// browser's view transition (styles/transition.css), not a script.
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { initScroll, startScroll, stopScroll } from './scroll';
+import { initScroll, startScroll } from './scroll';
 import { initReveals } from './reveal';
-import { hideCurtain, playEnter, playLeave } from './transition';
 import { prefersReducedMotion } from './env';
 
 export { onScroll, scrollState, scrollToTarget, stopScroll, startScroll } from './scroll';
-export { setTransition } from './transition';
 export { ease, isTouch, isMobile, prefersReducedMotion } from './env';
 
 export type PageFn = (page: { intro: gsap.core.Timeline; path: string }) => void | (() => void);
@@ -55,7 +54,7 @@ function initPage() {
   requestAnimationFrame(() => ScrollTrigger.refresh());
 }
 
-/** First load. `setup` runs once, before the first page: register setTransition and driver modules there. */
+/** First load. `setup` runs once, before the first page: register driver modules there. */
 export async function boot(setup?: () => void) {
   if (booted) return;
   booted = true;
@@ -68,17 +67,6 @@ export async function boot(setup?: () => void) {
   intro?.play();
 }
 
-/** Play the leave animation (resolves when the screen is covered). */
-export async function leave() {
-  stopScroll();
-  await playLeave();
-}
-
-export function cancelLeave() {
-  hideCurtain();
-  startScroll();
-}
-
 /** Tear down the current page: reverts every tween, ScrollTrigger and split. */
 export function cleanup() {
   if (!ready) return;
@@ -88,12 +76,16 @@ export function cleanup() {
   ctx = null;
 }
 
-/** Init the new page. A newer navigation owns the curtain when `transition` is false. */
-export async function enter({ transition = true } = {}) {
+/**
+ * Init the new page. While the glass is opening (the router marks <html> for the length of a view transition) the
+ * page's own entrance waits a beat, so the first line rises as the first ribs clear.
+ */
+export function enter() {
   if (!booted) return;
   cleanup();
   initPage();
   const pageIntro = intro;
-  if (transition && await playEnter()) startScroll();
-  pageIntro?.play();
+  const moving = document.documentElement.hasAttribute('data-astro-transition') && !prefersReducedMotion();
+  if (moving) gsap.delayedCall(0.16, () => pageIntro?.play());
+  else pageIntro?.play();
 }

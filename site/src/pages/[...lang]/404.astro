@@ -1,0 +1,9 @@
+---
+// The 404 page of every language but Russian (whose page is /404.html): /en/404/, /zh/404/ ...
+import NotFound from '../../views/NotFound.astro';
+import { langPaths } from '../../i18n/paths';
+import { locales } from '../../i18n/locales';
+export const getStaticPaths = () => langPaths(locales.filter((l) => l !== 'ru'));
+const { lang } = Astro.props;
+---
+<NotFound lang={lang} />

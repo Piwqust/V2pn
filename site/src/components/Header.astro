@@ -1,45 +1,66 @@
 ---
-// The site's header: the lockup, three sections, the download, and on phones one «Меню» button that opens a sheet.
-// On the provider tools (tool = true) the right side holds the account instead of the download.
+// The site's header: the lockup, the sections, the language, the download, and on phones one «Меню» button that opens
+// a sheet. On the provider tools (tool = true) the right side holds the account instead of the download; those are
+// Russian only.
 import Lockup from './Lockup.astro';
 import Arrow from './Arrow.astro';
-import { nav, site } from '../data/site';
-interface Props { current?: string; tool?: boolean }
-const { current = Astro.url.pathname, tool = false } = Astro.props;
-const here = (href: string) => (href === '/' ? current === '/' : current.startsWith(href));
+import LangSwitch from './LangSwitch.astro';
+import { site } from '../data/site';
+import { t, linkTo, splitLang, langInfo, type Lang } from '../i18n';
+
+interface Props { lang?: Lang; tool?: boolean }
+const { lang = 'ru', tool = false } = Astro.props;
+const d = t(lang);
+const { route } = splitLang(Astro.url.pathname);
+const here = (r: string) => (r === '/' ? route === '/' : route.startsWith(r));
+const nav = [
+  { href: linkTo(lang, '/docs/'), route: '/docs/', label: d.nav.docs },
+  { href: linkTo(lang, '/providers/'), route: '/providers/', label: d.nav.providers },
+];
+const home = linkTo(lang, '/');
+const download = linkTo(lang, '/download/');
 ---
-<header class="hdr" lang="ru">
+<header class="hdr" lang={langInfo[lang].html}>
   <div class="wrap hdr__in">
-    <a class="lockup" href="/" aria-label="V2pn, на главную"><Lockup /></a>
-    <nav class="hdr__nav" aria-label="Разделы">
-      {nav.map((n) => <a class="draw" href={n.href} aria-current={here(n.href) ? 'page' : undefined}>{n.label}</a>)}
-      <a class="draw" href={site.repo} rel="noopener">GitHub</a>
-      <a class="draw" href="/providers/cabinet/" data-nav-cabinet data-astro-reload hidden>Мой партнёр</a>
+    <a class="lockup" href={home} aria-label={d.a11y.home}><Lockup /></a>
+    <nav class="hdr__nav" aria-label={d.a11y.sections}>
+      {nav.map((n) => <a class="draw" href={n.href} aria-current={here(n.route) ? 'page' : undefined}>{n.label}</a>)}
+      <a class="draw" href={site.repo} rel="noopener">{d.nav.github}</a>
+      <a class="draw" href="/providers/cabinet/" data-nav-cabinet data-astro-reload hidden>{d.nav.partner}</a>
     </nav>
+    {!tool && <div class="hdr__lang"><LangSwitch lang={lang} route={route} /></div>}
     {tool ? (
       <div class="hdr__who">
         <span class="muted" data-login></span>
-        <button class="btn btn--ghost btn--sm" type="button" data-signout>Выйти</button>
+        <button class="btn btn--ghost btn--sm" type="button" data-signout>{d.nav.signOut}</button>
       </div>
     ) : (
-      <a class="btn btn--sm hdr__cta" href="/download/" aria-current={here('/download/') ? 'page' : undefined}>Скачать<Arrow class="btn__arr" /></a>
+      <a class="btn btn--sm hdr__cta" href={download} aria-current={here('/download/') ? 'page' : undefined}>{d.nav.download}<Arrow class="btn__arr" /></a>
     )}
-    <button class="hdr__menu" type="button" aria-expanded="false" aria-controls="menu" data-menu-button>
-      <span data-menu-word>Меню</span><i aria-hidden="true"></i>
+    <button class="hdr__menu" type="button" aria-expanded="false" aria-controls="menu" data-menu-button data-open={d.nav.menuOpen} data-close={d.nav.menuClose}>
+      <span data-menu-word>{d.nav.menuOpen}</span><i aria-hidden="true"></i>
     </button>
   </div>
 </header>
-<nav id="menu" class="menu" aria-label="Меню" lang="ru" hidden>
+<nav id="menu" class="menu" aria-label={d.a11y.menu} lang={lang} hidden>
   <ul>
-    <li><a href="/" aria-current={current === '/' ? 'page' : undefined}>Главная</a></li>
-    <li><a href="/download/" aria-current={here('/download/') ? 'page' : undefined}>Скачать</a></li>
-    {nav.map((n) => <li><a href={n.href} aria-current={here(n.href) ? 'page' : undefined}>{n.label}</a></li>)}
-    <li><a href={site.repo} rel="noopener">GitHub</a></li>
-    <li><a href="/providers/cabinet/" data-nav-cabinet data-astro-reload hidden>Мой партнёр</a></li>
+    <li><a href={home} aria-current={route === '/' ? 'page' : undefined}>{d.nav.home}</a></li>
+    <li><a href={download} aria-current={here('/download/') ? 'page' : undefined}>{d.nav.download}</a></li>
+    {nav.map((n) => <li><a href={n.href} aria-current={here(n.route) ? 'page' : undefined}>{n.label}</a></li>)}
+    <li><a href={site.repo} rel="noopener">{d.nav.github}</a></li>
+    <li><a href="/providers/cabinet/" data-nav-cabinet data-astro-reload hidden>{d.nav.partner}</a></li>
   </ul>
   <div class="menu__foot">
-    {tool ? <button class="btn btn--ghost" type="button" data-signout>Выйти</button>
-      : <a class="btn btn--lg" href="/download/">Скачать V2pn<Arrow class="btn__arr" /></a>}
-    <p class="t-xs muted">Windows 10 и 11, macOS 13.6 и новее. Бесплатно, GPL-3.0.</p>
+    {tool ? <button class="btn btn--ghost" type="button" data-signout>{d.nav.signOut}</button>
+      : <a class="btn btn--lg" href={download}>{d.nav.downloadFull}<Arrow class="btn__arr" /></a>}
+    {!tool && <div class="menu__lang"><LangSwitch lang={lang} route={route} variant="list" /></div>}
+    <p class="t-xs muted">{d.nav.menuNote}</p>
   </div>
 </nav>
+
+<style>
+  .hdr__lang { margin-left: -0.75rem; }
+  @media (max-width: 900px) { .hdr__lang { display: none; } }
+  .menu__lang :global(.langlist a) { color: #A9A9B3; }
+  .menu__lang :global(.langlist a[aria-current='true']) { color: #ECECF1; }
+</style>

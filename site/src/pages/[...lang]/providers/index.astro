@@ -1,0 +1,8 @@
+---
+// The landing page for providers: Russian and English (the provider tools behind it are Russian).
+import Providers from '../../../views/Providers.astro';
+import { langPaths } from '../../../i18n/paths';
+export const getStaticPaths = () => langPaths(['ru', 'en']);
+const { lang } = Astro.props;
+---
+<Providers lang={lang} />

@@ -6,9 +6,9 @@
   "description": "The website of V2pn: v2pn.angleford.co, built as static files.",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/check-build.mjs",
+    "build": "node scripts/check-i18n.mjs && astro build && node scripts/check-build.mjs && node scripts/check-seo.mjs",
     "preview": "astro preview",
-    "check": "node scripts/check-build.mjs",
+    "check": "node scripts/check-i18n.mjs && node scripts/check-build.mjs && node scripts/check-seo.mjs",
     "prebuild": "node scripts/prepare.mjs",
     "predev": "node scripts/prepare.mjs"
   },

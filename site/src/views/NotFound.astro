@@ -1,20 +1,26 @@
 ---
-// The fork where neither road leads to this page: both ends are real links.
+// The fork where neither road leads to this page: both ends are real links. One page per language: the server picks
+// it by the first segment of the address that was not found (Caddy, see README.md). src/pages/404.astro is the Russian one, which stays /404.html.
 import Base from '../layouts/Base.astro';
 import brand from '../data/brand.json';
+import { t, linkTo, type Lang } from '../i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const x = t(lang).notFound;
 ---
-<Base title="Здесь дороги нет" description="Такой страницы на сайте V2pn нет." noindex footer="compact">
+<Base title={x.title} description={x.description} noindex footer="compact" lang={lang}>
   <section class="nf" aria-labelledby="nf-h">
     <div class="wrap nf__in">
       <div class="nf__fork" aria-hidden="true">
         <svg viewBox="-2 -2 108 150" preserveAspectRatio="xMidYMax meet"><polygon points={brand.markPoints}></polygon><rect x="32" y="111" width="32" height="40"></rect></svg>
       </div>
-      <a class="nf__road nf__road--left" href="/"><span class="label">Напрямую</span><span class="nf__go">На главную</span></a>
-      <a class="nf__road nf__road--right" href="/docs/"><span class="label">Через сервер</span><span class="nf__go">В документацию</span></a>
+      <a class="nf__road nf__road--left" href={linkTo(lang, '/')}><span class="label">{x.direct}</span><span class="nf__go">{x.toHome}</span></a>
+      <a class="nf__road nf__road--right" href={linkTo(lang, '/docs/')}><span class="label">{x.server}</span><span class="nf__go">{x.toDocs}</span></a>
       <div class="nf__text">
         <p class="label mono">404</p>
-        <h1 id="nf-h" class="t-xl" data-split="lines" data-intro>Здесь дороги нет</h1>
-        <p class="lead muted">Такой страницы на сайте нет. Обе дороги наверху ведут туда, где есть.</p>
+        <h1 id="nf-h" class="t-xl" data-split="lines" data-intro>{x.title}</h1>
+        <p class="lead muted">{x.text}</p>
       </div>
     </div>
   </section>

@@ -1,66 +1,62 @@
 ---
 import { Picture } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import Mark from '../components/Mark.astro';
 import Arrow from '../components/Arrow.astro';
-import { site, downloads, commands, decisions, checkLog, faq, shots } from '../data/site';
-import { presets } from '../data/routes';
-import connected from '../assets/shots/ru/connected.png';
+import { site, downloads, commands, decisionFocus } from '../data/site';
+import { softwareApplication, webSite, faqPage } from '../data/seo';
+import { t, rich, fmt, linkTo, type Lang } from '../i18n';
+import connectedRu from '../assets/shots/ru/connected.png';
 import routingRu from '../assets/shots/ru/routing.png';
+import connectedEn from '../assets/shots/connected.png';
+import routingEn from '../assets/shots/routing.png';
 import partnerScene from '../assets/shots/configra-scene-dark.webp';
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
-  name: 'V2pn',
-  operatingSystem: 'Windows 10, Windows 11, macOS 13.6+',
-  applicationCategory: 'NetworkingApplication',
-  offers: { '@type': 'Offer', price: '0', priceCurrency: 'RUB' },
-  license: 'https://www.gnu.org/licenses/gpl-3.0.html',
-  url: site.url,
-  downloadUrl: `${site.url}/download/`,
-  softwareVersion: site.version || undefined,
-  inLanguage: ['ru', 'en'],
-};
-const first = presets[0];
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const d = t(lang);
+const h = d.home;
+// The Russian window is captured in Russian; every other language shows the window in English, the app's default.
+const connected = lang === 'ru' ? connectedRu : connectedEn;
+const routing = lang === 'ru' ? routingRu : routingEn;
+const presetIds = ['ru', 'blocked', 'all'] as const;
+const dlText = JSON.stringify({ label: d.client.dlLabel, detail: d.client.dlDetail });
+const jsonLd = [webSite(lang), softwareApplication(lang), faqPage(h.faq)];
 ---
-<Base description={site.description} jsonLd={jsonLd}>
+<Base title={h.title} rawTitle description={h.description} lang={lang} jsonLd={jsonLd} imageAlt={h.altConnected}>
   <!-- HERO: the fork. Text on the left road of the grid, the mark on the right, bleeding off the edge. -->
   <section class="hero" aria-labelledby="hero-h">
     <div class="wrap grid hero__grid">
       <div class="hero__text">
         <h1 id="hero-h" class="hero__h">
-          <span class="hero__kicker">V2pn, VPN-клиент для Windows и macOS.</span>
-          <span class="t-mega hero__title" data-split="lines" data-intro data-delay="0.1">Всегда две дороги</span>
+          <span class="hero__kicker">{h.kicker}</span>
+          <span class="t-mega hero__title" data-split="lines" data-intro data-delay="0.1">{h.h1}</span>
         </h1>
-        <p class="lead hero__lead">
-          Вставьте ссылку на подписку от провайдера и нажмите «Подключиться». Российские сайты пойдут напрямую, остальное через выбранный сервер.
-        </p>
+        <p class="lead hero__lead">{h.lead}</p>
         <div class="hero__act">
-          <a class="btn btn--lg" href="/download/" data-dl-primary><span data-dl-label>Скачать V2pn</span><Arrow class="btn__arr" /></a>
-          <a class="btn btn--text" href="#install"><span>Установить одной командой</span></a>
+          <a class="btn btn--lg" href={linkTo(lang, '/download/')} data-dl-primary data-dl-text={dlText}><span data-dl-label>{h.cta}</span><Arrow class="btn__arr" /></a>
+          <a class="btn btn--text" href="#install"><span>{h.ctaCommand}</span></a>
         </div>
         <p class="t-xs muted hero__meta">
-          <span data-dl-detail>Windows 10 и 11, macOS 13.6 и новее</span> · бесплатно · открытый код
+          <span data-dl-detail>{h.metaDetail}</span> · {h.metaTail}
         </p>
         <div class="hero__route">
-          <p class="label" id="route-label">Что идёт через VPN: выберите, как в приложении</p>
+          <p class="label" id="route-label">{h.routeLabel}</p>
           <div class="presets" role="radiogroup" aria-labelledby="route-label" data-presets>
-            {presets.map((p, i) => (
-              <button type="button" role="radio" aria-checked={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-preset-id={p.id}>
-                {p.name}{p.recommended && <span class="presets__rec">Рекомендуем</span>}
+            {presetIds.map((id, i) => (
+              <button type="button" role="radio" aria-checked={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-preset-id={id} data-hint={d.presets[id].hint}>
+                {d.presets[id].name}{id === 'ru' && <span class="presets__rec">{d.presets.recommended}</span>}
               </button>
             ))}
           </div>
-          <p class="t-s muted presets__hint" aria-live="polite" data-preset-hint>{first.hint}</p>
+          <p class="t-s muted presets__hint" aria-live="polite" data-preset-hint>{d.presets.ru.hint}</p>
         </div>
       </div>
 
       <div class="fork" data-fork data-preset="ru" aria-hidden="true">
         <svg class="fork__still" viewBox="-8 -6 120 150" preserveAspectRatio="xMidYMin meet"><polygon points="0,0 32,0 32,40 72,0 104,0 104,32 85.255,32 64,53.255 64,112 32,112 32,72 0,40"></polygon><rect x="32" y="111" width="32" height="40"></rect></svg>
         <canvas class="fork__cv"></canvas>
-        <span class="fork__tag" data-fork-label="direct"><span>Напрямую</span></span>
-        <span class="fork__tag fork__tag--server" data-fork-label="server"><span>Через сервер</span></span>
+        <span class="fork__tag" data-fork-label="direct"><span>{h.forkDirect}</span></span>
+        <span class="fork__tag fork__tag--server" data-fork-label="server"><span>{h.forkServer}</span></span>
       </div>
 
     </div>
@@ -70,14 +66,14 @@ const first = presets[0];
   <section class="section win" id="app" aria-labelledby="win-h">
     <div class="wrap grid">
       <div class="win__text">
-        <h2 id="win-h" class="t-xl" data-split="lines">Одно окно, три решения</h2>
-        <p class="win__lead muted" data-reveal="up">Внутри работает v2rayN с ядрами Xray, sing-box и mihomo: подойдёт любая подписка, которая работает там. Снаружи одно окно.</p>
+        <h2 id="win-h" class="t-xl" data-split="lines">{h.appTitle}</h2>
+        <p class="win__lead muted" data-reveal="up">{h.appLead}</p>
         <ol class="win__steps" role="list">
-          {decisions.map((d) => (
-            <li class="win__step" data-chapter={JSON.stringify(d.focus)}>
-              <span class="win__n tnum" aria-hidden="true">{d.n}</span>
-              <h3 class="t-m">{d.title}</h3>
-              <p class="muted">{d.text}</p>
+          {h.decisions.map((x, i) => (
+            <li class="win__step" data-chapter={JSON.stringify(decisionFocus[i])}>
+              <span class="win__n tnum" aria-hidden="true">{i + 1}</span>
+              <h3 class="t-m">{x.title}</h3>
+              <p class="muted">{x.text}</p>
             </li>
           ))}
         </ol>
@@ -85,11 +81,11 @@ const first = presets[0];
       <div class="win__stage" data-stage>
         <figure class="shot win__shot">
           <div class="win__frame">
-            <Picture src={connected} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280, 1618]} sizes="(max-width: 767px) 92vw, 62vw" alt={shots.connected.alt} />
-            <div class="win__alt"><Picture src={routingRu} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280, 1618]} sizes="(max-width: 767px) 92vw, 62vw" alt={shots.routingRu.alt} loading="lazy" /></div>
+            <Picture src={connected} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280, 1618]} sizes="(max-width: 767px) 92vw, 62vw" alt={h.altConnected} />
+            <div class="win__alt"><Picture src={routing} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280, 1618]} sizes="(max-width: 767px) 92vw, 62vw" alt={h.altRouting} loading="lazy" /></div>
             <span class="win__focus" data-focus aria-hidden="true"></span>
           </div>
-          <figcaption>V2pn с демо-подпиской: сервер во Франкфурте, «Прокси» на локальном порту, всё через VPN.</figcaption>
+          <figcaption>{h.appCaption}</figcaption>
         </figure>
       </div>
     </div>
@@ -98,16 +94,16 @@ const first = presets[0];
   <!-- CHECK: the status says «Защищено» only after a real check. -->
   <section class="section check" aria-labelledby="check-h" data-ground="tunnel">
     <div class="wrap grid">
-      <p class="check__num on-left" aria-hidden="true"><span class="t-num">38</span><span class="check__unit">мс</span></p>
+      <p class="check__num on-left" aria-hidden="true"><span class="t-num">38</span><span class="check__unit">{h.checkUnit}</span></p>
       <div class="check__text">
-        <h2 id="check-h" class="t-l" data-split="lines">«Подключено» появляется только после проверки</h2>
-        <p class="muted measure" data-reveal="up">Нажать «Подключиться» мало. V2pn проверяет соединение через выбранный сервер и только потом меняет статус. Перестал отвечать сервер: V2pn предложит другой из той же страны. После сна и смены Wi-Fi проверит заново.</p>
+        <h2 id="check-h" class="t-l" data-split="lines">{h.checkTitle}</h2>
+        <p class="muted measure" data-reveal="up">{h.checkText}</p>
         <ol class="log" role="list" data-reveal="branch">
-          {checkLog.map((l) => (
+          {h.checkLog.map((l) => (
             <li><span class="log__ok" aria-hidden="true"></span><span>{l.text}</span>{l.value && <span class="mono log__v">{l.value}</span>}</li>
           ))}
         </ol>
-        <p class="t-xs muted">38 мс: пинг демо-подписки со скриншота выше. У вашего провайдера будет свой.</p>
+        <p class="t-xs muted">{h.checkNote}</p>
       </div>
     </div>
   </section>
@@ -115,8 +111,8 @@ const first = presets[0];
   <!-- PROMISE: one statement. -->
   <section class="section promise" aria-labelledby="promise-h">
     <div class="wrap grid">
-      <h2 id="promise-h" class="label on-left promise__label">Серверы и подписка</h2>
-      <p class="t-l promise__text" data-split="lines">V2pn не продаёт серверы. Подписка остаётся у вашего провайдера. V2pn подключает её серверы, обновляется сам с подписанных релизов и ничего не отправляет о вас.</p>
+      <h2 id="promise-h" class="label on-left promise__label">{h.promiseLabel}</h2>
+      <p class="t-l promise__text" data-split="lines">{h.promiseText}</p>
     </div>
   </section>
 
@@ -124,18 +120,16 @@ const first = presets[0];
   <section class="section tab" aria-labelledby="tab-h">
     <div class="wrap grid">
       <figure class="shot tab__shot" data-reveal="clip">
-        <Picture src={partnerScene} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280]} sizes="(max-width: 767px) 92vw, 58vw" alt={shots.partnerScene.alt} loading="lazy" />
-        <figcaption>Вкладка Configra, первого провайдера в V2pn.</figcaption>
+        <Picture src={partnerScene} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280]} sizes="(max-width: 767px) 92vw, 58vw" alt={h.altPartner} loading="lazy" />
+        <figcaption>{h.tabCaption}</figcaption>
       </figure>
       <div class="tab__text">
-        <h2 id="tab-h" class="t-l" data-split="lines">Вкладка вашего провайдера</h2>
-        <p class="muted" data-reveal="up">Если провайдер работает с V2pn, его кнопка «Подключить в V2pn» добавит подписку вместе с вкладкой в заголовке окна: его цвета, ваш тариф и только его серверы.</p>
+        <h2 id="tab-h" class="t-l" data-split="lines">{h.tabTitle}</h2>
+        <p class="muted" data-reveal="up">{h.tabText}</p>
         <ul class="ticks" role="list" data-reveal="up">
-          <li>Вкладка V2pn остаётся обычным V2pn.</li>
-          <li><kbd>Ctrl</kbd>+<kbd>Tab</kbd> переключает вкладки, подключение не прерывается.</li>
-          <li>Пришли не от провайдера: вкладок нет.</li>
+          {h.tabTicks.map((x) => <li set:html={x} />)}
         </ul>
-        <a class="btn btn--ghost" href="/providers/">Провайдерам<Arrow class="btn__arr" /></a>
+        <a class="btn btn--ghost" href={linkTo(lang, '/providers/')}>{h.tabCta}<Arrow class="btn__arr" /></a>
       </div>
     </div>
   </section>
@@ -144,30 +138,30 @@ const first = presets[0];
   <section class="section install" id="install" aria-labelledby="install-h" data-ground="paper">
     <div class="wrap grid">
       <div class="install__head on-left">
-        <h2 id="install-h" class="t-xl" data-split="lines">Скачать</h2>
-        {site.version && <p class="muted t-s">Версия <span class="tnum">{site.version}</span>. Обновляется сама раз в шесть часов, с подписанных релизов.</p>}
+        <h2 id="install-h" class="t-xl" data-split="lines">{h.installTitle}</h2>
+        {site.version && <p class="muted t-s" set:html={fmt(h.installVersion, { v: `<span class="tnum">${site.version}</span>` })} />}
       </div>
       <ul class="files" role="list">
-        {downloads.map((d) => (
+        {downloads.map((f) => (
           <li>
-            <a class="row-link files__row" href={d.href} data-dl={d.key}>
-              <span class="files__title t-m">{d.title}</span>
-              <span class="files__detail muted t-s">{d.detail}</span>
-              <span class="files__file mono muted">{d.file}</span>
-              <span class="files__yours t-xs">для этого компьютера</span>
+            <a class="row-link files__row" href={f.href} data-dl={f.key}>
+              <span class="files__title t-m">{d.downloads[f.key].title}</span>
+              <span class="files__detail muted t-s">{d.downloads[f.key].detail}</span>
+              <span class="files__file mono muted">{f.file}</span>
+              <span class="files__yours t-xs">{d.downloads.yours}</span>
               <Arrow class="arr" down />
             </a>
           </li>
         ))}
       </ul>
       <div class="install__cmd">
-        <h3 class="t-m">Или одной командой</h3>
-        <p class="muted t-s measure">Команда скачает последнюю версию, сверит её со списком файлов релиза и поставит V2pn без прав администратора. Если на компьютере есть v2rayN, V2pn заберёт его серверы.</p>
-        <p class="label">Windows, в Терминале (<kbd>Win</kbd>+<kbd>X</kbd> → Терминал)</p>
-        <div class="cmd cmd--ps"><code id="cmd-win">{commands.win}</code><button class="copy" type="button" data-copy="cmd-win">Копировать</button></div>
-        <p class="label">macOS, в Терминале</p>
-        <div class="cmd"><code id="cmd-mac">{commands.mac}</code><button class="copy" type="button" data-copy="cmd-mac">Копировать</button></div>
-        <p class="t-s"><a class="link" href="/download/">Что делать после загрузки</a></p>
+        <h3 class="t-m">{h.commandTitle}</h3>
+        <p class="muted t-s measure">{h.commandText}</p>
+        <p class="label" set:html={h.commandWin} />
+        <div class="cmd cmd--ps"><code id="cmd-win">{commands.win}</code><button class="copy" type="button" data-copy="cmd-win" data-copied={d.client.copied} data-selected={d.client.selected}>{h.copy}</button></div>
+        <p class="label">{h.commandMac}</p>
+        <div class="cmd"><code id="cmd-mac">{commands.mac}</code><button class="copy" type="button" data-copy="cmd-mac" data-copied={d.client.copied} data-selected={d.client.selected}>{h.copy}</button></div>
+        <p class="t-s"><a class="link" href={linkTo(lang, '/download/')}>{h.afterDownload}</a></p>
       </div>
     </div>
   </section>
@@ -175,11 +169,11 @@ const first = presets[0];
   <!-- FAQ -->
   <section class="section faq" aria-labelledby="faq-h">
     <div class="wrap grid">
-      <h2 id="faq-h" class="t-l on-left">Вопросы</h2>
+      <h2 id="faq-h" class="t-l on-left">{h.faqTitle}</h2>
       <dl class="faq__list">
-        {faq.map((f) => (<div class="faq__item" data-reveal="up"><dt class="t-m">{f.q}</dt><dd class="muted">{f.a}</dd></div>))}
+        {h.faq.map((f) => (<div class="faq__item" data-reveal="up"><dt class="t-m">{f.q}</dt><dd class="muted">{f.a}</dd></div>))}
       </dl>
-      <p class="faq__more"><a class="btn btn--ghost" href="/docs/">Вся документация<Arrow class="btn__arr" /></a></p>
+      <p class="faq__more"><a class="btn btn--ghost" href={linkTo(lang, '/docs/')}>{h.faqMore}<Arrow class="btn__arr" /></a></p>
     </div>
   </section>
 </Base>

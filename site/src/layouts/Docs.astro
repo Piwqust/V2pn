@@ -1,9 +1,11 @@
 ---
 // The documentation and the provider guide: Paper, the sections on the left road, the article on the stem, its
-// contents on the right road.
+// contents on the right road. In the language of the page: the list comes from src/docs/<language>/.
 import { getCollection } from 'astro:content';
 import Base from './Base.astro';
 import Arrow from '../components/Arrow.astro';
+import { techArticle, breadcrumbs } from '../data/seo';
+import { t, localePath, splitLang, type Lang } from '../i18n';
 import '../styles/prose.css';
 
 interface Heading { depth: number; slug: string; text: string }
@@ -11,38 +13,50 @@ interface Props {
   title: string;
   description: string;
   headings?: Heading[];
-  lang?: 'ru' | 'en';
+  lang?: Lang;
   kicker?: string;
-  updated?: string;
+  /** Structured data: a TechArticle and a trail of breadcrumbs for the page. */
+  article?: boolean;
 }
-const { title, description, headings = [], lang = 'ru', kicker = 'Документация' } = Astro.props;
-const docs = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order);
+const { title, description, headings = [], lang = 'ru', kicker, article = true } = Astro.props;
+const d = t(lang);
+const x = d.docs;
+const docs = (await getCollection('docs'))
+  .filter((e) => e.id.startsWith(`${lang}/`))
+  .sort((a, b) => a.data.order - b.data.order)
+  .map((e) => ({ slug: e.id.split('/')[1], title: e.data.title }));
 const here = Astro.url.pathname;
-const index = docs.findIndex((d) => `/docs/${d.id}/` === here);
+const docsHome = localePath(lang, '/docs/');
+const docHref = (slug: string) => localePath(lang, `/docs/${slug}/`);
+const index = docs.findIndex((e) => docHref(e.slug) === here);
 const prev = index > 0 ? docs[index - 1] : null;
 const next = index >= 0 && index < docs.length - 1 ? docs[index + 1] : null;
 const toc = headings.filter((h) => h.depth === 2);
-const en = lang === 'en';
+const guideRu = '/providers/guide/';
+const guideEn = '/providers/guide/en/';
+const trail: [string, string][] = [[d.nav.home, localePath(lang, '/')], [x.breadcrumbDocs, docsHome]];
+if (here !== docsHome) trail.push([title, here]);
+const jsonLd = article ? [breadcrumbs(trail), techArticle({ lang, title, description, path: here })] : null;
 ---
-<Base title={title} description={description} ground="paper" footer="compact" lang={lang}>
+<Base title={title} description={description} ground="paper" footer="compact" lang={lang} jsonLd={jsonLd} type="article">
   <div class="wrap docs">
-    <nav class="docs__nav" aria-label={en ? 'Documentation' : 'Документация'}>
-      <p class="docs__group">{en ? 'For people (in Russian)' : 'Пользователям'}</p>
-      <ul role="list" lang="ru">
-        <li><a class="docs__link" href="/docs/" aria-current={here === '/docs/' ? 'page' : undefined}>Обзор</a></li>
-        {docs.map((d) => <li><a class="docs__link" href={`/docs/${d.id}/`} aria-current={here === `/docs/${d.id}/` ? 'page' : undefined}>{d.data.title}</a></li>)}
-      </ul>
-      <p class="docs__group">{en ? 'For providers' : 'Провайдерам'}</p>
+    <nav class="docs__nav" aria-label={x.kicker}>
+      <p class="docs__group">{x.forPeople}</p>
       <ul role="list">
-        <li><a class="docs__link" href="/providers/guide/" aria-current={here === '/providers/guide/' ? 'page' : undefined} lang="ru">Руководство</a></li>
-        <li><a class="docs__link" href="/providers/guide/en/" aria-current={here === '/providers/guide/en/' ? 'page' : undefined} lang="en">Guide in English</a></li>
-        <li><a class="docs__link" href="/providers/guide/partner.schema.json" data-astro-reload>partner.schema.json</a></li>
+        <li><a class="docs__link" href={docsHome} aria-current={here === docsHome ? 'page' : undefined}>{x.overview}</a></li>
+        {docs.map((e) => <li><a class="docs__link" href={docHref(e.slug)} aria-current={here === docHref(e.slug) ? 'page' : undefined}>{e.title}</a></li>)}
+      </ul>
+      <p class="docs__group">{x.forProviders}</p>
+      <ul role="list">
+        <li><a class="docs__link" href={guideRu} aria-current={here === guideRu ? 'page' : undefined} lang="ru">{x.guideRu}</a></li>
+        <li><a class="docs__link" href={guideEn} aria-current={here === guideEn ? 'page' : undefined} lang="en">{x.guideEn}</a></li>
+        <li><a class="docs__link" href="/providers/guide/partner.schema.json" data-astro-reload>{x.schema}</a></li>
       </ul>
     </nav>
 
     <article class="docs__article">
       <header class="docs__head">
-        <p class="label">{kicker}</p>
+        <p class="label">{kicker ?? x.kicker}</p>
         <h1 class="t-xl">{title}</h1>
         <p class="docs__desc">{description}</p>
       </header>
@@ -50,16 +64,16 @@ const en = lang === 'en';
         <slot />
       </div>
       {(prev || next) && (
-        <nav class="docs__pager" aria-label="Соседние страницы" lang="ru">
-          {prev ? <a class="row-link docs__pg" href={`/docs/${prev.id}/`}><span class="label">Назад</span><span class="t-m">{prev.data.title}</span></a> : <span></span>}
-          {next && <a class="row-link docs__pg docs__pg--next" href={`/docs/${next.id}/`}><span class="label">Дальше</span><span class="t-m">{next.data.title}</span><Arrow /></a>}
+        <nav class="docs__pager" aria-label={x.pager}>
+          {prev ? <a class="row-link docs__pg" href={docHref(prev.slug)}><span class="label">{x.prev}</span><span class="t-m">{prev.title}</span></a> : <span></span>}
+          {next && <a class="row-link docs__pg docs__pg--next" href={docHref(next.slug)}><span class="label">{x.next}</span><span class="t-m">{next.title}</span><Arrow /></a>}
         </nav>
       )}
     </article>
 
     {toc.length > 1 && (
-      <aside class="docs__toc" aria-label={en ? 'On this page' : 'На этой странице'}>
-        <p class="docs__group">{en ? 'On this page' : 'На этой странице'}</p>
+      <aside class="docs__toc" aria-label={x.onThisPage}>
+        <p class="docs__group">{x.onThisPage}</p>
         <ul role="list">{toc.map((h) => <li><a class="docs__toc-link" href={`#${h.slug}`}>{h.text}</a></li>)}</ul>
       </aside>
     )}

@@ -1,0 +1,15 @@
+---
+import { getCollection } from 'astro:content';
+import DocPage from '../../../views/DocPage.astro';
+import { defaultLang, locales } from '../../../i18n/locales';
+
+export async function getStaticPaths() {
+  const docs = await getCollection('docs');
+  return docs.map((entry) => {
+    const [lang, slug] = entry.id.split('/');
+    return { params: { lang: lang === defaultLang ? undefined : lang, slug }, props: { lang, entry } };
+  });
+}
+const { lang, entry } = Astro.props;
+---
+<DocPage lang={lang} entry={entry} />

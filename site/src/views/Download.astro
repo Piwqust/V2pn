@@ -1,89 +1,79 @@
 ---
 import { Picture } from 'astro:assets';
-import Base from '../../layouts/Base.astro';
-import Arrow from '../../components/Arrow.astro';
-import { site, downloads, commands, shots, links } from '../../data/site';
-import welcome from '../../assets/shots/welcome-dialog.png';
-import importShot from '../../assets/shots/import-dialog.png';
-import ready from '../../assets/shots/ru/connect-crop.png';
-import windowRu from '../../assets/shots/ru/disconnected.png';
+import Base from '../layouts/Base.astro';
+import Arrow from '../components/Arrow.astro';
+import { site, downloads, commands, links } from '../data/site';
+import { softwareApplication, breadcrumbs } from '../data/seo';
+import { t, rich, fmt, linkTo, localePath, type Lang } from '../i18n';
+import welcome from '../assets/shots/welcome-dialog.png';
+import importShot from '../assets/shots/import-dialog.png';
+import readyRu from '../assets/shots/ru/connect-crop.png';
+import readyEn from '../assets/shots/ready.png';
+import windowRu from '../assets/shots/ru/disconnected.png';
+import windowEn from '../assets/shots/connected.png';
 
-const steps = [
-  {
-    title: 'Откройте V2pn',
-    text: [
-      'Windows: запустите скачанный установщик и нажмите «Установить». Если Windows скажет, что защитила компьютер, нажмите «Подробнее», затем «Выполнить в любом случае». Права администратора не нужны.',
-      'Mac: откройте DMG и перетащите V2pn в «Программы». В первый раз разрешите запуск: «Системные настройки», «Конфиденциальность и безопасность», «Всё равно открыть».',
-      'На первом экране выберите язык.',
-    ],
-    img: welcome, alt: shots.welcome.alt,
-  },
-  {
-    title: 'Добавьте ссылку',
-    text: [
-      'Скопируйте ссылку на подписку у провайдера или ссылку на сервер вида vless://… На шаге «Ваши серверы» нажмите «Вставить ссылку» или добавьте подписку.',
-      'Есть кнопка «Подключить в V2pn» в боте провайдера? Нажмите её: V2pn добавит подписку сам. А если на компьютере были v2rayN, Hiddify или Clash, V2pn предложит перенести серверы оттуда.',
-    ],
-    img: importShot, alt: shots.import.alt,
-  },
-  {
-    title: 'Нажмите «Подключиться»',
-    text: [
-      'На том же шаге V2pn покажет выбранный сервер, режим и маршрут. Нажмите «Подключиться»: «Прокси подключён» или «VPN подключён» появится после проверки соединения.',
-    ],
-    img: ready, alt: 'Окно V2pn перед подключением: «Не защищено», Германия, Франкфурт, оранжевая кнопка «Подключиться», под ней режим «Прокси» и маршрут «Всё через VPN»',
-  },
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const d = t(lang);
+const p = d.download;
+const dlText = JSON.stringify({ label: d.client.dlLabel, detail: d.client.dlDetail });
+const images = [welcome, importShot, lang === 'ru' ? readyRu : readyEn];
+const steps = p.steps.map((s, i) => ({ ...s, img: images[i] }));
+const hero = lang === 'ru' ? windowRu : windowEn;
+const jsonLd = [
+  softwareApplication(lang),
+  breadcrumbs([[d.nav.home, localePath(lang, '/')], [p.h1, localePath(lang, '/download/')]]),
 ];
 ---
-<Base title="Скачать для Windows и macOS" description="Скачать V2pn для Windows 10 и 11 и macOS 13.6+, бесплатно. Нужна своя подписка или ссылка на сервер от провайдера.">
+<Base title={p.title} description={p.description} lang={lang} jsonLd={jsonLd} imageAlt={p.altWindow}>
   <section class="dl-hero" aria-labelledby="dl-h">
     <div class="wrap grid">
       <div class="dl-hero__text">
-        <h1 id="dl-h" class="t-mega dl-hero__title" data-split="lines" data-intro>Скачать V2pn</h1>
-        <p class="lead">Клиент для Windows и macOS. Для подключения понадобится своя подписка или ссылка на сервер от провайдера: V2pn серверы не продаёт.</p>
+        <h1 id="dl-h" class="t-mega dl-hero__title" data-split="lines" data-intro>{p.h1}</h1>
+        <p class="lead">{p.lead}</p>
       <div class="dl-pick">
-        <a class="btn btn--lg" href="#files" data-dl-primary><span data-dl-label>Выбрать файл</span><Arrow class="btn__arr" down /></a>
-        <p class="t-s muted"><span data-dl-detail>Windows 10 и 11, macOS 13.6 и новее</span>{site.version && <> · версия <span class="tnum">{site.version}</span></>}</p>
-        <p class="dl-phone t-s">Вы на телефоне. V2pn работает на компьютерах с Windows и macOS: откройте эту страницу там.</p>
+        <a class="btn btn--lg" href="#files" data-dl-primary data-dl-text={dlText}><span data-dl-label>{p.pick}</span><Arrow class="btn__arr" down /></a>
+        <p class="t-s muted"><span data-dl-detail>{p.detail}</span>{site.version && <> · {fmt(p.version, { v: site.version })}</>}</p>
+        <p class="dl-phone t-s">{p.phone}</p>
       </div>
       </div>
       <figure class="shot dl-hero__shot" data-reveal="branch" data-intro data-delay="0.15">
-        <Picture src={windowRu} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280, 1618]} sizes="(max-width: 767px) 92vw, 50vw" alt="Окно V2pn на русском до подключения: «Не защищено», Германия, Франкфурт, кнопка «Подключиться», режим и маршрут, карта Европы и список недавних серверов" />
+        <Picture src={hero} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280, 1618]} sizes="(max-width: 767px) 92vw, 50vw" alt={p.altWindow} />
       </figure>
     </div>
   </section>
 
   <section class="section section--tight" id="files" aria-labelledby="files-h">
     <div class="wrap grid">
-      <h2 id="files-h" class="label on-left files-label">Все файлы</h2>
+      <h2 id="files-h" class="label on-left files-label">{p.filesLabel}</h2>
       <ul class="files" role="list">
-        {downloads.map((d) => (
+        {downloads.map((f) => (
           <li>
-            <a class="row-link files__row" href={d.href} data-dl={d.key}>
-              <span class="files__title t-m">{d.title}</span>
-              <span class="files__detail muted t-s">{d.detail}</span>
-              <span class="files__file mono muted">{d.file}</span>
-              <span class="files__yours t-xs">для этого компьютера</span>
+            <a class="row-link files__row" href={f.href} data-dl={f.key}>
+              <span class="files__title t-m">{d.downloads[f.key].title}</span>
+              <span class="files__detail muted t-s">{d.downloads[f.key].detail}</span>
+              <span class="files__file mono muted">{f.file}</span>
+              <span class="files__yours t-xs">{d.downloads.yours}</span>
               <Arrow class="arr" down />
             </a>
           </li>
         ))}
       </ul>
       <div class="cmds">
-        <h3 class="t-m">Одной командой, без окна SmartScreen</h3>
-        <p class="muted t-s measure">Скачает последнюю версию, сверит её со списком файлов релиза, поставит V2pn без прав администратора и откроет. Если на компьютере есть v2rayN, V2pn заберёт его серверы и настройки.</p>
-        <p class="label">Windows: Терминал (<kbd>Win</kbd>+<kbd>X</kbd>, «Терминал»)</p>
-        <div class="cmd cmd--ps"><code id="cmd-win">{commands.win}</code><button class="copy" type="button" data-copy="cmd-win">Копировать</button></div>
-        <p class="label">macOS: «Программы», «Утилиты», «Терминал»</p>
-        <div class="cmd"><code id="cmd-mac">{commands.mac}</code><button class="copy" type="button" data-copy="cmd-mac">Копировать</button></div>
-        <p class="muted t-s measure">Нужна папка без установки? Портативный ZIP для Windows: <a href="/r/windows-x64-zip">x64</a> · <a href="/r/windows-arm64-zip">ARM64</a>. Распакуйте его не в Program Files и запустите V2pn.exe.</p>
+        <h3 class="t-m">{p.commandsTitle}</h3>
+        <p class="muted t-s measure">{p.commandsText}</p>
+        <p class="label" set:html={p.commandWin} />
+        <div class="cmd cmd--ps"><code id="cmd-win">{commands.win}</code><button class="copy" type="button" data-copy="cmd-win" data-copied={d.client.copied} data-selected={d.client.selected}>{d.home.copy}</button></div>
+        <p class="label">{p.commandMac}</p>
+        <div class="cmd"><code id="cmd-mac">{commands.mac}</code><button class="copy" type="button" data-copy="cmd-mac" data-copied={d.client.copied} data-selected={d.client.selected}>{d.home.copy}</button></div>
+        <p class="muted t-s measure" set:html={p.portable} />
       </div>
     </div>
   </section>
 
   <section class="section steps" aria-labelledby="steps-h" data-ground="paper">
     <div class="wrap">
-      <h2 id="steps-h" class="t-xl" data-split="lines">После загрузки</h2>
+      <h2 id="steps-h" class="t-xl" data-split="lines">{p.stepsTitle}</h2>
       <ol class="steps__list" role="list">
         {steps.map((s, i) => (
           <li class="step" data-reveal="up" data-delay={String(i * 0.08)}>
@@ -92,20 +82,20 @@ const steps = [
             </figure>
             <span class="step__n tnum" aria-hidden="true">{i + 1}</span>
             <h3 class="t-m">{s.title}</h3>
-            {s.text.map((t) => <p class="muted t-s">{t}</p>)}
+            {s.text.map((x) => <p class="muted t-s">{x}</p>)}
           </li>
         ))}
       </ol>
-      <p class="steps__more t-s">Подробно: <a class="link" href="/docs/install/">установка</a>, <a class="link" href="/docs/start/">первое подключение</a>, <a class="link" href="/docs/move/">переезд с других программ</a>. Первые два скриншота на английском: так окно выглядит до выбора языка.</p>
+      <p class="steps__more t-s"><Fragment set:html={rich(lang, p.stepsMore)} /> {lang === 'ru' && p.stepsNote}</p>
     </div>
   </section>
 
   <section class="section section--tight trust" aria-labelledby="trust-h">
     <div class="wrap grid">
-      <h2 id="trust-h" class="label on-left">Откуда файлы</h2>
+      <h2 id="trust-h" class="label on-left">{p.trustTitle}</h2>
       <div class="trust__text">
-        <p class="t-m">Файлы берутся из релизов на GitHub. Каждый релиз подписан ключом, открытая часть которого встроена в V2pn: изменённый или недокачанный пакет он не поставит, откуда бы его ни скачали.</p>
-        <p class="t-s"><a class="link" href={links.releases} rel="noopener">Все версии на GitHub</a> · <a class="link" href={links.changelog} rel="noopener">Что нового</a></p>
+        <p class="t-m">{p.trustText}</p>
+        <p class="t-s"><a class="link" href={links.releases} rel="noopener">{p.allVersions}</a> · <a class="link" href={links.changelog} rel="noopener">{p.changelog}</a></p>
       </div>
     </div>
   </section>

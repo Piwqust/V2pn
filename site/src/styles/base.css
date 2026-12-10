@@ -299,20 +299,6 @@ html.menu-open { overflow: hidden; }
 .ftr__legal a { display: inline-block; padding-block: 0.4rem; }
 .ftr__legal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; margin-top: calc(var(--u) * 3); font-size: var(--t-xs); color: var(--c-muted); }
 
-/* ---------------------------------------------------------------- the glass pane (page transitions) */
-
-#curtain { position: fixed; inset: 0; z-index: var(--z-curtain); pointer-events: none; visibility: hidden; overflow: hidden; }
-.curtain__panel {
-  position: absolute; inset: 0;
-  background:
-    repeating-linear-gradient(90deg,
-      rgb(255 255 255 / 0.16) 0, rgb(255 255 255 / 0.05) 3px, rgb(0 0 0 / 0) 50%, rgb(0 0 0 / 0.2) 86%, rgb(0 0 0 / 0.42) calc(var(--rib) - 1px), rgb(255 255 255 / 0.1) var(--rib)),
-    rgb(11 11 13 / 0.78);
-  --rib: 34px;
-  backdrop-filter: blur(16px) saturate(1.15);
-}
-.curtain__mark { position: absolute; left: 50%; top: 50%; width: 4.5rem; translate: -50% -50%; fill: var(--signal); }
-
 /* ---------------------------------------------------------------- code and copy */
 
 .cmd {

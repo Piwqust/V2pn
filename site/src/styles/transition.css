@@ -1,0 +1,39 @@
+/* The page change: the browser's own view transition (Astro's ClientRouter starts one per navigation), so it runs
+   on the compositor and never waits for a script. The new page arrives through ribs of glass: 36 px ribs open from
+   their left edge while a soft front sweeps the screen, left to right going forward and right to left going back
+   (the brand's ribbed glass, chapter 05 of the brand book). The old page goes out of focus and fades behind it, so
+   the gaps between the ribs are frosted, never a hard line of the other page.
+
+   0.55 s, and it starts the moment the next page is in: nothing covers the screen, and the new page's own motion
+   begins while the glass is still opening. Reduced motion: Astro turns every view-transition animation off, and the
+   mask below is only set when motion is allowed. Browsers without view transitions swap at once (fallback="swap").
+
+   The registered properties rest at their open values, so a mask with no animation shows the whole new page. */
+
+@property --rib-open { syntax: '<length>'; inherits: false; initial-value: 36px; }
+@property --sweep { syntax: '<percentage>'; inherits: false; initial-value: 130%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) { mix-blend-mode: normal; }
+
+  ::view-transition-old(root) { animation: v2-old 0.5s cubic-bezier(0.4, 0, 0.6, 1) both; }
+
+  ::view-transition-new(root) {
+    animation: v2-ribs 0.55s cubic-bezier(0.45, 0, 0.2, 1) both;
+    mask-image:
+      repeating-linear-gradient(90deg, #000 0, #000 var(--rib-open), transparent var(--rib-open), transparent 36px),
+      linear-gradient(90deg, #000 calc(var(--sweep) - 30%), transparent var(--sweep));
+    mask-composite: intersect;
+    -webkit-mask-composite: source-in;
+  }
+
+  html[data-astro-transition='back']::view-transition-new(root) {
+    mask-image:
+      repeating-linear-gradient(270deg, #000 0, #000 var(--rib-open), transparent var(--rib-open), transparent 36px),
+      linear-gradient(270deg, #000 calc(var(--sweep) - 30%), transparent var(--sweep));
+  }
+
+  @keyframes v2-old { to { opacity: 0; filter: blur(10px); } }
+  @keyframes v2-ribs { from { --rib-open: 0px; --sweep: 0%; } }
+}

@@ -1,37 +1,12 @@
 // Global motion for the marketing pages: runs once on the client, before the first page initializes.
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ease, onPage, onScroll, setTransition, isMobile } from '../engine';
-import { navDirection } from '../engine/astro';
+import { ease, onPage, onScroll, isMobile } from '../engine';
 import { fork } from './fork';
-import { initCopy, initDownloads, initMenu } from './ui';
+import { initCopy, initDownloads, initLang, initMenu } from './ui';
 import { markNav } from '../app/api.js';
 
 gsap.registerPlugin(ScrollTrigger);
-
-/** The one long move: a pane of ribbed glass slides across, left to right forward and right to left back. */
-function glassTransition() {
-  setTransition({
-    leave: (c) => {
-      const panel = c.querySelector<HTMLElement>('.curtain__panel');
-      const markEl = c.querySelector<SVGElement>('.curtain__mark');
-      const from = navDirection() === 'back' ? 100 : -100;
-      return gsap.timeline()
-        .set(c, { autoAlpha: 1 })
-        .fromTo(panel, { xPercent: from }, { xPercent: 0, duration: 0.72, ease: ease.inOut })
-        .fromTo(markEl, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.4, ease: ease.out }, '-=0.25');
-    },
-    enter: (c) => {
-      const panel = c.querySelector<HTMLElement>('.curtain__panel');
-      const markEl = c.querySelector<SVGElement>('.curtain__mark');
-      const to = navDirection() === 'back' ? -100 : 100;
-      return gsap.timeline()
-        .to(markEl, { autoAlpha: 0, y: -24, duration: 0.25, ease: ease.exit })
-        .to(panel, { xPercent: to, duration: 0.78, ease: ease.inOut }, 0.05)
-        .set(c, { autoAlpha: 0 });
-    },
-  });
-}
 
 /** The header steps aside while reading down and returns on the way up; it gets a ground once off the top. */
 function header() {
@@ -97,7 +72,6 @@ function tocSpy() {
 }
 
 export function setupMotion() {
-  glassTransition();
   header();
   fork();
   windowNarrative();
@@ -106,7 +80,8 @@ export function setupMotion() {
     const a = initMenu(() => document.documentElement.classList.remove('hdr-away'));
     const b = initCopy();
     const c = initDownloads();
+    const d = initLang();
     markNav('/');
-    return () => { a(); b(); c(); };
+    return () => { a(); b(); c(); d(); };
   });
 }

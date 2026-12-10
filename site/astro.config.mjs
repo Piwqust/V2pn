@@ -5,7 +5,8 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import { guideLinks } from './src/content/guide-links.mjs';
 
-const PRIVATE = ['/providers/login/', '/providers/cabinet/', '/admin/', '/404'];
+// Pages the sitemap leaves out: the provider tools and the 404 page of every language.
+const PRIVATE = [/^\/providers\/(login|cabinet)\//, /^\/admin\//, /\/404\/?$/];
 
 export default defineConfig({
   site: 'https://v2pn.angleford.co',
@@ -13,7 +14,13 @@ export default defineConfig({
   outDir: './dist',
   trailingSlash: 'always',
   build: { format: 'directory', inlineStylesheets: 'never', assets: '_astro' },
-  integrations: [sitemap({ filter: (page) => !PRIVATE.some((p) => new URL(page).pathname.startsWith(p)) })],
+  integrations: [
+    sitemap({
+      filter: (page) => !PRIVATE.some((re) => re.test(new URL(page).pathname)),
+      // Every page that exists in several languages lists the others as alternates (xhtml:link) in the sitemap.
+      i18n: { defaultLocale: 'ru', locales: { ru: 'ru', en: 'en', zh: 'zh-Hans', fr: 'fr', id: 'id' } },
+    }),
+  ],
   prefetch: { prefetchAll: false, defaultStrategy: 'hover' },
   markdown: { syntaxHighlight: false, rehypePlugins: [guideLinks] },
   devToolbar: { enabled: false },

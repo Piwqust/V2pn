@@ -1,24 +1,31 @@
 ---
 import { getCollection } from 'astro:content';
-import Docs from '../../layouts/Docs.astro';
-import Arrow from '../../components/Arrow.astro';
-const docs = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order);
+import Docs from '../layouts/Docs.astro';
+import Arrow from '../components/Arrow.astro';
+import { t, localePath, linkTo, type Lang } from '../i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const x = t(lang).docs;
+const docs = (await getCollection('docs'))
+  .filter((e) => e.id.startsWith(`${lang}/`))
+  .sort((a, b) => a.data.order - b.data.order);
 ---
-<Docs title="Документация" description="Как поставить V2pn, подключиться, выбрать режим и маршрут, перенести серверы из другой программы и что делать, если что-то не так.">
+<Docs title={x.title} description={x.description} lang={lang}>
   <ul class="doc-index" role="list">
-    {docs.map((d) => (
+    {docs.map((e) => (
       <li>
-        <a class="row-link doc-index__row" href={`/docs/${d.id}/`}>
-          <span class="doc-index__t t-m">{d.data.title}</span>
-          <span class="doc-index__d muted t-s">{d.data.description}</span>
+        <a class="row-link doc-index__row" href={localePath(lang, `/docs/${e.id.split('/')[1]}/`)}>
+          <span class="doc-index__t t-m">{e.data.title}</span>
+          <span class="doc-index__d muted t-s">{e.data.description}</span>
           <Arrow />
         </a>
       </li>
     ))}
     <li>
-      <a class="row-link doc-index__row" href="/providers/guide/">
-        <span class="doc-index__t t-m">Руководство провайдера</span>
-        <span class="doc-index__d muted t-s">Заголовки подписки, своя вкладка, кнопка для бота, вход по коду и особые права. Есть на английском.</span>
+      <a class="row-link doc-index__row" href={lang === 'ru' ? '/providers/guide/' : '/providers/guide/en/'}>
+        <span class="doc-index__t t-m">{x.guideRow}</span>
+        <span class="doc-index__d muted t-s">{x.guideRowText}</span>
         <Arrow />
       </a>
     </li>

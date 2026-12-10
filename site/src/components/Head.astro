@@ -1,34 +1,88 @@
 ---
-// <head> lines every page shares: title, description, canonical, Open Graph, fonts, the flags script.
+// <head> lines every page shares: title, description, canonical, the other languages of the page (hreflang), Open
+// Graph, Twitter, fonts, the flags script, structured data.
 import { site } from '../data/site';
-interface Props { title?: string; description?: string; image?: string; ground?: 'tunnel' | 'paper'; noindex?: boolean; jsonLd?: object | null; lang?: 'ru' | 'en' }
-const { title, description = site.description, image = '/share.png', ground = 'tunnel', noindex = false, jsonLd = null, lang = 'ru' } = Astro.props;
-const fullTitle = title ? `${title} · V2pn` : `V2pn · ${site.tagline}`;
-const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).href;
-const ogImage = new URL(image, Astro.site ?? site.url).href;
+import { t, langInfo, pageLangs, routeIn, splitLang, defaultLang, fallbackLang, type Lang } from '../i18n';
+
+interface Props {
+  title?: string;
+  /** The title as it is, without the " · V2pn" tail (the home page). */
+  rawTitle?: boolean;
+  description?: string;
+  image?: string;
+  imageAlt?: string;
+  ground?: 'tunnel' | 'paper';
+  noindex?: boolean;
+  jsonLd?: object | object[] | null;
+  lang?: Lang;
+  type?: 'website' | 'article';
+}
+const { title, rawTitle = false, description, image = '/share.png', imageAlt, ground = 'tunnel', noindex = false, jsonLd = null, lang = 'ru', type = 'website' } = Astro.props;
+const d = t(lang);
+const desc = description ?? d.site.description;
+const fullTitle = rawTitle && title ? title : title ? `${title} · V2pn` : `V2pn · ${d.site.tagline}`;
+const origin = Astro.site ?? new URL(site.url);
+const canonical = new URL(Astro.url.pathname, origin).href;
+const ogImage = new URL(image, origin).href;
+const { route } = splitLang(Astro.url.pathname);
+
+// Every language the page is written in, each pointing at the others and at itself (a page without such a pair is
+// ignored by search engines), plus the page for visitors none of them fits.
+const alternates = noindex
+  ? []
+  : pageLangs(route).flatMap((l) => {
+      const path = routeIn(l, route);
+      return path ? [{ lang: l, href: new URL(path, origin).href }] : [];
+    });
+const xDefaultPath = routeIn(fallbackLang, route) ?? routeIn(defaultLang, route);
+const others = alternates.filter((a) => a.lang !== lang);
+const schemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+// Search consoles ask for a meta tag once: set the token in the build's environment (see site/README.md).
+const googleToken = import.meta.env.GOOGLE_SITE_VERIFICATION;
+const yandexToken = import.meta.env.YANDEX_VERIFICATION;
+const bingToken = import.meta.env.BING_SITE_VERIFICATION;
 ---
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>{fullTitle}</title>
-<meta name="description" content={description} />
+<meta name="description" content={desc} />
 <link rel="canonical" href={canonical} />
 {noindex && <meta name="robots" content="noindex" />}
+{!noindex && <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />}
+{alternates.map((a) => <link rel="alternate" hreflang={langInfo[a.lang].hreflang} href={a.href} />)}
+{xDefaultPath && alternates.length > 1 && <link rel="alternate" hreflang="x-default" href={new URL(xDefaultPath, origin).href} />}
 <meta name="theme-color" content={ground === 'paper' ? '#F2F0EC' : '#0B0B0D'} />
+<meta name="application-name" content="V2pn" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="icon" href="/favicon.png" type="image/png" sizes="192x192" />
 <link rel="apple-touch-icon" href="/favicon.png" />
 <link rel="sitemap" href="/sitemap-index.xml" />
-<meta property="og:type" content="website" />
+{googleToken && <meta name="google-site-verification" content={googleToken} />}
+{yandexToken && <meta name="yandex-verification" content={yandexToken} />}
+{bingToken && <meta name="msvalidate.01" content={bingToken} />}
+<meta property="og:type" content={type} />
 <meta property="og:site_name" content="V2pn" />
-<meta property="og:locale" content={lang === 'en' ? 'en_US' : 'ru_RU'} />
+<meta property="og:locale" content={langInfo[lang].og} />
+{others.map((a) => <meta property="og:locale:alternate" content={langInfo[a.lang].og} />)}
 <meta property="og:title" content={fullTitle} />
-<meta property="og:description" content={description} />
+<meta property="og:description" content={desc} />
 <meta property="og:url" content={canonical} />
 <meta property="og:image" content={ogImage} />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={imageAlt ?? `V2pn: ${d.site.tagline}`} />
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="preload" href="/assets/fonts/inter-tight-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="preload" href="/assets/fonts/inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
-{jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+<meta name="twitter:title" content={fullTitle} />
+<meta name="twitter:description" content={desc} />
+<meta name="twitter:image" content={ogImage} />
+{lang === 'ru'
+  ? <>
+      <link rel="preload" href="/assets/fonts/inter-tight-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
+      <link rel="preload" href="/assets/fonts/inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
+    </>
+  : <>
+      <link rel="preload" href="/assets/fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin />
+      <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    </>}
+{schemas.map((s) => <script type="application/ld+json" set:html={JSON.stringify(s).replace(/</g, '\\u003c')} />)}
 <script src="/assets/head.js" is:inline></script>

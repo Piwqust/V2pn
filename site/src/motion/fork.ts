@@ -7,7 +7,7 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { onPage, prefersReducedMotion, isTouch } from '../engine';
-import { direct, presets, traffic, type PresetId } from '../data/routes';
+import { direct, traffic, type PresetId } from '../data/routes';
 import { ribbed } from './glass';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -290,8 +290,8 @@ export function fork() {
         b.tabIndex = on ? 0 : -1;
       });
       if (focus) btn.focus();
-      const p = presets.find((x) => x.id === id);
-      if (hint && p) hint.textContent = p.hint;
+      // The hint is the page's own text, in its language, carried by the button.
+      if (hint && btn.dataset.hint) hint.textContent = btn.dataset.hint;
       reroute(id);
     }
     const onClick = (e: Event) => {

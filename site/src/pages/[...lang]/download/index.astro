@@ -1,0 +1,7 @@
+---
+import Download from '../../../views/Download.astro';
+import { langPaths } from '../../../i18n/paths';
+export const getStaticPaths = () => langPaths();
+const { lang } = Astro.props;
+---
+<Download lang={lang} />

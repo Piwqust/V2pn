@@ -1,32 +1,18 @@
 ---
 import { Picture } from 'astro:assets';
-import Base from '../../layouts/Base.astro';
-import Arrow from '../../components/Arrow.astro';
-import { shots } from '../../data/site';
-import accent from '../../assets/shots/configra-accent-light.webp';
-import scene from '../../assets/shots/configra-scene-dark.webp';
+import Base from '../layouts/Base.astro';
+import Arrow from '../components/Arrow.astro';
+import { breadcrumbs, faqPage } from '../data/seo';
+import { t, localePath, type Lang } from '../i18n';
+import { providersRu, providersEn } from '../i18n/providers';
+import accent from '../assets/shots/configra-accent-light.webp';
+import scene from '../assets/shots/configra-scene-dark.webp';
 
-const levels = [
-  { name: 'Подписка как есть', what: 'Ничего', text: 'Ссылка работает сразу. Название, трафик, срок и «Поддержка» V2pn берёт из заголовков, которые вы уже отдаёте Happ и Hiddify. Вкладки нет: это обычная подписка.' },
-  { name: 'Своя вкладка', what: 'Одна форма', text: 'Логотип, цвета, фон, своя страница и кнопка «Подключить в V2pn» для бота. Вкладка публикуется после подтверждения домена.' },
-  { name: 'Особые права', what: 'После модератора', text: 'Вход по коду из бота, свои кнопки, скрытые адреса серверов и свои правила маршрутизации. Пока модератор смотрит, остальное уже работает.' },
-];
-const way = [
-  { t: 'Логин и пароль', d: 'Любые. Почта и Telegram не нужны.' },
-  { t: 'Одна форма', d: 'Название, ссылка на подписку, логотип и цвета. Рядом живое окно V2pn в светлой и тёмной теме.' },
-  { t: '«Опубликовать»', d: 'Сервер V2pn проверит ссылку и определит домен. Подтвердите, что домен ваш, с помощью записи в DNS или файла на сайте.' },
-  { t: 'Кнопка в боте', d: 'Одна ссылка для всех ваших людей: бот добавляет в её конец подписку человека.' },
-  { t: 'Особые права', d: 'Если нужны. Ждут модератора, решение видно в форме.' },
-];
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const p = lang === 'ru' ? providersRu : providersEn;
+const guide = lang === 'ru' ? '/providers/guide/' : '/providers/guide/en/';
 const headers = ['profile-title', 'subscription-userinfo', 'profile-update-interval', 'support-url', 'profile-web-page-url', 'announce', 'sub-info-text', 'sub-expire', 'banner-text', 'subscription-autoconnect', 'subscriptions-sort-type', 'new-url'];
-const faq = [
-  { q: 'Сколько это стоит?', a: 'Нисколько: и V2pn, и вкладка бесплатны. Ваши люди платят только вам.' },
-  { q: 'Что уходит на сервер V2pn?', a: 'Ваша форма: название, оформление и ваша ссылка на подписку для проверки. Подписки ваших людей туда не попадают: в ссылке кнопки они стоят после #, а эту часть браузер не отправляет.' },
-  { q: 'Кто увидит мою вкладку?', a: 'Только люди, которые пришли от вас: по кнопке в боте или по коду из него. Кто вставил ссылку сам, получает обычную подписку.' },
-  { q: 'Что V2pn никогда не делает?', a: 'Не продаёт серверы, не собирает данные о людях и не показывает ваш бренд тем, кто пришёл не от вас.' },
-  { q: 'Можно поменять оформление потом?', a: 'Да, в любой момент на странице «Мой партнёр». Изменения уходят к людям сразу после «Сохранить».' },
-  { q: 'Что если я забуду пароль?', a: 'Напишите модератору V2pn: он сбросит пароль или снимет партнёра. Подписка останется работать как обычная.' },
-];
 const remnawave = `{
   "name": "V2pn",
   "conditions": [
@@ -40,31 +26,36 @@ const remnawave = `{
     { "key": "subscriptions-sort-type", "value": "ping" }
   ] }
 }`;
+const jsonLd = [
+  breadcrumbs([[t(lang).nav.home, localePath(lang, '/')], [p.kicker, localePath(lang, '/providers/')]]),
+  faqPage(p.faq),
+];
 ---
-<Base title="Провайдерам: своя вкладка в V2pn" description="Ваша VPN-подписка в V2pn со своей вкладкой: логотип, цвета, тариф и кнопка «Подключить в V2pn» для бота. Одна форма, бесплатно.">
+<Base title={p.title} description={p.description} lang={lang} jsonLd={jsonLd} imageAlt={p.altLight}>
   <section class="pv-hero" aria-labelledby="pv-h">
     <div class="wrap grid">
       <div class="pv-hero__text">
-        <p class="label">Провайдерам</p>
-        <h1 id="pv-h" class="t-xl" data-split="lines" data-intro>Ваша подписка в V2pn со своей вкладкой</h1>
-        <p class="lead">V2pn бесплатен, работает на Windows и macOS и открывает вашу ссылку как есть. Заполните одну форму, и у ваших людей появится вкладка с вашим логотипом и цветами.</p>
+        <p class="label">{p.kicker}</p>
+        <h1 id="pv-h" class="t-xl" data-split="lines" data-intro>{p.h1}</h1>
+        <p class="lead">{p.lead}</p>
         <div class="pv-hero__act">
-          <a class="btn btn--lg" href="/providers/login/" data-astro-reload>Создать партнёра<Arrow class="btn__arr" /></a>
-          <a class="btn btn--text" href="/providers/guide/"><span>Руководство провайдера</span></a>
+          <a class="btn btn--lg" href="/providers/login/" data-astro-reload>{p.create}<Arrow class="btn__arr" /></a>
+          <a class="btn btn--text" href={guide}><span>{p.guide}</span></a>
         </div>
+        {p.toolsNote && <p class="t-xs muted">{p.toolsNote}</p>}
       </div>
       <figure class="shot pv-hero__shot" data-reveal="branch" data-intro data-delay="0.2">
-        <Picture src={accent} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280]} sizes="(max-width: 767px) 92vw, 50vw" alt={shots.partnerAccent.alt} />
-        <figcaption>Вкладка Configra рядом с вкладкой V2pn, в заголовке окна.</figcaption>
+        <Picture src={accent} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280]} sizes="(max-width: 767px) 92vw, 50vw" alt={p.altLight} />
+        <figcaption>{p.heroCaption}</figcaption>
       </figure>
     </div>
   </section>
 
   <section class="section levels" aria-labelledby="levels-h">
     <div class="wrap grid">
-      <h2 id="levels-h" class="t-l on-left">Три уровня. Первый не требует ничего</h2>
+      <h2 id="levels-h" class="t-l on-left">{p.levelsTitle}</h2>
       <ol class="levels__list" role="list">
-        {levels.map((l, i) => (
+        {p.levels.map((l, i) => (
           <li class="levels__row" data-reveal="up">
             <span class="levels__n tnum" aria-hidden="true">{i + 1}</span>
             <h3 class="t-m">{l.name}</h3>
@@ -80,23 +71,21 @@ const remnawave = `{
   <section class="section hash" aria-labelledby="hash-h" data-ground="tunnel">
     <div class="wrap grid">
       <div class="hash__text">
-        <h2 id="hash-h" class="t-l" data-split="lines">Одна ссылка из вашего бота. Подписка идёт после #</h2>
-        <p class="muted measure" data-reveal="up">Бот добавляет личную подписку человека в конец вашей ссылки. Браузер не отправляет на сервер то, что стоит после #, поэтому сервер V2pn её не видит: она уходит прямо в V2pn на компьютере человека.</p>
+        <h2 id="hash-h" class="t-l" data-split="lines">{p.hashTitle}</h2>
+        <p class="muted measure" data-reveal="up">{p.hashText}</p>
       </div>
       <figure class="url" data-reveal="branch" aria-labelledby="url-cap">
         <div class="url__line mono" aria-hidden="true">
-          <span class="url__open">https://v2pn.angleford.co/p/ваш-id/</span><span class="url__hash">#sub=https://ваш-домен/s/AbC123xYz…</span>
+          <span class="url__open">https://v2pn.angleford.co/p/{p.yourId}/</span><span class="url__hash">#sub=https://{p.yourDomain}/s/AbC123xYz…</span>
         </div>
         <div class="url__legend t-xs">
-          <span><i class="url__k url__k--open"></i>Это видит сервер V2pn</span>
-          <span><i class="url__k url__k--hash"></i>Это остаётся в браузере и уходит в V2pn</span>
+          <span><i class="url__k url__k--open"></i>{p.legendServer}</span>
+          <span><i class="url__k url__k--hash"></i>{p.legendBrowser}</span>
         </div>
-        <figcaption id="url-cap" class="sr-only">Ссылка вида v2pn.angleford.co/p/ваш-id/#sub= и подписка человека. Часть до знака # видит сервер V2pn, часть после него остаётся в браузере.</figcaption>
+        <figcaption id="url-cap" class="sr-only">{p.urlCaption}</figcaption>
       </figure>
       <ol class="people" role="list">
-        <li data-reveal="up"><h3 class="t-m">Человек жмёт кнопку</h3><p class="muted t-s">«Подключить в V2pn» в боте или в личном кабинете ведёт на вашу страницу с его подпиской в ссылке.</p></li>
-        <li data-reveal="up" data-delay="0.08"><h3 class="t-m">V2pn уже стоит</h3><p class="muted t-s">Он открывается и добавляет подписку, а в заголовке окна появляется ваша вкладка.</p></li>
-        <li data-reveal="up" data-delay="0.16"><h3 class="t-m">V2pn ещё нет</h3><p class="muted t-s">Страница даёт скачать V2pn для его системы. После установки он жмёт ту же кнопку ещё раз.</p></li>
+        {p.people.map((x, i) => <li data-reveal="up" data-delay={String(i * 0.08)}><h3 class="t-m">{x.t}</h3><p class="muted t-s">{x.d}</p></li>)}
       </ol>
     </div>
   </section>
@@ -104,13 +93,13 @@ const remnawave = `{
   <section class="section panel" aria-labelledby="panel-h">
     <div class="wrap grid">
       <div class="panel__text">
-        <h2 id="panel-h" class="t-l" data-split="lines">Ваша панель уже готова</h2>
-        <p class="muted" data-reveal="up">V2pn читает заголовки, которые вы отдаёте Happ, Hiddify, INCY и v2RayTun: название, трафик и срок, баннер, напоминание о продлении, порядок серверов. Для Remnawave хватит одного правила ответа.</p>
-        <ul class="hdrs" role="list" data-reveal="up">{headers.map((h) => <li class="mono">{h}</li>)}</ul>
-        <p class="t-s"><a class="link" href="/providers/guide/#заголовки-подписки">Что делает каждый заголовок</a></p>
+        <h2 id="panel-h" class="t-l" data-split="lines">{p.panelTitle}</h2>
+        <p class="muted" data-reveal="up">{p.panelText}</p>
+        <ul class="hdrs" role="list" data-reveal="up">{headers.map((x) => <li class="mono">{x}</li>)}</ul>
+        <p class="t-s"><a class="link" href={`${guide}#${lang === 'ru' ? 'заголовки-подписки' : 'subscription-headers'}`}>{p.headersLink}</a></p>
       </div>
       <figure class="panel__code" data-reveal="branch">
-        <figcaption class="label">Remnawave · правило ответа для V2pn</figcaption>
+        <figcaption class="label">{p.ruleLabel}</figcaption>
         <pre class="code"><code>{remnawave}</code></pre>
       </figure>
     </div>
@@ -118,15 +107,15 @@ const remnawave = `{
 
   <section class="section way" aria-labelledby="way-h" data-ground="paper">
     <div class="wrap grid">
-      <h2 id="way-h" class="t-xl on-left way__h" data-split="lines">Как сделать вкладку</h2>
+      <h2 id="way-h" class="t-xl on-left way__h" data-split="lines">{p.wayTitle}</h2>
       <ol class="way__list" role="list">
-        {way.map((w, i) => (
+        {p.way.map((w, i) => (
           <li data-reveal="up" data-delay={String(i * 0.05)}><span class="way__n tnum" aria-hidden="true">{i + 1}</span><h3 class="t-m">{w.t}</h3><p class="muted">{w.d}</p></li>
         ))}
       </ol>
       <div class="way__act">
-        <a class="btn btn--lg" href="/providers/login/" data-astro-reload>Создать партнёра<Arrow class="btn__arr" /></a>
-        <p class="t-s muted">Уже есть аккаунт? Там же «Войти».</p>
+        <a class="btn btn--lg" href="/providers/login/" data-astro-reload>{p.create}<Arrow class="btn__arr" /></a>
+        <p class="t-s muted">{p.wayHave}</p>
       </div>
     </div>
   </section>
@@ -134,21 +123,21 @@ const remnawave = `{
   <section class="section scene" aria-labelledby="scene-h">
     <div class="wrap grid">
       <figure class="shot scene__shot" data-reveal="clip">
-        <Picture src={scene} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280]} sizes="(max-width: 767px) 92vw, 58vw" alt={shots.partnerScene.alt} loading="lazy" />
+        <Picture src={scene} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280]} sizes="(max-width: 767px) 92vw, 58vw" alt={p.altScene} loading="lazy" />
       </figure>
       <div class="scene__text">
-        <h2 id="scene-h" class="t-l">Configra, первый провайдер</h2>
-        <p class="muted">У Configra фон на оранжевом градиенте вместо карты, вход по коду из бота и своя страница, с которой подписка открывается в V2pn сразу с её вкладкой.</p>
-        <a class="btn btn--ghost" href="/p/configra/" data-astro-reload>Страница Configra<Arrow class="btn__arr" /></a>
+        <h2 id="scene-h" class="t-l">{p.sceneTitle}</h2>
+        <p class="muted">{p.sceneText}</p>
+        <a class="btn btn--ghost" href="/p/configra/" data-astro-reload>{p.sceneCta}<Arrow class="btn__arr" /></a>
       </div>
     </div>
   </section>
 
   <section class="section faq" aria-labelledby="pfaq-h">
     <div class="wrap grid">
-      <h2 id="pfaq-h" class="t-l on-left">Вопросы провайдеров</h2>
+      <h2 id="pfaq-h" class="t-l on-left">{p.faqTitle}</h2>
       <dl class="faq__list">
-        {faq.map((f) => (<div class="faq__item" data-reveal="up"><dt class="t-m">{f.q}</dt><dd class="muted">{f.a}</dd></div>))}
+        {p.faq.map((f) => (<div class="faq__item" data-reveal="up"><dt class="t-m">{f.q}</dt><dd class="muted">{f.a}</dd></div>))}
       </dl>
     </div>
   </section>

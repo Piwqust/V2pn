@@ -191,13 +191,15 @@ public static class AutoStartupHandler
             return;
         }
 
-        // V2pn: one argument per element. As a single string schtasks rejected it, so no task was ever deleted.
-        RunSchtasks("/Delete", "/TN", taskName, "/F");
-
         if (string.IsNullOrEmpty(fileName))
         {
+            // V2pn: one argument per element. As a single string schtasks rejected it, so no task was ever deleted.
+            RunSchtasks("/Delete", "/TN", taskName, "/F");
             return;
         }
+        // V2pn: a task that is written again is replaced by /Create /F below, not deleted first: when the temp file or
+        // the create failed after a delete, V2pn no longer started with Windows at all. Every start rewrites a task from
+        // before 1.7.1 (V2pnAutostart.TaskIsCurrent), so that gap would have been met by everyone who has one.
 
         var workingDir = Path.GetDirectoryName(fileName) ?? string.Empty;
 

@@ -157,10 +157,20 @@ public static class V2pnAutostart
     /// part of the start that reads the 150 MB program file while every other sign-in program reads too. The running
     /// process can raise the rest of it (<see cref="V2pnProcessPriority"/>), not that part.
     /// </summary>
-    public static bool TaskIsCurrent(string? ownTask, string xml) =>
-        ownTask == Global.AutoRunName && xml.Contains(Global.AutostartArg) && xml.Contains(NormalPriority, StringComparison.Ordinal);
+    public static bool TaskIsCurrent(string? ownTask, string xml) => TaskIsCurrent(ownTask, xml, TemplatePriority.Value);
 
-    private const string NormalPriority = "<Priority>4</Priority>";
+    /// <param name="priority">The template's priority element; null when it names none, and then no task lacks it.</param>
+    public static bool TaskIsCurrent(string? ownTask, string xml, string? priority) =>
+        ownTask == Global.AutoRunName && xml.Contains(Global.AutostartArg)
+        && (priority == null || xml.Contains(priority, StringComparison.Ordinal));
+
+    // Taken from the template the task is made from, so a changed template cannot leave every start rewriting a task that
+    // already has the new priority.
+    private static readonly Lazy<string?> TemplatePriority = new(() =>
+    {
+        var match = Regex.Match(EmbedUtils.GetEmbedText(Global.TaskXmlTemplateFileName) ?? string.Empty, @"<Priority>\d+</Priority>");
+        return match.Success ? match.Value : null;
+    });
 
     /// <summary>The scheduled task that starts this copy, under the fixed or the old name.</summary>
     [SupportedOSPlatform("windows")]

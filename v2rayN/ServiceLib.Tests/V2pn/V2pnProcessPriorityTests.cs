@@ -54,6 +54,17 @@ public class V2pnProcessPriorityTests
     }
 
     [Test]
+    public async Task ThePriorityChecked_IsTheTemplates()
+    {
+        const string arg = "<Arguments>--autostart</Arguments>";
+        // A template with another priority makes a task with that one current, and the old one stale.
+        await V2pnAutostart.TaskIsCurrent(Global.AutoRunName, $"{arg}<Priority>5</Priority>", "<Priority>5</Priority>").Should().BeTrue();
+        await V2pnAutostart.TaskIsCurrent(Global.AutoRunName, $"{arg}<Priority>4</Priority>", "<Priority>5</Priority>").Should().BeFalse();
+        // A template that names none asks nothing of the task's priority.
+        await V2pnAutostart.TaskIsCurrent(Global.AutoRunName, arg, null).Should().BeTrue();
+    }
+
+    [Test]
     public async Task TheTaskTemplate_NamesTheNormalClass()
     {
         // Without <Priority> Task Scheduler uses 7 (below normal) and the cores V2pn starts inherit it.

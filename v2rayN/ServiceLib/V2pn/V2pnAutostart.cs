@@ -98,8 +98,13 @@ public static class V2pnAutostart
             bool carriesArg;
             if (admin)
             {
-                if (ownTask != Global.AutoRunName || !TaskXml(ownTask).Contains(Global.AutostartArg))
+                var xml = ownTask == Global.AutoRunName ? TaskXml(ownTask) : string.Empty;
+                if (!TaskIsCurrent(ownTask, xml))
                 {
+                    if (ownTask == Global.AutoRunName && xml.Contains(Global.AutostartArg))
+                    {
+                        Logging.SaveLog("V2pn: the sign-in task is written again: it named no priority, so V2pn started below normal, with the low disk priority");
+                    }
                     AutoStartupHandler.AutoStartTaskService(Global.AutoRunName, exe, "", Global.AutostartArg);
                 }
                 // The old entries go only once the new task is really there: a failed create must not
@@ -143,6 +148,19 @@ public static class V2pnAutostart
             Logging.SaveLog(_tag, ex);
         }
     }
+
+    /// <summary>
+    /// The task is the one the template makes now: under the fixed name, with the sign-in argument and with the normal
+    /// priority (4). A task written before 1.7.1 names no priority (1.7.1 changed the template, not the tasks already there);
+    /// Task Scheduler then gives the process 7: below normal for
+    /// the processor, the low priority for the disk and a low one for memory, from its first instruction on, which is the
+    /// part of the start that reads the 150 MB program file while every other sign-in program reads too. The running
+    /// process can raise the rest of it (<see cref="V2pnProcessPriority"/>), not that part.
+    /// </summary>
+    public static bool TaskIsCurrent(string? ownTask, string xml) =>
+        ownTask == Global.AutoRunName && xml.Contains(Global.AutostartArg) && xml.Contains(NormalPriority, StringComparison.Ordinal);
+
+    private const string NormalPriority = "<Priority>4</Priority>";
 
     /// <summary>The scheduled task that starts this copy, under the fixed or the old name.</summary>
     [SupportedOSPlatform("windows")]

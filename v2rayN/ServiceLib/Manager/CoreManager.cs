@@ -304,13 +304,25 @@ public class CoreManager
         return await RunProcess(coreInfo, fileName, false, false);
     }
 
+    // V2pn: how long a started core gets to take connections on its port, and the look after it does.
+    private static readonly TimeSpan CoreUpLimit = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan CoreUpGrace = TimeSpan.FromMilliseconds(150);
+
     /// <summary>
-    /// V2pn: waits until the main core takes connections on the local port, at most <paramref name="limit"/>; a core that
-    /// exits meanwhile ends the wait. True when it listens. A config of the person's own may listen elsewhere, and then
-    /// this simply runs to the limit, as the fixed pause it replaces did.
+    /// V2pn: the main core of a start in proxy mode is up. v2rayN paused a whole second after the start before it looked
+    /// at the core again. The core is up once its local port takes connections (0.1-0.3 s after the start; a core that
+    /// exits meanwhile ends the wait), and one more short look catches a core that exits as it starts its other parts.
+    /// A config of the person's own may listen elsewhere: it gets the old second. True when the core is alive after it.
     /// </summary>
-    public Task<bool> WaitUntilListeningAsync(TimeSpan limit) =>
-        V2pnLoopback.WaitListeningAsync(AppManager.Instance.GetLocalPort(EInboundProtocol.socks), limit, () => !IsCoreAlive);
+    public async Task<bool> WaitUntilUpAsync()
+    {
+        var port = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
+        if (await V2pnLoopback.WaitListeningAsync(port, CoreUpLimit, () => !IsCoreAlive))
+        {
+            await Task.Delay(CoreUpGrace);
+        }
+        return IsCoreAlive;
+    }
 
     public async Task CoreStop()
     {

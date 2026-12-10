@@ -858,10 +858,6 @@ public partial class MainWindowViewModel : MyReactiveObject
         }
     }
 
-    // V2pn: how long a started core gets to take connections on its port, and the look after it does.
-    private static readonly TimeSpan CoreUpLimit = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan CoreUpGrace = TimeSpan.FromMilliseconds(150);
-
     public async Task Reload()
     {
         // The stale result goes at once, even when the request only queues behind a reload that is running.
@@ -970,20 +966,11 @@ public partial class MainWindowViewModel : MyReactiveObject
                         await SysProxyHandler.UpdateSysProxy(_config, false);
                         await Task.Delay(1000);
                     }
-                    else
+                    // v2rayN pointed Windows at the port and paused a whole second; Windows is now pointed at it once the
+                    // core is up (CoreManager.WaitUntilUpAsync), so programs are not sent to a port that does not answer yet.
+                    else if (await CoreManager.Instance.WaitUntilUpAsync())
                     {
-                        // v2rayN pointed Windows at the port and paused a whole second. The core is up once its port
-                        // takes connections (0.1-0.3 s after the start); Windows is pointed at it then, after a short
-                        // look for a core that exits as it starts its other parts. A core that never listens on the
-                        // port (a config of the person's own) gets the old second.
-                        if (await CoreManager.Instance.WaitUntilListeningAsync(CoreUpLimit))
-                        {
-                            await Task.Delay(CoreUpGrace);
-                        }
-                        if (CoreManager.Instance.IsCoreAlive)
-                        {
-                            await SysProxyHandler.UpdateSysProxy(_config, false);
-                        }
+                        await SysProxyHandler.UpdateSysProxy(_config, false);
                     }
                 }
             });

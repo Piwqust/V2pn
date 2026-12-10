@@ -1389,11 +1389,9 @@ public sealed partial class V2rayRuntime(
     {
         try
         {
-            using var client = new TcpClient();
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromMilliseconds(250));
-            await client.ConnectAsync("127.0.0.1", port, timeout.Token);
-            return true;
+            // V2pnLoopback: a closed port is refused at once instead of after Windows' 2 s of SYN retries, so a port that
+            // is not listening yet no longer costs this whole 250 ms budget.
+            return await V2pnLoopback.KnockAsync(port, TimeSpan.FromMilliseconds(250), cancellationToken) == V2pnLoopback.Answer.Accepted;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

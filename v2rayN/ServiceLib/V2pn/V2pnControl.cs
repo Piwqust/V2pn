@@ -127,7 +127,9 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
     /// <summary>How long a change waits for the connection to settle (the core up, the check done) before answering.</summary>
     public TimeSpan SettleTimeout { get; init; } = TimeSpan.FromSeconds(20);
 
-    public TimeSpan SettlePoll { get; init; } = TimeSpan.FromMilliseconds(300);
+    // A look costs one read of the database; at 300 ms the answer came on average 150 ms after the connection was ready,
+    // and a change now settles in under a second (the start of the core no longer waits a fixed second).
+    public TimeSpan SettlePoll { get; init; } = TimeSpan.FromMilliseconds(100);
 
     /// <summary>Whether a change is waiting for its confirmation.</summary>
     public bool Waiting => _pending != null;

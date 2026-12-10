@@ -1,6 +1,12 @@
+# V2pn: v2pn.angleford.co. Every page is open to search engines and assistants; the provider tools are not pages to find.
 User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /providers/cabinet/
 Disallow: /providers/login/
+# Download counters and redirects to GitHub, answered by the hub: nothing to index.
+Disallow: /r/
+Disallow: /releases/
+Disallow: /api/
+
 Sitemap: https://v2pn.angleford.co/sitemap-index.xml

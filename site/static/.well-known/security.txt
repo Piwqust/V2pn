@@ -1,0 +1,5 @@
+Contact: https://github.com/Piwqust/V2pn/security/advisories/new
+Policy: https://github.com/Piwqust/V2pn/blob/v2pn/SECURITY.md
+Preferred-Languages: en, ru
+Canonical: https://v2pn.angleford.co/.well-known/security.txt
+Expires: 2027-12-10T00:00:00.000Z

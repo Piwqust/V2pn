@@ -113,6 +113,18 @@ for (const page of pages.values()) {
   }
 }
 
+// The version the pages print is the newest one of CHANGELOG.md (it once dropped out of every page unnoticed).
+try {
+  const version = /^## (\d+\.\d+\.\d+)\s*$/m.exec(fs.readFileSync(path.resolve(dist, '../../CHANGELOG.md'), 'utf8'))?.[1];
+  if (version) {
+    for (const u of ['/', '/en/', '/zh/', '/fr/', '/id/', '/download/', '/en/download/']) {
+      if (!pages.get(u)?.html.includes(version)) fail(u, `does not print the version ${version}`);
+    }
+  }
+} catch {
+  // the build is not inside the repository: nothing to compare with
+}
+
 // The sitemap.
 const sitemapFiles = files.filter((f) => /sitemap-\d+\.xml$/.test(f));
 const listed = new Set();

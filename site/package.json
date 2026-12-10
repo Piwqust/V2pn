@@ -8,6 +8,7 @@
     "dev": "astro dev",
     "build": "node scripts/check-i18n.mjs && astro build && node scripts/check-build.mjs && node scripts/check-seo.mjs",
     "preview": "astro preview",
+    "share": "node scripts/make-share.mjs",
     "check": "node scripts/check-i18n.mjs && node scripts/check-build.mjs && node scripts/check-seo.mjs",
     "prebuild": "node scripts/prepare.mjs",
     "predev": "node scripts/prepare.mjs"

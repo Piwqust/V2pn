@@ -17,7 +17,9 @@ interface Props {
   lang?: Lang;
   type?: 'website' | 'article';
 }
-const { title, rawTitle = false, description, image = '/share.png', imageAlt, ground = 'tunnel', noindex = false, jsonLd = null, lang = 'ru', type = 'website' } = Astro.props;
+const { title, rawTitle = false, description, image: imageProp, imageAlt, ground = 'tunnel', noindex = false, jsonLd = null, lang = 'ru', type = 'website' } = Astro.props;
+// The card a link shows is a capture of the home page in the page's language (scripts/make-share.mjs).
+const image = imageProp ?? `/share/${lang}.png`;
 const d = t(lang);
 const desc = description ?? d.site.description;
 const fullTitle = rawTitle && title ? title : title ? `${title} · V2pn` : `V2pn · ${d.site.tagline}`;

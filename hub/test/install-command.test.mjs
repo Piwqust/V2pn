@@ -29,8 +29,12 @@ test("the site's commands do the same", () => {
   assert.match(site, /win: `irm \$\{site\.repo\}\/releases\/latest\/download\/install\.ps1 \| iex`/);
   assert.match(site, /mac: `curl -fsSL \$\{site\.repo\}\/releases\/latest\/download\/install\.sh \| bash`/);
   assert.match(site, /repo: 'https:\/\/github\.com\/Piwqust\/V2pn'/);
-  const docs = repoFile('site/src/docs/install.md');
-  assert.ok(docs.includes('irm https://github.com/Piwqust/V2pn/releases/latest/download/install.ps1 | iex'));
-  assert.ok(docs.includes('curl -fsSL https://github.com/Piwqust/V2pn/releases/latest/download/install.sh | bash'));
-  for (const [file, text] of [['site.ts', site], ['install.md', docs]]) assert.doesNotMatch(text, /\/r\/install\./, file);
+  assert.doesNotMatch(site, /\/r\/install\./, 'site.ts');
+  // The install page of every language of the site carries the same two commands.
+  for (const lang of ['ru', 'en', 'zh', 'fr', 'id']) {
+    const docs = repoFile(`site/src/docs/${lang}/install.md`);
+    assert.ok(docs.includes('irm https://github.com/Piwqust/V2pn/releases/latest/download/install.ps1 | iex'), lang);
+    assert.ok(docs.includes('curl -fsSL https://github.com/Piwqust/V2pn/releases/latest/download/install.sh | bash'), lang);
+    assert.doesNotMatch(docs, /\/r\/install\./, `${lang}/install.md`);
+  }
 });

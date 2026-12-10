@@ -211,7 +211,9 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (!found) {
-    const page = path.join(siteDir, '404.html');
+    // As Caddy does: /en/, /zh/, /fr/ and /id/ have their own 404 page, the rest the Russian one.
+    const lang = /^\/(en|zh|fr|id)(\/|$)/.exec(url.pathname)?.[1];
+    const page = path.join(siteDir, ...(lang ? [lang, '404', 'index.html'] : ['404.html']));
     if (fs.existsSync(page)) {
       res.writeHead(404, { ...headers, 'content-type': MIME['.html'] });
       fs.createReadStream(page).pipe(res);

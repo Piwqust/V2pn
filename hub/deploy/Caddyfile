@@ -50,11 +50,21 @@ v2pn.angleford.co {
 			respond /api/* `{"error":{"code":"unavailable","message":"Сервер V2pn сейчас недоступен. Попробуйте через минуту."}}` 503
 			respond "Сервер V2pn сейчас недоступен. Попробуйте через минуту." 503
 		}
+		# The site speaks five languages: /en/, /zh/, /fr/ and /id/ get their own 404 page, everything else the Russian one.
 		@404 expression {err.status_code} == 404
 		handle @404 {
-			rewrite * /404.html
-			file_server {
-				status 404
+			@lang path_regexp lang ^/(en|zh|fr|id)(/|$)
+			handle @lang {
+				rewrite * /{re.lang.1}/404/index.html
+				file_server {
+					status 404
+				}
+			}
+			handle {
+				rewrite * /404.html
+				file_server {
+					status 404
+				}
 			}
 		}
 		handle {

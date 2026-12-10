@@ -55,6 +55,10 @@ test('Caddy preserves upstream security headers and serves the Astro 404 and has
     assert.match(caddyfile, new RegExp(`^\\s*\\?${name} `, 'm'));
   }
   assert.match(caddyfile, /^\s*Strict-Transport-Security "max-age=31536000"$/m);
-  assert.match(caddyfile, /@404 expression \{err\.status_code\} == 404\s+handle @404 \{\s*rewrite \* \/404\.html\s*file_server \{\s*status 404/);
+  // The Russian 404 at the root and one 404 page per other language of the site (site/src/i18n/locales.ts).
+  assert.match(caddyfile, /@404 expression \{err\.status_code\} == 404\s+handle @404 \{[\s\S]*?\bhandle \{\s*rewrite \* \/404\.html\s*file_server \{\s*status 404/);
+  const lang = /@lang path_regexp lang \^\/\(([a-z|]+)\)\(\/\|\$\)\s+handle @lang \{\s*rewrite \* \/\{re\.lang\.1\}\/404\/index\.html\s*file_server \{\s*status 404/.exec(caddyfile);
+  assert.ok(lang, 'the per-language 404');
+  assert.deepEqual(lang[1].split('|'), ['en', 'zh', 'fr', 'id']);
   assert.match(caddyfile, /@astro path \/_astro\/\*\s+header @astro Cache-Control "public, max-age=31536000, immutable"/);
 });

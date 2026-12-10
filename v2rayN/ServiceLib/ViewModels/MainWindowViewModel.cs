@@ -943,7 +943,18 @@ public partial class MainWindowViewModel : MyReactiveObject
                 {
                     await SysProxyHandler.UpdateSysProxy(_config, true);
                 }
-                loaded = await LoadCoreWithRetryAsync(context with { AvailabilityProbe = probe }, allResult.PreSocksResult?.Context);
+                try
+                {
+                    loaded = await LoadCoreWithRetryAsync(context with { AvailabilityProbe = probe }, allResult.PreSocksResult?.Context);
+                }
+                catch (Exception ex)
+                {
+                    // A record no core can be made for (no core of its type, a broken field) used to end the reload
+                    // here with an exception nobody saw, and V2pn stayed "starting". It is a failed start like any other.
+                    Logging.SaveLog(nameof(Reload), ex);
+                    V2pnCoreWatch.NoteProblem(ex.Message);
+                    loaded = EV2pnCoreLoad.MainFailed;
+                }
                 // V2pn: a core that is not running gets no system proxy; a second look after the pause
                 // catches a core that started and exited at once (a config it rejects).
                 if (loaded == EV2pnCoreLoad.Started && CoreManager.Instance.IsCoreAlive)

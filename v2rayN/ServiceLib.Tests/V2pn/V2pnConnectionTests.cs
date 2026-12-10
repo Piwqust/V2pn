@@ -45,6 +45,48 @@ public class V2pnConnectionTests
     }
 
     [Test]
+    public async Task LocalPortBusy_SeesAListenerThatHasStoppedAcceptingConnections()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        // Its queue fills up and further connections neither succeed nor fail: the connection test timed out and called
+        // the port free, and a core was started onto it.
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start(1);
+        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        var clients = new List<System.Net.Sockets.TcpClient>();
+        try
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                var client = new System.Net.Sockets.TcpClient();
+                clients.Add(client);
+                using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(150));
+                try
+                {
+                    await client.ConnectAsync(System.Net.IPAddress.Loopback, port, cts.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    break; // the queue is full
+                }
+            }
+
+            await V2pnConnection.LocalPortBusy(port).Should().BeTrue();
+        }
+        finally
+        {
+            foreach (var client in clients)
+            {
+                client.Dispose();
+            }
+            listener.Stop();
+        }
+    }
+
+    [Test]
     public async Task HasAnyServer_SeesAStoredServer()
     {
         var config = ServiceLib.Tests.CoreConfig.CoreConfigTestFactory.CreateConfig();

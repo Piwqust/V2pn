@@ -200,6 +200,13 @@ public static class V2pnConnection
             socket.ConnectAsync(new IPEndPoint(IPAddress.Loopback, port), cts.Token).AsTask().GetAwaiter().GetResult();
             return true;
         }
+        catch (OperationCanceledException)
+        {
+            // Neither accepted nor refused in 0.2 s. A closed port answers at once on loopback, so this is a listener
+            // whose queue is full (a program that stopped accepting connections), and it still holds the port: the
+            // connection test alone called it free, and a core was started onto a port that was taken. Ask Windows.
+            return V2pnPortOwner.Find(port) != null;
+        }
         catch
         {
             return false;

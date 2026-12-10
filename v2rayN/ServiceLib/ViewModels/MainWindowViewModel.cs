@@ -360,6 +360,8 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     private V2pnNetworkWatch? _networkWatch;
 
+    private static readonly TimeSpan NetworkReadyLimit = TimeSpan.FromSeconds(45);
+
     /// <summary>
     /// V2pn: the network changed or the computer woke. The server, mode and route stay as they are; the running
     /// connection is checked again. A connection the person switched off stays off. When nothing answers, the
@@ -373,6 +375,21 @@ public partial class MainWindowViewModel : MyReactiveObject
         }
         Logging.SaveLog($"V2pn: {reason}; checking the connection again");
         V2pnDiagnostics.NoteNetworkEvent(reason);
+        // After a wake the adapters come up one by one; a check made before there is a route proves nothing, and a core
+        // restarted then meets a network that is not there. Wait for a route (up to 45 s) before judging the connection.
+        var waited = await V2pnNetworkReady.WaitAsync(NetworkReadyLimit);
+        if (waited == null)
+        {
+            Logging.SaveLog($"V2pn: no usable route after {NetworkReadyLimit.TotalSeconds:0} s; checking anyway");
+        }
+        else if (waited.Value >= TimeSpan.FromSeconds(1))
+        {
+            Logging.SaveLog($"V2pn: the network had a usable route after {waited.Value.TotalSeconds:0.#} s");
+        }
+        if (V2pnConnection.IsOff(_config) || !CoreManager.Instance.IsCoreAlive)
+        {
+            return;
+        }
         if (await ApplyBypassForNetworkAsync())
         {
             return;

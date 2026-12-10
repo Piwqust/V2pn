@@ -365,16 +365,34 @@ public partial class StatusBarViewModel : MyReactiveObject
         if (Availability.State == AvailabilityState.Checking)
         {
             _recheckAfterCurrent = true;
-            return null;
+            // The caller decides on a result, and the running check is the old network's: wait for the one that follows.
+            return await _recheckWaiters.WaitAsync(RecheckWait);
         }
         return await TestServerAvailability();
     }
+
+    private readonly V2pnCheckWaiters<AvailabilityCheckResult> _recheckWaiters = new();
+
+    // A check takes up to two probes of 5 s each and the address lookup after them.
+    private static readonly TimeSpan RecheckWait = TimeSpan.FromSeconds(40);
 
     /// <param name="quiet">
     /// V2pn: a check of a connection that works (V2pnAutoSwitch.Recheck): no "checking" on screen, and a result that
     /// still works changes nothing there; only a failure shows.
     /// </param>
     public async Task<AvailabilityCheckResult?> TestServerAvailability(bool quiet = false)
+    {
+        // A call made while a check runs only returns null; it must not release the waiters of that check.
+        var joinedARunningCheck = Availability.State == AvailabilityState.Checking;
+        var result = await CheckAvailabilityAsync(quiet);
+        if (!joinedARunningCheck)
+        {
+            _recheckWaiters.Complete(result);
+        }
+        return result;
+    }
+
+    private async Task<AvailabilityCheckResult?> CheckAvailabilityAsync(bool quiet)
     {
         if (_runningProbe is not { Endpoint: { } endpoint } probe || !IsProbeCurrent(probe.Generation, probe.Target)
             || Availability.State == AvailabilityState.Checking)

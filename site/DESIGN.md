@@ -47,7 +47,7 @@ Signature:   «Развилка» (src/motion/fork.ts): the mark at full height 
              Canvas 2D on the GSAP ticker; the glass renderer is the brand book's.
 Emotion:     Calm control. «I can see where each site goes.»
 Motion verb: Rise, then branch at 45°. Things come up the stem (vertical), turn at 45°; the one long
-             move is the glass pane sliding across (page transitions), on the Glass curve.
+             move is the ribbed glass revealing the next page (page transitions), on the Glass curve.
 Screenshot:  Tunnel black, the Signal fork, «gosuslugi.ru» sharp on the left road, light streaks
              under the ribs on the right, «Всегда две дороги» set huge.
 ```
@@ -118,8 +118,11 @@ throttled phone).
 example ping from the screenshot; animating it suggested a live measurement.
 
 **Continuity.** No loader (a product site; the brand forbids animating the mark while loading). The hero intro:
-the headline rises line by line while the first names climb. Page transition: a ribbed glass pane slides across the
-viewport left to right on the way in, and on to the right on the way out; back navigation slides right to left.
+the headline rises line by line while the first names climb. Page transition: a native view transition (Astro's
+ClientRouter, `src/styles/transition.css`). The old page blurs and fades while the new one is revealed through
+36 px ribs of glass and a sweep, 0.55 s on the Glass curve; going back mirrors the direction. Browsers without view
+transitions swap the page at once. Reduced motion: no transition, a plain swap. The page's own intro starts 0.16 s
+after the swap.
 
 ## Composition per page
 

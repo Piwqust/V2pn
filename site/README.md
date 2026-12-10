@@ -4,18 +4,56 @@ https://v2pn.angleford.co, built with [Astro](https://astro.build) into static f
 The first site (hand-written HTML) is kept in `archive/site-v1/`. The idea, the palette, the type and the grid are in
 [DESIGN.md](DESIGN.md).
 
+## Languages
+
+Five: Russian at the root, then English, 简体中文, Français and Bahasa Indonesia under `/en/`, `/zh/`, `/fr/`, `/id/`.
+They are the languages V2pn itself speaks, so the docs quote the real button names (a label the app has no
+translation for stays English in the zh, fr and id docs). The routing is by hand, not Astro's i18n:
+
+- `src/i18n/locales.ts`: the list, `localePath`, the pairs of a page in other languages (`pageLangs`), `linkTo`.
+- `src/i18n/{ru,en,zh,fr,id}.ts`: one typed dictionary per language (`Dict = typeof ru`); `providers.ts` has the
+  providers page (ru and en only, like `/providers/guide/`).
+- `src/views/*.astro`: the pages, shared by all languages; `src/pages/[...lang]/…` only picks the language
+  (`langPaths()`; the param `undefined` is Russian).
+- `src/docs/<lang>/<page>.md`: the documentation, the same eleven pages in each language (a content collection).
+- Words never live in scripts: the scripts read `data-*` attributes (`data-copied`, `data-open`, `data-dl-text` …).
+
+To add a language: a dictionary, a folder of eleven docs, the code in `locales.ts` (and `astro.config.mjs`'s sitemap
+`i18n` map), a share picture (`npm run share`), then `npm run check`: it names everything that is missing.
+
+## Checks
+
+`npm run build` runs them in this order: `scripts/check-i18n.mjs` (dictionaries have the same keys, arrays, placeholders
+and tags; every language has the same docs in the same order; no Russian left in a translation),
+`astro build`, `scripts/check-build.mjs` (no inline script, no foreign file) and `scripts/check-seo.mjs` (one h1, title
+and description length, canonical, hreflang both ways with x-default, Open Graph, JSON-LD that parses, every internal
+link resolves, alt on images, the sitemap is the indexable pages, the version is printed). `npm run check` runs the
+first and the last two on an existing `dist/`. `node scripts/check-links.mjs` checks the external addresses (needs the
+network). `node scripts/make-share.mjs` redraws `static/share/<lang>.png` (1200×630) with headless Chromium.
+
+## Search engines
+
+Every page has a canonical address, hreflang alternates, Open Graph and Twitter cards, and JSON-LD (WebSite,
+SoftwareApplication, FAQPage, BreadcrumbList, TechArticle). `@astrojs/sitemap` writes `/sitemap-index.xml` with the
+language alternates; `/robots.txt` keeps the cabinet, login, admin and the hub's paths out; `/llms.txt` is generated
+from the docs; `/.well-known/security.txt` and the IndexNow key (`static/<key>.txt`) are plain files.
+Ownership tokens for the webmaster consoles are not committed: set `GOOGLE_SITE_VERIFICATION`,
+`YANDEX_VERIFICATION` or `BING_SITE_VERIFICATION` when building and the matching `<meta>` tag appears.
+
+## Pages
+
 | URL | Source | What it does |
 | --- | --- | --- |
-| `/` | `src/pages/index.astro` | the product: «Развилка» (the fork, `src/motion/fork.ts`), the window, the check, the provider tab, downloads, questions |
-| `/download/` | `src/pages/download/` | the file for this computer, every file, the one command, three steps after the download |
-| `/providers/` | `src/pages/providers/index.astro` | for providers: three levels, the link with `#sub=`, the headers, how to make a tab |
+| `/`, `/en/` … | `src/views/Home.astro` | the product: «Развилка» (the fork, `src/motion/fork.ts`), the window, the check, the provider tab, downloads, questions |
+| `/download/` | `src/views/Download.astro` | the file for this computer, every file, the one command, three steps after the download |
+| `/providers/`, `/en/providers/` | `src/views/Providers.astro` | for providers: three levels, the link with `#sub=`, the headers, how to make a tab |
 | `/providers/login/` | `…/login/` + `src/app/login.js` | a login and a password: «Войти» or «Создать аккаунт» |
 | `/providers/cabinet/` | `…/cabinet/` + `src/app/cabinet.js` | «Мой партнёр»: the form beside V2pn's live window, the check of the link, publish, special rights, the share link, the password |
 | `/admin/` | `src/pages/admin/` + `src/app/admin.js` | moderation: rights waiting, partners, complaints, moderators, downloads, the audit log |
-| `/docs/`, `/docs/<page>/` | `src/docs/*.md` | the user documentation |
+| `/docs/`, `/<lang>/docs/<page>/` | `src/docs/<lang>/*.md` | the user documentation, in every language |
 | `/providers/guide/`, `/providers/guide/en/` | `docs/partners/README.ru.md`, `README.md` | the provider guide, rendered from the repository's copy (edit it there) |
 | `/providers/guide/partner.schema.json` | `docs/partners/partner.schema.json` | copied at every build (`scripts/prepare.mjs`) |
-| `/404.html` | `src/pages/404.astro` | the page Caddy shows for an unknown path (see Caddy below) |
+| `/404.html`, `/<lang>/404/` | `src/pages/404.astro`, `src/pages/[...lang]/404.astro` | the page Caddy shows for an unknown path, in the language of the path (see Caddy below) |
 | `/p/<id>/`, `/partners/` | not here | the hub writes them on the server (`hub/lib/page.mjs`, `hub/lib/publish.mjs`) |
 | `/api/*`, `/r/*`, `/releases/*` | not files | the hub's routes, proxied by Caddy |
 
@@ -29,9 +67,10 @@ not part of the build). Stable paths other code relies on live there:
   pictures on the providers page.
 - `static/assets/head.js`: the flags set before the first paint (a file: the CSP allows no inline script).
 
-Words and facts of the marketing pages are in `src/data/site.ts` and `src/data/routes.ts` (the route presets and the
-sites the fork sends up its stem). The version in the footer and on the download page is the newest `## x.y.z` of
-`CHANGELOG.md` at build time.
+The words of the marketing pages are in `src/i18n/`; facts that do not change with the language (the version, the
+addresses, the download files, the commands) are in `src/data/site.ts`, and the sites the fork sends up its stem in
+`src/data/routes.ts`. The version in the footer and on the download page is the newest `## x.y.z` of `CHANGELOG.md` at
+build time (the build fails if there is none).
 
 ## Build
 
@@ -94,8 +133,19 @@ v2pn.angleford.co {
 		file_server
 	}
 	handle_errors 404 {
-		rewrite * /404.html
-		file_server
+		@lang path_regexp lang ^/(en|zh|fr|id)(/|$)
+		handle @lang {
+			rewrite * /{re.lang.1}/404/index.html
+			file_server {
+				status 404
+			}
+		}
+		handle {
+			rewrite * /404.html
+			file_server {
+				status 404
+			}
+		}
 	}
 	header {
 		Content-Security-Policy "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"

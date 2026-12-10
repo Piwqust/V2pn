@@ -858,6 +858,10 @@ public partial class MainWindowViewModel : MyReactiveObject
         }
     }
 
+    // V2pn: how long a started core gets to take connections on its port, and the look after it does.
+    private static readonly TimeSpan CoreUpLimit = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan CoreUpGrace = TimeSpan.FromMilliseconds(150);
+
     public async Task Reload()
     {
         // The stale result goes at once, even when the request only queues behind a reload that is running.
@@ -959,8 +963,28 @@ public partial class MainWindowViewModel : MyReactiveObject
                 // catches a core that started and exited at once (a config it rejects).
                 if (loaded == EV2pnCoreLoad.Started && CoreManager.Instance.IsCoreAlive)
                 {
-                    await SysProxyHandler.UpdateSysProxy(_config, false);
-                    await Task.Delay(1000);
+                    if (context.IsTunEnabled || allResult.PreSocksResult?.Context?.IsTunEnabled == true)
+                    {
+                        // The tunnel's adapter comes up during this second, and what follows (the VPN block, the check)
+                        // counts on it being there.
+                        await SysProxyHandler.UpdateSysProxy(_config, false);
+                        await Task.Delay(1000);
+                    }
+                    else
+                    {
+                        // v2rayN pointed Windows at the port and paused a whole second. The core is up once its port
+                        // takes connections (0.1-0.3 s after the start); Windows is pointed at it then, after a short
+                        // look for a core that exits as it starts its other parts. A core that never listens on the
+                        // port (a config of the person's own) gets the old second.
+                        if (await CoreManager.Instance.WaitUntilListeningAsync(CoreUpLimit))
+                        {
+                            await Task.Delay(CoreUpGrace);
+                        }
+                        if (CoreManager.Instance.IsCoreAlive)
+                        {
+                            await SysProxyHandler.UpdateSysProxy(_config, false);
+                        }
+                    }
                 }
             });
             // V2pn: only a start that ran everything asked for is a connection. A config that was not built (the old

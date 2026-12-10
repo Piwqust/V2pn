@@ -180,7 +180,13 @@ public class CoreManager
         await UpdateFunc(false, $"{Utils.GetRuntimeInfo()}");
         await UpdateFunc(false, string.Format(ResUI.StartService, DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss")));
         var oldCoreGone = await CoreStopLockedAsync();
-        await Task.Delay(100);
+        // V2pn: the stop waits until the process is gone, and a process that is gone holds no port, so the pause v2rayN
+        // made here is kept only for a stop that was not confirmed (the port wait below then does the real waiting).
+        // At the first start of a session there was nothing to stop, and it cost 100 ms.
+        if (!oldCoreGone)
+        {
+            await Task.Delay(100);
+        }
 
         // V2pn: with our core stopped, whatever answers on the local port is another program (often the original
         // v2rayN, which uses the same 10808). Our core then fails to listen, or listens beside it while local
@@ -293,6 +299,14 @@ public class CoreManager
         var coreInfo = CoreInfoManager.Instance.GetCoreInfo(coreType);
         return await RunProcess(coreInfo, fileName, false, false);
     }
+
+    /// <summary>
+    /// V2pn: waits until the main core takes connections on the local port, at most <paramref name="limit"/>; a core that
+    /// exits meanwhile ends the wait. True when it listens. A config of the person's own may listen elsewhere, and then
+    /// this simply runs to the limit, as the fixed pause it replaces did.
+    /// </summary>
+    public Task<bool> WaitUntilListeningAsync(TimeSpan limit) =>
+        V2pnLoopback.WaitListeningAsync(AppManager.Instance.GetLocalPort(EInboundProtocol.socks), limit, () => !IsCoreAlive);
 
     public async Task CoreStop()
     {

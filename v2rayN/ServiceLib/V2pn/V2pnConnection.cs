@@ -184,8 +184,9 @@ public static class V2pnConnection
     /// <summary>
     /// Something answers on 127.0.0.1:<paramref name="port"/>. Tested by connecting: on this Windows build the
     /// listener table (GetActiveTcpListeners) misses listeners, and a test bind succeeds even while xray holds
-    /// the port. An open port answers in milliseconds; a closed one makes Windows retry for about 2 s, so the
-    /// wait is capped and a timeout counts as free.
+    /// the port. An open port answers in milliseconds, and so does a closed one now (<see cref="V2pnLoopback"/>):
+    /// without it Windows retried the refused connection for about 2 s, the 0.2 s cap ran out and a free port
+    /// cost 200 ms at every start of the core.
     /// </summary>
     public static bool LocalPortBusy(int port)
     {
@@ -195,17 +196,12 @@ public static class V2pnConnection
         }
         try
         {
-            using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
-            socket.ConnectAsync(new IPEndPoint(IPAddress.Loopback, port), cts.Token).AsTask().GetAwaiter().GetResult();
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            // Neither accepted nor refused in 0.2 s. A closed port answers at once on loopback, so this is a listener
-            // whose queue is full (a program that stopped accepting connections), and it still holds the port: the
-            // connection test alone called it free, and a core was started onto a port that was taken. Ask Windows.
-            return V2pnPortOwner.Find(port) != null;
+            // A connection that was not taken is not proof of a free port: a listener whose queue is full (a program that
+            // stopped accepting connections) still holds it. It used to time out (the connection test alone then called
+            // the port free, and a core was started onto a port that was taken); without SYN retries it is refused. Either
+            // way Windows' listener table decides, as it did when every refusal ran into the timeout.
+            return V2pnLoopback.KnockAsync(port, TimeSpan.FromMilliseconds(200)).GetAwaiter().GetResult() == V2pnLoopback.Answer.Accepted
+                || V2pnPortOwner.Find(port) != null;
         }
         catch
         {

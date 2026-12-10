@@ -25,6 +25,8 @@ internal static class OffscreenMode
         Park(window);
         // Window XAML (WindowStartupLocation="CenterScreen" and the like) loads after the base constructor.
         window.Initialized += (_, _) => Park(window);
+        // The native window exists only once the window is shown.
+        window.Opened += (_, _) => NeverActivate(window);
         // The app re-centres and clamps its windows to a screen after load and on layout changes.
         window.PositionChanged += (_, e) =>
         {
@@ -50,5 +52,36 @@ internal static class OffscreenMode
         window.ShowInTaskbar = false;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         window.Position = new PixelPoint(ParkX, 0);
+        NeverActivate(window);
     }
+
+    /// <summary>
+    /// Parked windows took the keyboard more than once (2026-12-05 twice, 2026-12-11 once): when one of their own windows
+    /// closed, Windows made the parked main window the active one, and the owner's typing went into an invisible window.
+    /// ShowActivated covers only the showing. WS_EX_NOACTIVATE also tells Windows not to bring the window forward when
+    /// the window in front of it closes or is minimized, and a dialog that is never active does not hand activation to
+    /// its owner as it closes (Avalonia does that only for the active one). Avalonia keeps the bit: it changes its own
+    /// bits of the extended style and leaves the rest as it finds it.
+    /// </summary>
+    private static void NeverActivate(Window window)
+    {
+        if (!OperatingSystem.IsWindows() || window.TryGetPlatformHandle()?.Handle is not { } hwnd || hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+        var style = GetWindowLongPtr(hwnd, GwlExStyle);
+        if ((style & WsExNoActivate) == 0)
+        {
+            SetWindowLongPtr(hwnd, GwlExStyle, style | WsExNoActivate);
+        }
+    }
+
+    private const int GwlExStyle = -20;
+    private const nint WsExNoActivate = 0x08000000;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern nint GetWindowLongPtr(nint hwnd, int index);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);
 }

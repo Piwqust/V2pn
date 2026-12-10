@@ -147,6 +147,13 @@ public static class V2pnConnection
             // When nothing answers, the proxy is dead and clearing it gives the internet back.
             if (ours && !CoreManager.Instance.IsCoreAlive && LocalPortBusy(socksPort))
             {
+                // A core from V2pn's own folder that has not finished exiting is not "another program": leaving the
+                // proxy on its port left Windows pointing at a closed port once it was gone (2026-12-09 19:24).
+                if (V2pnPortOwner.Find(socksPort) is { } holder && holder.IsFrom(Utils.GetBinPath(string.Empty)))
+                {
+                    Logging.SaveLog($"V2pn: port {socksPort} is held by V2pn's own core {holder.Describe()}, which is going down; the system proxy is V2pn's");
+                    return true;
+                }
                 Logging.SaveLog($"V2pn: the system proxy points at port {socksPort}, which another program serves; left as is");
                 return false;
             }

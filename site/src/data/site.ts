@@ -6,14 +6,21 @@
 //   per day, short names in hub/lib/downloads.mjs). The portable Windows zip is /r/windows-<arch>-zip.
 // - The pings on the pages (38 мс and so on) are examples from the demo subscription in the screenshots, and say so.
 import fs from 'node:fs';
+import path from 'node:path';
 
+// The build runs in site/ and bundles this module into dist/, so a path relative to the module's own file points
+// nowhere once built (the version used to vanish from every page without a word): read it from the working folder.
 function latestVersion(): string {
-  try {
-    const log = fs.readFileSync(new URL('../../../CHANGELOG.md', import.meta.url), 'utf8');
-    return /^## (\d+\.\d+\.\d+)\s*$/m.exec(log)?.[1] ?? '';
-  } catch {
-    return '';
+  const candidates = [path.resolve(process.cwd(), '../CHANGELOG.md'), path.resolve(process.cwd(), 'CHANGELOG.md')];
+  for (const file of candidates) {
+    try {
+      const version = /^## (\d+\.\d+\.\d+)\s*$/m.exec(fs.readFileSync(file, 'utf8'))?.[1];
+      if (version) return version;
+    } catch {
+      // try the next one
+    }
   }
+  throw new Error('site.ts: no "## x.y.z" heading found in CHANGELOG.md (looked in ' + candidates.join(', ') + ')');
 }
 
 export const site = {

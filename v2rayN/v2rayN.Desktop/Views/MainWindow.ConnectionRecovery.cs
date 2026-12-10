@@ -480,12 +480,25 @@ public partial class MainWindow
             _autoSwitch.Searched(DateTime.UtcNow);
             // The person may have changed the server, disconnected or got the old one back meanwhile, or a command
             // may be waiting for its confirmation now.
-            if (best == null || _config.IndexId != server || !V2pnConnectionService.Instance.IsConnected
-                || status.CurrentAvailability.IsAvailable || CommandWaiting)
+            if (best == null || _config.IndexId != server || !V2pnConnectionService.Instance.IsConnected || CommandWaiting)
             {
                 return;
             }
-            Logging.SaveLog($"V2pn: {current.IndexId} stopped answering ({origin.State}); switched to {best.IndexId} in the same country");
+            // The failure that started this search is minutes old by now, and a reload since then (the network came
+            // back, a way was tried) cleared the state, which reads as "not available" as well. Look once more
+            // before giving the server up: only a failure seen now is a reason to leave it.
+            var latest = await status.TestServerAvailability() ?? status.CurrentAvailability;
+            if (_config.IndexId != server || !V2pnConnectionService.Instance.IsConnected || CommandWaiting)
+            {
+                return;
+            }
+            if (!V2pnAutoSwitch.StillFailing(latest))
+            {
+                Logging.SaveLog($"V2pn: {CountryResolver.ServerName(current)} is not failing now ({latest.State}); staying on it");
+                _autoSwitch.Recovered();
+                return;
+            }
+            Logging.SaveLog($"V2pn: {CountryResolver.ServerName(current)} ({current.IndexId}) stopped answering ({latest.State}); switched to {CountryResolver.ServerName(best)} ({best.IndexId}) in the same country");
             await profiles.SetDefaultServer(best.IndexId);
             ShowToast(ToastKind.Info, string.Format(L.AutoSwitched, CountryResolver.ServerName(current), CountryResolver.ServerName(best)));
         }

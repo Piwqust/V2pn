@@ -79,4 +79,19 @@ public sealed class V2pnAutoSwitch
         _lastSwitch = now;
         _strikes = 0;
     }
+
+    /// <summary>
+    /// Whether a check made just now still shows the server failing. Only a failure that a replacement can cure counts:
+    /// "not checked" (a reload cleared the result), "checking" and an answer all mean the server must stay. An earlier
+    /// failure is not enough: the server may have recovered while replacements were being tried (the network was still
+    /// coming up after the computer woke), and "not answering" read off a result that old swapped a working server away.
+    /// </summary>
+    public static bool StillFailing(AvailabilityCheckResult? fresh) => fresh is { CanSearchForReplacement: true };
+
+    /// <summary>The server answered again after a search began: no switch happened, so no cooldown is owed.</summary>
+    public void Recovered()
+    {
+        _lastSwitch = null;
+        _strikes = 0;
+    }
 }

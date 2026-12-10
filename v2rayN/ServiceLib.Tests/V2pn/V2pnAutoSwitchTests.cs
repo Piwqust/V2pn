@@ -63,6 +63,36 @@ public class V2pnAutoSwitchTests
     }
 
     [Test]
+    public async Task OnlyAFailureSeenNow_IsAReasonToLeaveTheServer()
+    {
+        // 2026-12-09 11:40: the state after a reload ("not checked") also reads as "not available", and a working
+        // server was switched away 0.9 s after a check proved its proxy carried traffic.
+        await V2pnAutoSwitch.StillFailing(NoAnswer).Should().BeTrue();
+        await V2pnAutoSwitch.StillFailing(new(AvailabilityState.TimedOut)).Should().BeTrue();
+        await V2pnAutoSwitch.StillFailing(new(AvailabilityState.Unreachable)).Should().BeTrue();
+
+        await V2pnAutoSwitch.StillFailing(Ok).Should().BeFalse();
+        await V2pnAutoSwitch.StillFailing(AvailabilityCheckResult.Unchecked).Should().BeFalse();
+        await V2pnAutoSwitch.StillFailing(new(AvailabilityState.Checking)).Should().BeFalse();
+        await V2pnAutoSwitch.StillFailing(Redirected).Should().BeFalse();
+        await V2pnAutoSwitch.StillFailing(null).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task ARecoveredServer_OwesNoCooldown()
+    {
+        var auto = new V2pnAutoSwitch();
+        auto.OnResult(true, true, "s1", NoAnswer, T0);
+        auto.OnResult(true, true, "s1", NoAnswer, T0);
+        auto.Searched(T0);
+        auto.Recovered();
+
+        // Nothing was switched, so the next failure is looked at the same way as the first, with no ten minutes to wait.
+        await auto.OnResult(true, true, "s1", NoAnswer, T0.AddMinutes(1)).Should().BeEqualTo(EV2pnAutoAction.RecheckSoon);
+        await auto.OnResult(true, true, "s1", NoAnswer, T0.AddMinutes(1)).Should().BeEqualTo(EV2pnAutoAction.Search);
+    }
+
+    [Test]
     public async Task On_UntilTurnedOff()
     {
         var config = new Config { UiItem = new UIItem() };

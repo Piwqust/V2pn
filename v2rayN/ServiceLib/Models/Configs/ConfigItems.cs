@@ -65,10 +65,14 @@ public class GUIItem
     public bool EnableStatistics { get; set; }
     public bool DisplayRealTimeSpeed { get; set; }
     public bool KeepOlderDedupl { get; set; }
+
+    [Obsolete("Use RoutingBasicItem instead.")]
     public int AutoUpdateInterval { get; set; }
+
     public bool EnableHWA { get; set; } = false;
     public bool EnableLog { get; set; } = true;
     public string? RootCertProvider { get; set; }
+    public string? SubConvertUrl { get; set; }
 }
 
 public class MsgUIItem
@@ -99,6 +103,7 @@ public partial class UIItem
     public int? FrozenColumnCount { get; set; }
 }
 
+[Obsolete("Use RoutingBasicItem instead.")]
 public class ConstItem
 {
     public string? SubConvertUrl { get; set; }
@@ -159,10 +164,17 @@ public class RoutingBasicItem
 {
     public string DomainStrategy { get; set; }
     public string DomainStrategy4Singbox { get; set; }
+<<<<<<< HEAD
     public string RoutingIndexId { get; set; }
 
     // V2pn: programs and sites that always go through one server or group, ahead of any rule set.
     public List<V2pnPin>? V2pnPins { get; set; }
+=======
+    public string? GeoSourceUrl { get; set; }
+    public string? SrsSourceUrl { get; set; }
+    public string? RouteRulesTemplateSourceUrl { get; set; }
+    public int AutoUpdateInterval { get; set; }
+>>>>>>> 0c0ca7fe (V2pn: v2rayN 8.0.5 (dcf69ec3))
 }
 
 public class ColumnItem
@@ -288,6 +300,7 @@ public class HappyEyeballs4RayItem
     public int? MaxConcurrentTry { get; set; }
 }
 
+<<<<<<< HEAD
 /// <summary>
 /// V2pn: "Обход блокировок". Nothing here changes how V2pn connects until <see cref="Enabled"/> is on; the other
 /// switches only matter under it.
@@ -337,4 +350,17 @@ public class V2pnBypassLearned
 
     // Unix seconds.
     public long At { get; set; }
+=======
+public class SubscriptionWorkflowItem
+{
+    public List<string>? SubIds { get; set; }
+
+    public bool UseProxy { get; set; }
+
+    public bool AutoTestAfterUpdateSubscription { get; set; } = true;
+
+    public bool AutoRemoveInvalidAfterTest { get; set; }
+
+    public bool AutoSortAfterTest { get; set; } = true;
+>>>>>>> 0c0ca7fe (V2pn: v2rayN 8.0.5 (dcf69ec3))
 }

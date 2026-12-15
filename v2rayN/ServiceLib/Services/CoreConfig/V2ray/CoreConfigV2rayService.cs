@@ -67,6 +67,7 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
             ApplyV2pnDirectFragment();
 
             var finalRule = BuildFinalRule();
+<<<<<<< HEAD
             if (context.AvailabilityProbe is { } probe)
             {
                 _coreConfig.inbounds.Add(new()
@@ -90,6 +91,10 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                 });
             }
             if (!string.IsNullOrEmpty(finalRule?.balancerTag))
+=======
+            if (!string.IsNullOrEmpty(finalRule?.balancerTag)
+                || finalRule?.outboundTag != Global.ProxyTag)
+>>>>>>> 0c0ca7fe (V2pn: v2rayN 8.0.5 (dcf69ec3))
             {
                 _coreConfig.routing.rules.Add(finalRule);
             }
@@ -145,6 +150,10 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                     continue;
                 }
                 if (!it.ConfigType.IsComplexType() && it.Port <= 0)
+                {
+                    continue;
+                }
+                if (InsecureNodeChecker.IsInsecure(it.Profile, context.RunCoreType))
                 {
                     continue;
                 }
@@ -215,7 +224,6 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                 {
                     inboundTag = [inbound.tag],
                     outboundTag = tag,
-                    type = "field"
                 };
                 if (isBalancer)
                 {
@@ -299,7 +307,7 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                 },
             });
 
-            _coreConfig.routing.rules.Add(BuildFinalRule());
+            _coreConfig.routing.rules.Add(BuildFinalRule(false));
 
             if (_config.CoreBasicItem.EnableFragment)
             {

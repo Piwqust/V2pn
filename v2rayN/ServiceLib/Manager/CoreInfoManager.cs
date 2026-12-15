@@ -76,8 +76,13 @@ public sealed class CoreInfoManager
     {
         return type switch
         {
+<<<<<<< HEAD
             // V2pn: the app updates itself from V2pn's releases (V2pnAppUpdater); v2rayN's channel would replace it with v2rayN.
             ECoreType.v2rayN => false,
+=======
+            ECoreType.v2rayN => !Utils.IsPackagedInstall()
+                && (!Utils.IsLinux() || !string.IsNullOrEmpty(GetCoreInfo(type)?.GetLinuxDownloadUrl(RuntimeInformation.ProcessArchitecture))),
+>>>>>>> 0c0ca7fe (V2pn: v2rayN 8.0.5 (dcf69ec3))
             ECoreType.Xray => true,
             ECoreType.mihomo => true,
             ECoreType.sing_box => true,
@@ -114,8 +119,6 @@ public sealed class CoreInfoManager
                     DownloadUrlWinArm64 = urlN + "/download/{0}/v2rayN-windows-arm64.zip",
                     DownloadUrlLinux64 = urlN + "/download/{0}/v2rayN-linux-64.zip",
                     DownloadUrlLinuxArm64 = urlN + "/download/{0}/v2rayN-linux-arm64.zip",
-                    DownloadUrlLinuxRiscV64 = urlN + "/download/{0}/v2rayN-linux-riscv64.zip",
-                    DownloadUrlLinuxLoong64 = urlN + "/download/{0}/v2rayN-linux-loong64.zip",
                     DownloadUrlOSX64 = urlN + "/download/{0}/v2rayN-macos-64.zip",
                     DownloadUrlOSXArm64 = urlN + "/download/{0}/v2rayN-macos-arm64.zip",
                 },

@@ -89,11 +89,18 @@ public class TaskManager
 
     private async Task UpdateTaskRunSubscription()
     {
+<<<<<<< HEAD
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         await SubInfoManager.Instance.LoadAsync();
         // V2pn: due by the list that last came, and sooner again after a failure (V2pnSubSchedule).
         var lstSubs = (await ConfigDbQuery.SubItems())?
             .Where(t => V2pnSubSchedule.IsDue(t, SubInfoManager.Instance.Get(t.Id), _scheduledSubs.GetValueOrDefault(t.Id), now))
+=======
+        var updateTime = ((DateTimeOffset)DateTime.Now).ToUnixTimeSeconds();
+        var lstSubs = (await ConfigDbQuery.SubscriptionSubItems())?
+            .Where(t => t.IsSubscriptionAutoUpdate())
+            .Where(t => updateTime - t.UpdateTime >= t.AutoUpdateInterval * 60)
+>>>>>>> 0c0ca7fe (V2pn: v2rayN 8.0.5 (dcf69ec3))
             .ToList();
 
         if (lstSubs is not { Count: > 0 })
@@ -123,7 +130,7 @@ public class TaskManager
 
     private async Task UpdateTaskRunGeo(int hours)
     {
-        if (_config.GuiItem.AutoUpdateInterval > 0 && hours > 0 && hours % _config.GuiItem.AutoUpdateInterval == 0)
+        if (_config.RoutingBasicItem.AutoUpdateInterval > 0 && hours > 0 && hours % _config.RoutingBasicItem.AutoUpdateInterval == 0)
         {
             Logging.SaveLog("Execute update geo files");
 

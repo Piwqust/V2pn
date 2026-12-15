@@ -13,15 +13,25 @@ public class SubscriptionHandler(
     private readonly Config _config = config;
     private readonly bool _blProxy = blProxy;
 
-    public async Task UpdateProcess(string subId)
+    public async Task<bool> UpdateProcess(string subId)
+    {
+        return await UpdateProcess(subId.IsNullOrEmpty() ? [] : [subId]);
+    }
+
+    public async Task<bool> UpdateProcess(List<string> subIds)
     {
         await updateFunc?.Invoke(false, ResUI.MsgUpdateSubscriptionStart);
-        var subItem = await ConfigDbQuery.SubItems();
+        var subItem = await ConfigDbQuery.SubscriptionSubItems();
+        subIds = subIds?.Where(id => id.IsNotEmpty()).Distinct().ToList() ?? [];
+        if (subIds is { Count: > 0 })
+        {
+            subItem = subItem?.Where(t => subIds.Contains(t.Id)).ToList();
+        }
 
         if (subItem is not { Count: > 0 })
         {
             await updateFunc?.Invoke(false, ResUI.MsgNoValidSubscription);
-            return;
+            return false;
         }
 
         await ConfigTextHandler.ResetDefaultServer();
@@ -39,8 +49,16 @@ public class SubscriptionHandler(
             await gate.WaitAsync();
             try
             {
+<<<<<<< HEAD
                 // The list was read before waiting; the other update may have changed this subscription since.
                 var item = await ConfigDbQuery.GetSubItem(listed.Id) ?? listed;
+=======
+                if (!IsValidSubscription(item))
+                {
+                    continue;
+                }
+
+>>>>>>> 0c0ca7fe (V2pn: v2rayN 8.0.5 (dcf69ec3))
                 var hashCode = $"{item.Remarks}->";
                 if (!item.Enabled)
                 {
@@ -93,9 +111,12 @@ public class SubscriptionHandler(
             }
         }
 
-        await updateFunc?.Invoke(successCount > 0, $"{ResUI.MsgUpdateSubscriptionEnd}");
+        var success = successCount > 0;
+        await updateFunc?.Invoke(success, $"{ResUI.MsgUpdateSubscriptionEnd}");
+        return success;
     }
 
+<<<<<<< HEAD
     /// <summary>
     /// V2pn: new-url or new-domain from the panel (HTTP headers only), honoured for a subscription whose verified
     /// partner's listing names the new host (V2pnSubDefaults.MovedUrl). The subscription keeps its id, name and
@@ -163,16 +184,14 @@ public class SubscriptionHandler(
     }
 
     private bool IsValidSubscription(SubItem item, string subId)
+=======
+    private bool IsValidSubscription(SubItem item)
+>>>>>>> 0c0ca7fe (V2pn: v2rayN 8.0.5 (dcf69ec3))
     {
         var id = item.Id.TrimEx();
         var url = item.Url.TrimEx();
 
-        if (id.IsNullOrEmpty() || url.IsNullOrEmpty())
-        {
-            return false;
-        }
-
-        if (subId.IsNotEmpty() && item.Id != subId)
+        if (!item.IsSubscription() || id.IsNullOrEmpty())
         {
             return false;
         }
@@ -311,9 +330,9 @@ public class SubscriptionHandler(
             // If conversion is needed
             if (_item.ConvertTarget.IsNotEmpty())
             {
-                var subConvertUrl = _handler._config.ConstItem.SubConvertUrl.IsNullOrEmpty()
+                var subConvertUrl = _handler._config.GuiItem.SubConvertUrl.IsNullOrEmpty()
                     ? Global.SubConvertUrls.FirstOrDefault()
-                    : _handler._config.ConstItem.SubConvertUrl;
+                    : _handler._config.GuiItem.SubConvertUrl;
 
                 url = string.Format(subConvertUrl!, Utils.UrlEncode(url));
 

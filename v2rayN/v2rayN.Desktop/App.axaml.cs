@@ -26,9 +26,9 @@ public partial class App : Application
             MenuItem.TemplateAppliedEvent.AddClassHandler<MenuItem>((item, _) => Dispatcher.UIThread.Post(() => MacShowGesture(item), DispatcherPriority.Loaded));
         }
         AvaloniaXamlLoader.Load(this);
-        if (!OperatingSystem.IsWindows())
+        if (Common.AppBuilderExtension.BundlesCjk)
         {
-            // V2pn: on Windows the system fonts cover Chinese, Japanese and Korean (see AppBuilderExtension).
+            // V2pn: elsewhere the system's fonts cover Chinese, Japanese and Korean (see AppBuilderExtension).
             Resources["AppFontFamily"] = new FontFamily($"avares://V2pn/Assets/Fonts#Inter, {Common.AppBuilderExtension.CjkFontFamilyName}");
         }
         Common.SemiRounding.Apply(this);

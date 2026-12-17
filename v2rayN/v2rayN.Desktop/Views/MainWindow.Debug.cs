@@ -86,6 +86,11 @@ public partial class MainWindow
             }
             Dispatcher.UIThread.Post(() =>
             {
+                // macOS may report one new file twice; the first report has taken it.
+                if (!File.Exists(e.FullPath))
+                {
+                    return;
+                }
                 var waited = System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
                 var began = System.Diagnostics.Stopwatch.GetTimestamp();
                 try
@@ -185,6 +190,9 @@ public partial class MainWindow
                 .OfType<Control>().FirstOrDefault(c => c.Name == controlName);
         switch (control)
         {
+            case Button { Flyout: { } flyout } button:
+                flyout.ShowAt(button);
+                break;
             case Button { Command: { } command } button when command.CanExecute(button.CommandParameter):
                 command.Execute(button.CommandParameter);
                 break;

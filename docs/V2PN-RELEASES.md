@@ -291,7 +291,7 @@ The window a person sees after opening the `.dmg` lives in `tools/installer/maco
 - `settings.py`: tells `dmgbuild` how the window opens. `tools/package-macos.sh` runs it; `dmgbuild` and its two libraries are pinned by hash in `requirements.txt` and need Python 3.11 or later;
 - `V2PN_PLAIN_DMG=1` makes an image without any of this, for a Mac without Python or a network.
 
-The image is LZMA-compressed (macOS 10.15 and later): 114 MB instead of 163 MB in 1.7.1.
+The image is LZMA-compressed (macOS 10.15 and later): 114 MB instead of 163 MB in 1.7.1, and 120 MB from 1.8.1 on, which carries 1.8.0's updater too (see "The Mac's updater").
 
 ### macOS: Apple signing
 

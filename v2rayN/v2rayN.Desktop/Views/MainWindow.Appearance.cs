@@ -48,7 +48,8 @@ public partial class MainWindow
         {
             return a.SidebarWidth switch
             {
-                "narrow" => 256,
+                // "Subscriptions" on its tab needs a third of this.
+                "narrow" => 264,
                 "wide" when windowWidth is > 0 and < 1000 => 288,
                 "wide" => 340,
                 _ => 288,

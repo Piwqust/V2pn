@@ -1434,7 +1434,8 @@
     <Style Selector="ListBox.sidetabs > ListBoxItem">
         <Setter Property="MinHeight" Value="46" />
         <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusSegment}" />
-        <Setter Property="Padding" Value="6,0" />
+        <!--  The names are centred and need the whole slot: "Subscriptions" was cut with 6 at each side.  -->
+        <Setter Property="Padding" Value="0" />
     </Style>
     <Style Selector="StackPanel.tabbody">
         <Setter Property="Spacing" Value="3" />

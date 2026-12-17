@@ -7,8 +7,8 @@
         <Setter Property="BorderBrush" Value="{DynamicResource V2Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusControl}" />
-        <Setter Property="Padding" Value="12,0" />
-        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="Padding" Value="{DynamicResource V2ButtonPadding}" />
+        <Setter Property="MinHeight" Value="{DynamicResource V2ButtonHeight}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -109,21 +109,21 @@
 
         <Style Selector="^.icon">
             <Setter Property="Padding" Value="0" />
-            <Setter Property="Width" Value="32" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="MinHeight" Value="32" />
-            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Width" Value="{DynamicResource V2IconButtonSize}" />
+            <Setter Property="Height" Value="{DynamicResource V2IconButtonSize}" />
+            <Setter Property="MinHeight" Value="{DynamicResource V2IconButtonSize}" />
+            <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusIconButton}" />
         </Style>
         <Style Selector="^.small">
-            <Setter Property="MinHeight" Value="28" />
-            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="MinHeight" Value="{DynamicResource V2SmallButtonHeight}" />
+            <Setter Property="Padding" Value="{DynamicResource V2SmallButtonPadding}" />
             <Setter Property="FontSize" Value="12" />
         </Style>
         <Style Selector="^.tiny">
-            <Setter Property="MinHeight" Value="24" />
-            <Setter Property="Height" Value="24" />
-            <Setter Property="Padding" Value="8,0" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="MinHeight" Value="{DynamicResource V2TinyButtonHeight}" />
+            <Setter Property="Height" Value="{DynamicResource V2TinyButtonHeight}" />
+            <Setter Property="Padding" Value="{DynamicResource V2TinyButtonPadding}" />
+            <Setter Property="FontSize" Value="{DynamicResource V2TinyButtonFontSize}" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Foreground" Value="{DynamicResource V2Muted}" />
         </Style>
@@ -142,10 +142,10 @@
             <Setter Property="Foreground" Value="{DynamicResource V2Faint}" />
         </Style>
         <Style Selector="^.small.icon">
-            <Setter Property="Width" Value="28" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="MinHeight" Value="28" />
-            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Width" Value="{DynamicResource V2SmallButtonHeight}" />
+            <Setter Property="Height" Value="{DynamicResource V2SmallButtonHeight}" />
+            <Setter Property="MinHeight" Value="{DynamicResource V2SmallButtonHeight}" />
+            <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusSmallIconButton}" />
         </Style>
         <Style Selector="^:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="BoxShadow" Value="{DynamicResource V2FocusShadow}" />
@@ -156,10 +156,10 @@
     <ControlTheme x:Key="V2NavItem" TargetType="ListBoxItem">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource V2InkSoft}" />
-        <Setter Property="Padding" Value="10,0" />
-        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="{DynamicResource V2NavItemPadding}" />
+        <Setter Property="MinHeight" Value="{DynamicResource V2NavItemHeight}" />
         <Setter Property="Margin" Value="0,1" />
-        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusNavItem}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Template">
@@ -215,7 +215,7 @@
         <Setter Property="Foreground" Value="{DynamicResource V2Ink}" />
         <Setter Property="Padding" Value="10,0" />
         <Setter Property="Margin" Value="6,1" />
-        <Setter Property="MinHeight" Value="54" />
+        <Setter Property="MinHeight" Value="{DynamicResource V2TableRowHeight}" />
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -255,8 +255,8 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource V2Muted}" />
         <Setter Property="Padding" Value="10,0" />
-        <Setter Property="MinHeight" Value="28" />
-        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="MinHeight" Value="{DynamicResource V2SegmentHeight}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusSegmentItem}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -292,7 +292,7 @@
     <ControlTheme x:Key="V2Segmented" TargetType="ListBox">
         <Setter Property="Background" Value="{DynamicResource V2CardMutedBackground}" />
         <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusSegment}" />
-        <Setter Property="Padding" Value="3" />
+        <Setter Property="Padding" Value="{DynamicResource V2SegmentedPadding}" />
         <Setter Property="ItemContainerTheme" Value="{StaticResource V2SegmentItem}" />
         <Setter Property="ItemsPanel">
             <ItemsPanelTemplate>
@@ -333,8 +333,8 @@
         <Setter Property="Foreground" Value="{DynamicResource V2Ink}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusRow}" />
-        <Setter Property="Padding" Value="10,0,6,0" />
-        <Setter Property="MinHeight" Value="50" />
+        <Setter Property="Padding" Value="{DynamicResource V2SideRowPadding}" />
+        <Setter Property="MinHeight" Value="{DynamicResource V2SideRowHeight}" />
         <Setter Property="Margin" Value="0,1" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -369,8 +369,8 @@
             <Setter Property="BoxShadow" Value="{DynamicResource V2ChipShadow}" />
         </Style>
         <Style Selector="^.indent">
-            <Setter Property="Padding" Value="22,0,6,0" />
-            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="Padding" Value="{DynamicResource V2SideRowIndentPadding}" />
+            <Setter Property="MinHeight" Value="{DynamicResource V2SideRowIndentHeight}" />
         </Style>
         <Style Selector="^:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="BoxShadow" Value="{DynamicResource V2FocusShadow}" />
@@ -401,8 +401,8 @@
     <!--  Feature tiles on the map.  -->
     <ControlTheme x:Key="V2RailTile" TargetType="Button">
         <Setter Property="Width" Value="88" />
-        <Setter Property="MinHeight" Value="64" />
-        <Setter Property="Padding" Value="4,8" />
+        <Setter Property="MinHeight" Value="{DynamicResource V2RailTileHeight}" />
+        <Setter Property="Padding" Value="{DynamicResource V2RailTilePadding}" />
         <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusFloatingInner}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource V2InkSoft}" />
@@ -513,9 +513,9 @@
         <Setter Property="Foreground" Value="{DynamicResource V2Muted}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Medium" />
-        <Setter Property="Padding" Value="14,0" />
-        <Setter Property="MinHeight" Value="32" />
-        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="{DynamicResource V2TabItemPadding}" />
+        <Setter Property="MinHeight" Value="{DynamicResource V2TabItemHeight}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusTabItem}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <ControlTemplate>
@@ -564,9 +564,9 @@
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Padding" Value="10,0" />
-        <Setter Property="Height" Value="28" />
+        <Setter Property="Height" Value="{DynamicResource V2TitleTabHeight}" />
         <Setter Property="MinWidth" Value="28" />
-        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusTitleTab}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <ControlTemplate>
@@ -617,11 +617,11 @@
                 <DockPanel>
                     <Border
                         Name="PART_TabStrip"
-                        Margin="0,0,0,12"
-                        Padding="4"
+                        Margin="{DynamicResource V2TabStripMargin}"
+                        Padding="{DynamicResource V2TabStripPadding}"
                         HorizontalAlignment="Left"
                         Background="{DynamicResource V2TabTrack}"
-                        CornerRadius="14"
+                        CornerRadius="{DynamicResource V2RadiusTabStrip}"
                         DockPanel.Dock="Top">
                         <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
                     </Border>
@@ -747,7 +747,7 @@
         </Style>
     </ControlTheme>
 
-    <!--  Switch: a 44x26 track with an even 3 px inset around a 20 px knob. Replaces Semi's (an 18 px
+    <!--  Switch: a 44x26 track with an even 3 px inset around a 20 px knob (34x20, 2 and 16 in the compact set). Replaces Semi's (an 18 px
           knob in a 24 px track looked squashed). ToggleSwitch moves PART_MovingKnobs by the width of
           PART_SwitchKnob, so that canvas is exactly the knob's travel (38 inner - 20 knob = 18).
           The knob slide and the track fade live in V2pnMotion.axaml, so they stop when motion is off;
@@ -762,19 +762,19 @@
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Border
                         Name="PART_Track"
-                        Width="44"
-                        Height="26"
-                        Padding="3"
+                        Width="{DynamicResource V2SwitchWidth}"
+                        Height="{DynamicResource V2SwitchHeight}"
+                        Padding="{DynamicResource V2SwitchInset}"
                         Background="{DynamicResource ToggleSwitchContainerUnCheckedDefaultBackground}"
                         BoxShadow="{DynamicResource V2SwitchTrackShadow}"
                         CornerRadius="13"
                         TemplatedControl.IsTemplateFocusTarget="True">
                         <Canvas
                             Name="PART_SwitchKnob"
-                            Width="18"
-                            Height="20"
+                            Width="{DynamicResource V2SwitchTravel}"
+                            Height="{DynamicResource V2SwitchKnob}"
                             HorizontalAlignment="Left">
-                            <Panel Name="PART_MovingKnobs" Width="20" Height="20">
+                            <Panel Name="PART_MovingKnobs" Width="{DynamicResource V2SwitchKnob}" Height="{DynamicResource V2SwitchKnob}">
                                 <Border
                                     Name="PART_Knob"
                                     Background="White"
@@ -820,7 +820,7 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource V2RadiusRow}" />
         <Setter Property="Padding" Value="10,0,8,0" />
-        <Setter Property="MinHeight" Value="52" />
+        <Setter Property="MinHeight" Value="{DynamicResource V2PickItemHeight}" />
         <Setter Property="Margin" Value="0,1" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -856,8 +856,8 @@
     <ControlTheme x:Key="V2ChipItem" TargetType="ListBoxItem">
         <Setter Property="Background" Value="{DynamicResource V2NeutralFill}" />
         <Setter Property="Foreground" Value="{DynamicResource V2InkSoft}" />
-        <Setter Property="Padding" Value="12,0" />
-        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="Padding" Value="{DynamicResource V2ChipItemPadding}" />
+        <Setter Property="MinHeight" Value="{DynamicResource V2ChipItemHeight}" />
         <Setter Property="Margin" Value="0,0,6,6" />
         <Setter Property="CornerRadius" Value="15" />
         <Setter Property="FontSize" Value="13" />

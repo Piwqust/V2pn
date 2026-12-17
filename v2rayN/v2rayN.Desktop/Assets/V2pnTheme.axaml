@@ -454,6 +454,47 @@
     <CornerRadius x:Key="V2RadiusBarInner">13</CornerRadius>
     <CornerRadius x:Key="V2RadiusSegment">10</CornerRadius>
     <CornerRadius x:Key="V2RadiusIconTile">10</CornerRadius>
+    <!--  Sizes of the controls (V2pnControls.axaml). The Mac look (Common/MacLook.cs) has its own values for some of
+          them, in V2pnMacSizes.axaml.  -->
+    <x:Double x:Key="V2ButtonHeight">34</x:Double>
+    <Thickness x:Key="V2ButtonPadding">12,0</Thickness>
+    <x:Double x:Key="V2IconButtonSize">32</x:Double>
+    <CornerRadius x:Key="V2RadiusIconButton">10</CornerRadius>
+    <x:Double x:Key="V2SmallButtonHeight">28</x:Double>
+    <Thickness x:Key="V2SmallButtonPadding">9,0</Thickness>
+    <CornerRadius x:Key="V2RadiusSmallIconButton">9</CornerRadius>
+    <x:Double x:Key="V2TinyButtonHeight">24</x:Double>
+    <Thickness x:Key="V2TinyButtonPadding">8,0</Thickness>
+    <x:Double x:Key="V2TinyButtonFontSize">12</x:Double>
+    <x:Double x:Key="V2NavItemHeight">36</x:Double>
+    <Thickness x:Key="V2NavItemPadding">10,0</Thickness>
+    <CornerRadius x:Key="V2RadiusNavItem">12</CornerRadius>
+    <x:Double x:Key="V2TableRowHeight">54</x:Double>
+    <x:Double x:Key="V2SegmentHeight">28</x:Double>
+    <CornerRadius x:Key="V2RadiusSegmentItem">7</CornerRadius>
+    <Thickness x:Key="V2SegmentedPadding">3</Thickness>
+    <x:Double x:Key="V2SideRowHeight">50</x:Double>
+    <Thickness x:Key="V2SideRowPadding">10,0,6,0</Thickness>
+    <x:Double x:Key="V2SideRowIndentHeight">44</x:Double>
+    <Thickness x:Key="V2SideRowIndentPadding">22,0,6,0</Thickness>
+    <x:Double x:Key="V2RailTileHeight">64</x:Double>
+    <Thickness x:Key="V2RailTilePadding">4,8</Thickness>
+    <x:Double x:Key="V2TabItemHeight">32</x:Double>
+    <Thickness x:Key="V2TabItemPadding">14,0</Thickness>
+    <CornerRadius x:Key="V2RadiusTabItem">10</CornerRadius>
+    <Thickness x:Key="V2TabStripMargin">0,0,0,12</Thickness>
+    <Thickness x:Key="V2TabStripPadding">4</Thickness>
+    <CornerRadius x:Key="V2RadiusTabStrip">14</CornerRadius>
+    <x:Double x:Key="V2TitleTabHeight">28</x:Double>
+    <CornerRadius x:Key="V2RadiusTitleTab">9</CornerRadius>
+    <x:Double x:Key="V2PickItemHeight">52</x:Double>
+    <x:Double x:Key="V2ChipItemHeight">30</x:Double>
+    <Thickness x:Key="V2ChipItemPadding">12,0</Thickness>
+    <x:Double x:Key="V2SwitchWidth">44</x:Double>
+    <x:Double x:Key="V2SwitchHeight">26</x:Double>
+    <Thickness x:Key="V2SwitchInset">3</Thickness>
+    <x:Double x:Key="V2SwitchKnob">20</x:Double>
+    <x:Double x:Key="V2SwitchTravel">18</x:Double>
     <StreamGeometry x:Key="V2SpinnerArc">M6,1 A5,5 0 1 1 1,6</StreamGeometry>
     <!--  The fork: one stroke wide (32), 3.25 x 3.5 strokes, every diagonal 45 degrees. Same drawing as the app icon.  -->
     <StreamGeometry x:Key="V2BrandFork">M0,0 L32,0 L32,40 L72,0 L104,0 L104,32 L85.255,32 L64,53.255 L64,112 L32,112 L32,72 L0,40 Z</StreamGeometry>

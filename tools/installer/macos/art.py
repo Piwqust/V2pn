@@ -1,159 +1,145 @@
 """Draws the Mac disk image's pictures: the background of its window and the icon of the mounted disk.
 
-Usage (on Windows, with Edge and Pillow):  py -3.12 tools/installer/macos/art.py
+Usage (on Windows; needs Blender 5, Edge, Pillow, NumPy and SciPy; a minute, no windows):
+  py -3.12 tools/installer/macos/art.py [disk.png]
 
 Writes next to itself:
-  background.png, background@2x.png   the window's picture, 1 and 2 pixels a point (make_dmg.sh joins them)
+  background.png, background@2x.png   the window's picture, 1 and 2 pixels a point (dmgbuild joins them)
   disk.icns                           the disk's icon on the desktop and in the sidebar
 
-The window is a scene from V2pn itself: the app's own map (Assets/Map/world.json) at night, unprotected red on the side
-of the app, safe green on the side of the Applications folder, and a route between them. Finder draws the two icons and
-their names over the picture; where they stand is in layout.json, which settings.py gives to Finder and this script
-draws around. Finder writes the names black on a light system and white on a dark one whatever the picture is, so each
-stands on a chip of a middle tone that both can be read on. A Finder told to show the path bar everywhere takes 28 points
-off the bottom of this window too: nothing that matters is drawn there.
+The scene is a device being switched on: a dark machined plate with two wells. The tube around V2pn is out, arrows light
+up one after another in the channel, and the tube around Applications burns; its light runs over the rings turned in the
+metal. This script works out the plate, scene.py renders it in Blender from straight above, develop() makes a picture of
+the light, Edge sets the words.
+
+Finder draws the two icons and their names over the picture; where they stand is in layout.json, which settings.py gives
+to Finder and this script draws around. Finder writes the names black on a light system and white on a dark one whatever
+the picture is, so each stands on a chip of a middle tone that both can be read on. A Finder told to show the path bar
+everywhere takes 28 points off the bottom of this window too: nothing that matters is drawn there.
 """
 import json
-import math
 import os
-import re
 import subprocess
 import sys
 import tempfile
 
+import numpy as np
 from PIL import Image
+from scipy.ndimage import gaussian_filter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..', '..'))
-DESKTOP = os.path.join(ROOT, 'v2rayN', 'v2rayN.Desktop')
 LAYOUT = json.load(open(os.path.join(HERE, 'layout.json'), encoding='utf-8'))
 EDGE = [r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe']
+BLENDER = [os.environ.get('BLENDER', ''), r'C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe']
 
 FORK = 'M0,0 L32,0 L32,40 L72,0 L104,0 L104,32 L85.255,32 L64,53.255 L64,112 L32,112 L32,72 L0,40 Z'
 SIGNAL, SAFE = '#FF3D1F', '#3DD68C'
-# Chips under the names: 3.5 : 1 or better against white and against black.
-CHIP_APP, CHIP_FOLDER = '#F03A1E', '#1F9A60'
+# Under the names: 4 : 1 or better against white and against black. V2pn's is out, as its tube is.
+CHIP_OUT, CHIP_LIT = '#85807d', '#E23A1C'
 
-# The part of the world shown, in world.json's 2400 x 1560 plane, and points closer than STEP to the last are dropped.
-MAP_X, MAP_Y, MAP_W = 985, 430, 640
-STEP = 0.9
-DOTS = ['DE', 'NL', 'FI', 'PL', 'SE', 'FR', 'GB', 'LV', 'AT', 'TR', 'IT', 'ES', 'EE', 'CH', 'NO', 'CZ', 'RO', 'BG', 'IE', 'PT', 'GR', 'KZ', 'GE', 'AM', 'UA']
-
-
-def land(width, height):
-    world = json.load(open(os.path.join(DESKTOP, 'Assets', 'Map', 'world.json'), encoding='utf-8'))
-    k = width / MAP_W
-    map_h = height / k
-    paths, dots = [], []
-    for code, c in sorted(world['countries'].items()):
-        x0, y0, x1, y1 = c['b']
-        if x1 < MAP_X or y1 < MAP_Y or x0 > MAP_X + MAP_W or y0 > MAP_Y + map_h:
-            continue
-        for part in re.findall(r'M[^M]*', c['d']):
-            points = [(float(x), float(y)) for x, y in re.findall(r'(-?[\d.]+),(-?[\d.]+)', part)]
-            kept = [points[0]]
-            for p in points[1:]:
-                if math.dist(p, kept[-1]) >= STEP:
-                    kept.append(p)
-            if len(kept) > 2:
-                paths.append('M' + 'L'.join(f'{(x - MAP_X) * k:.1f},{(y - MAP_Y) * k:.1f}' for x, y in kept) + 'Z')
-        if code in DOTS:
-            dots.append(((c['x'] - MAP_X) * k, (c['y'] - MAP_Y) * k))
-    return ''.join(paths), dots
+W, H = LAYOUT['width'], LAYOUT['height'] + LAYOUT['bleed']
+APP, FOLDER = LAYOUT['app'], LAYOUT['folder']
+# The wells hold the icon and its name under it: half sizes, corner, and how much lower than the icon the middle is.
+WELL = LAYOUT['well']
+SCREEN = LAYOUT['screen']
+# Vertices a point, and points of plate beyond the picture's edge.
+FINE, MARGIN = 3, 30
 
 
-def mix(a, b, t):
-    a, b = (tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in (a, b))
-    return '#' + ''.join(f'{round(x + (y - x) * t):02x}' for x, y in zip(a, b))
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
-def background():
-    w, h = LAYOUT['width'], LAYOUT['height'] + LAYOUT['bleed']
-    ax, ay = LAYOUT['app']
-    fx, fy = LAYOUT['folder']
-    size = LAYOUT['icon']
-    paths, dots = land(w, h)
-    chip_y = ay + size / 2 + LAYOUT['label_drop']
+def plate(out):
+    """The plate: height, colour, roughness of every vertex, worked out from the distance to what is cut into it."""
+    x, y = (np.linspace(-MARGIN, n + MARGIN, (n + 2 * MARGIN) * FINE + 1) for n in (W, H))
+    xx, yy = np.meshgrid(x, y)
 
-    # The route: from beside the app's icon over the map into the drop zone.
-    x0, x1 = ax + size / 2 + 20, fx - size / 2 - 34
-    y = ay - 6
-    rise = 38
-    p = lambda t: ((1 - t) ** 2 * x0 + 2 * (1 - t) * t * (x0 + x1) / 2 + t * t * x1,
-                   (1 - t) ** 2 * y + 2 * (1 - t) * t * (y - 2 * rise) + t * t * y)
-    route = f'M{x0},{y} Q{(x0 + x1) / 2},{y - 2 * rise} {x1},{y}'
-    end, before = p(1), p(0.93)
-    angle = math.degrees(math.atan2(end[1] - before[1], end[0] - before[0]))
-    beads = ''.join(
-        f'<circle cx="{p(t)[0]:.1f}" cy="{p(t)[1]:.1f}" r="{r}" fill="#fff" opacity="{o}"/>'
-        for t, r, o in ((0.40, 1.6, .35), (0.46, 2.1, .6), (0.53, 2.9, 1)))
-    bx, by = p(0.53)
+    def box(cx, cy, half_x, half_y, corner):
+        qx, qy = np.abs(xx - cx) - half_x + corner, np.abs(yy - cy) - half_y + corner
+        return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - corner
 
-    zone = size + 44
+    def join(a, b, k):
+        h = np.clip(.5 + .5 * (b - a) / k, 0, 1)
+        return b * (1 - h) + a * h - k * h * (1 - h)
 
-    def server(x, y):
-        t = min(1, max(0, (x - 120) / (w - 240)))
-        # Not under an icon, the route, the zone or the words.
-        if (math.dist((x, y), (ax, ay)) < size * .7 or y > chip_y + 40 or y < 92
-                or x > fx - zone / 2 - 14 or min(math.dist((x, y), p(i / 20)) for i in range(21)) < 15):
-            return ''
-        c = mix(SIGNAL, SAFE, t)
-        return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.2" fill="#0c0c0f"/><circle cx="{x:.1f}" cy="{y:.1f}" r="2.5" fill="{c}" opacity=".85"/>'
+    half_x, half_y, corner, lower = WELL
+    wells = [box(at[0], at[1] + lower, half_x, half_y, corner) for at in (APP, FOLDER)]
+    channel = box((APP[0] + FOLDER[0]) / 2, APP[1], (FOLDER[0] - APP[0]) / 2, 25, 8)
+    hole = join(join(wells[0], channel, 16), wells[1], 16)
+    screen = box(*SCREEN)
 
-    card_w, (card_y, card_h) = w - 2 * 24, LAYOUT['card']
-    fonts = os.path.join(DESKTOP, 'Assets', 'Fonts').replace('\\', '/')
-    faces = ''.join(f"@font-face{{font-family:Inter;font-weight:{n};src:url('file:///{fonts}/Inter-{f}.ttf')}}"
-                    for n, f in ((400, 'Regular'), (500, 'Medium'), (600, 'SemiBold')))
+    z = np.zeros_like(xx)
+    # A raised lip around the hole, with a step of its own.
+    z += 3.0 * smooth(13.0, 10.6, hole)
+    z -= 1.1 * np.exp(-((hole - 7.6) / .55) ** 2)
+    # Rings turned in the metal around it: a few at V2pn, and far out from Applications, as if it sent them.
+    away = np.maximum(hole - 13, 0)
+    reach = 13 + 47 * smooth(APP[0] + 150, FOLDER[0] - 40, xx)
+    z += 1.0 * np.cos(away * 2 * np.pi / 8.0) * smooth(0, 5, away) * np.exp(-(away / reach) ** 1.5) * smooth(1, 9, screen)
+    # The hole itself: a chamfer, then the wall.
+    z -= 1.6 * smooth(3.2, .6, hole) + 15.5 * smooth(.9, -1.6, hole)
+    # The little screen of the hint.
+    z += 1.0 * smooth(4.2, 2.6, screen) * smooth(13, 20, hole)
+    z -= 5.2 * smooth(1.0, -1.2, screen)
 
-    def step(text, strong=False):
-        return f'<b>{text}</b>' if strong else f'<span>{text}</span>'
+    inside, glass = smooth(0, -1.5, hole), smooth(0, -1.2, screen)
+    tone = np.empty((*xx.shape, 3))
+    tone[:] = (.046, .046, .052)
+    tone += (np.array([.0075, .0075, .0090]) - tone) * np.maximum(inside, glass)[..., None]
+    rough = .40 + .06 * inside - .12 * glass - .14 * smooth(13, 10, hole) * smooth(-.2, .6, hole)
+    metal = 1 - np.maximum(inside, glass)
+    np.savez(out, size=(W, H), app=APP, folder=FOLDER, well=WELL, x=x, y=y,
+             **{k: v.astype(np.float32) for k, v in (('z', z), ('tone', tone), ('rough', rough), ('metal', metal))})
 
-    arrow = '<i>›</i>'
-    return w, h, f'''<!doctype html><meta charset="utf-8"><style>{faces}
+
+def develop(light):
+    """From the light of the scene, which has no upper end, to a picture: it blooms, then goes through a film curve."""
+    def blur(sigma):
+        return gaussian_filter(light, (sigma * 2, sigma * 2, 0), mode='nearest', truncate=3)
+
+    light = light + blur(2.2) * .20 + blur(8) * .13 + blur(26) * .10 + blur(80) * .07
+    x = light * 1.0
+    # Light too strong for its colour whitens, as on film.
+    over = np.maximum(x.max(-1, keepdims=True) - 1.1, 0)
+    x = x + over * [0, .070, .045]
+    x = np.clip((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0, 1) ** (1 / 2.2)
+    # Noise of a level or so: without it the dark metal shows bands.
+    r = np.random.default_rng(7)
+    x = x * 255 + (r.random(x.shape[:2]) + r.random(x.shape[:2]) - 1)[..., None] * 1.5
+    return Image.fromarray(np.clip(x + .5, 0, 255).astype(np.uint8))
+
+
+def words(behind):
+    """The page laid over the scene: the heading, the chips under the names, the way past the first launch."""
+    chip_y = APP[1] + LAYOUT['icon'] / 2 + LAYOUT['label_drop']
+    fonts = os.path.join(ROOT, 'site', 'static', 'assets', 'fonts').replace('\\', '/')
+    faces = ''.join(f"@font-face{{font-family:'{family}';font-weight:100 900;src:url('file:///{fonts}/{name}-{part}.woff2');unicode-range:{span}}}"
+                    for family, name in (('Inter Tight', 'inter-tight'), ('Inter', 'inter'))
+                    for part, span in (('latin', 'U+0000-024F,U+2000-2BFF'), ('cyrillic', 'U+0400-04FF')))
+    chips = ''.join(f'<rect x="{x - half}" y="{chip_y - 11}" width="{2 * half}" height="22" rx="11" fill="{colour}"/>'
+                    f'<rect x="{x - half + .5}" y="{chip_y - 10.5}" width="{2 * half - 1}" height="21" rx="10.5" fill="none" stroke="#fff" stroke-opacity=".2"/>'
+                    for x, half, colour in ((APP[0], 32, CHIP_OUT), (FOLDER[0], 52, CHIP_LIT)))
+    way = lambda *steps: '<i>›</i>'.join([*steps[:-1], f'<b>{steps[-1]}</b>'])
+    cx, cy, half_x, half_y, _ = SCREEN
+    return W, H, f'''<!doctype html><meta charset="utf-8"><style>{faces}
 *{{margin:0;box-sizing:border-box}}
-html,body{{width:{w}px;height:{h}px;overflow:hidden;background:#0d0d10;font-family:Inter;-webkit-font-smoothing:antialiased}}
-svg{{position:absolute;inset:0}}
-.head{{position:absolute;top:22px;left:0;right:0;text-align:center;color:#f4f4f6}}
-.head h1{{font-size:21px;font-weight:600;letter-spacing:-.35px;line-height:28px}}
-.head p{{font-size:14px;font-weight:500;color:#a4a6b0;line-height:20px;margin-top:2px}}
-.card{{position:absolute;left:24px;top:{card_y}px;width:{card_w}px;height:{card_h}px;border-radius:16px;
-  background:linear-gradient(180deg,rgba(45,45,54,.90),rgba(30,30,37,.92));border:1px solid rgba(255,255,255,.085);
-  box-shadow:0 10px 30px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.05);display:flex;align-items:center;padding:0 20px 0 18px;gap:16px}}
-.card .sh{{flex:none;width:38px;height:38px;border-radius:11px;background:rgba(61,214,140,.13);display:grid;place-items:center}}
-.card .sh svg{{position:static}}
-.lines{{flex:1;display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:5px;font-size:11.5px;line-height:17px;color:#c9cad2;white-space:nowrap}}
-.lines em{{font-style:normal;color:#8d8f9a}}
-.lines i{{font-style:normal;color:#6d6f7a;margin:0 5px}}
-.lines b{{font-weight:600;color:#fff}}
-</style>
-<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}">
-<defs>
- <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#111115"/><stop offset="1" stop-color="#0b0b0e"/></linearGradient>
- <linearGradient id="land" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b2328"/><stop offset=".42" stop-color="#26272f"/><stop offset="1" stop-color="#202a2b"/></linearGradient>
- <radialGradient id="red" gradientUnits="userSpaceOnUse" cx="{ax}" cy="{ay}" r="250"><stop offset="0" stop-color="{SIGNAL}" stop-opacity=".50"/><stop offset=".42" stop-color="{SIGNAL}" stop-opacity=".16"/><stop offset="1" stop-color="{SIGNAL}" stop-opacity="0"/></radialGradient>
- <radialGradient id="green" gradientUnits="userSpaceOnUse" cx="{fx}" cy="{fy}" r="260"><stop offset="0" stop-color="{SAFE}" stop-opacity=".40"/><stop offset=".42" stop-color="{SAFE}" stop-opacity=".14"/><stop offset="1" stop-color="{SAFE}" stop-opacity="0"/></radialGradient>
- <linearGradient id="way" gradientUnits="userSpaceOnUse" x1="{x0}" y1="0" x2="{x1}" y2="0"><stop offset="0" stop-color="{SIGNAL}" stop-opacity=".15"/><stop offset=".22" stop-color="#ff6a3c"/><stop offset=".62" stop-color="#d8c27a"/><stop offset="1" stop-color="{SAFE}"/></linearGradient>
- <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0d10" stop-opacity=".82"/><stop offset=".21" stop-color="#0d0d10" stop-opacity=".1"/><stop offset=".66" stop-color="#0d0d10" stop-opacity="0"/><stop offset=".9" stop-color="#0d0d10" stop-opacity=".78"/><stop offset="1" stop-color="#0d0d10" stop-opacity=".9"/></linearGradient>
- <filter id="soft" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="6"/></filter>
- <filter id="glow" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="5"/></filter>
-</defs>
-<rect width="{w}" height="{h}" fill="url(#sea)"/>
-<path d="{paths}" fill="url(#land)" stroke="#42444f" stroke-width=".7" stroke-linejoin="round"/>
-<rect width="{w}" height="{h}" fill="url(#red)"/><rect width="{w}" height="{h}" fill="url(#green)"/>
-<rect width="{w}" height="{h}" fill="url(#fade)"/>
-{''.join(server(x, y) for x, y in dots)}
-<rect x="{fx - zone / 2}" y="{fy - size / 2 - 18}" width="{zone}" height="{size + 18 + LAYOUT['label_drop'] + 26}" rx="26" fill="rgba(61,214,140,.085)" stroke="{SAFE}" stroke-opacity=".62" stroke-width="1.5" stroke-dasharray="7 6" stroke-linecap="round"/>
-<path d="{route}" fill="none" stroke="url(#way)" stroke-width="9" opacity=".42" filter="url(#soft)"/>
-<path d="{route}" fill="none" stroke="url(#way)" stroke-width="3" stroke-linecap="round"/>
-<g transform="translate({end[0]:.1f},{end[1]:.1f}) rotate({angle:.1f})"><path d="M-10,-8.5 L1,0 L-10,8.5" fill="none" stroke="{SAFE}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g>
-<circle cx="{bx:.1f}" cy="{by:.1f}" r="7" fill="#fff" opacity=".55" filter="url(#glow)"/>{beads}
-<rect x="{ax - 34}" y="{chip_y - 11}" width="68" height="22" rx="11" fill="{CHIP_APP}"/>
-<rect x="{fx - 54}" y="{chip_y - 11}" width="108" height="22" rx="11" fill="{CHIP_FOLDER}"/>
-</svg>
-<div class="head"><h1>Drag V2pn to Applications</h1><p>Перетащите V2pn в «Программы»</p></div>
-<div class="card"><div class="sh"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{SAFE}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div>
-<div class="lines"><em>First launch</em><div>{step('System Settings')}{arrow}{step('Privacy &amp; Security')}{arrow}{step('Open Anyway', True)}</div>
-<em>Первый запуск</em><div>{step('Системные настройки')}{arrow}{step('Конфиденциальность и безопасность')}{arrow}{step('Всё равно открыть', True)}</div></div></div>'''
+html,body{{width:{W}px;height:{H}px;overflow:hidden;background:#000}}
+img,svg{{position:absolute;left:0;top:0;width:{W}px;height:{H}px}}
+header{{position:absolute;left:0;right:0;top:21px;text-align:center;text-shadow:0 1px 10px rgba(0,0,0,.6)}}
+h1{{font:650 27px/32px 'Inter Tight';letter-spacing:-.5px;color:#fff}}
+h2{{font:500 14px/20px Inter;color:#a9a6ab;margin-top:1px}}
+div.first{{position:absolute;left:{cx - half_x}px;top:{cy - half_y}px;width:{2 * half_x}px;height:{2 * half_y}px;padding:0 22px;display:grid;
+  grid-template-columns:auto auto;justify-content:center;align-content:center;column-gap:16px;row-gap:4px;font:450 11.5px/17px Inter;color:#d9d6d8;white-space:nowrap}}
+em{{font-style:normal;color:#8d8a90}}
+i{{font-style:normal;color:#6d6a70;margin:0 6px}}
+b{{font-weight:650;color:#ff8a5e;text-shadow:0 0 12px rgba(255,90,40,.55)}}
+</style><img src="{behind}"><svg viewBox="0 0 {W} {H}">{chips}</svg>
+<header><h1>Drag V2pn to Applications</h1><h2>Перетащите V2pn в «Программы»</h2></header>
+<div class="first"><em>First launch</em><div>{way('System Settings', 'Privacy &amp; Security', 'Open Anyway')}</div>
+<em>Первый запуск</em><div>{way('Системные настройки', 'Конфиденциальность и безопасность', 'Всё равно открыть')}</div></div>'''
 
 
 def disk():
@@ -194,14 +180,25 @@ def shoot(page, out, scale, transparent=False):
         subprocess.run([*args, 'file:///' + source.replace('\\', '/')], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
 
 
+def render(folder):
+    blender = next((b for b in BLENDER if os.path.exists(b)), None) or sys.exit('Blender not found: set BLENDER to its program')
+    cut, light, picture = (os.path.join(folder, n) for n in ('plate.npz', 'light.npy', 'scene.png'))
+    plate(cut)
+    done = subprocess.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', os.path.join(HERE, 'scene.py'), '--', cut, light],
+                          capture_output=True, text=True, encoding='utf-8', errors='replace', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    if done.returncode or not os.path.exists(light):
+        sys.exit(done.stdout[-2000:] + done.stderr[-2000:])
+    develop(np.load(light).astype(np.float64)).save(picture)
+    return picture
+
+
 def main():
     big = os.path.join(HERE, 'background@2x.png')
-    page = background()
-    shoot(page, big, 2)
-    picture = Image.open(big).convert('RGB').crop((0, 0, page[0] * 2, page[1] * 2))
-    picture.save(big, optimize=True, dpi=(144, 144))
-    picture.resize((page[0], page[1]), Image.LANCZOS).save(os.path.join(HERE, 'background.png'), optimize=True, dpi=(72, 72))
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        shoot(words('file:///' + render(tmp).replace('\\', '/')), big, 2)
+        picture = Image.open(big).convert('RGB').crop((0, 0, W * 2, H * 2))
+        picture.save(big, optimize=True, dpi=(144, 144))
+        picture.resize((W, H), Image.Resampling.LANCZOS).save(os.path.join(HERE, 'background.png'), optimize=True, dpi=(72, 72))
         raw = os.path.join(tmp, 'disk.png')
         shoot(disk(), raw, 1, transparent=True)
         icon = Image.open(raw).convert('RGBA')

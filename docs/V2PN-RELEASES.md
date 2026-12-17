@@ -274,7 +274,7 @@ V2PN_PUBLISH_DIR=~/pub V2PN_CORES_ZIP=~/v2rayN-macos-arm64.zip tools/package-mac
 The window a person sees after opening the `.dmg` lives in `tools/installer/macos`:
 
 - `layout.json`: the window's size and the places of the two icons; both scripts below read it;
-- `art.py`: draws `background.png`, `background@2x.png` and `disk.icns` (the mounted disk's icon) from V2pn's own map and mark. Run it on Windows after a change (`py -3.12 tools/installer/macos/art.py`, needs Edge and Pillow) and commit the pictures;
+- `art.py`: draws `background.png`, `background@2x.png` and `disk.icns` (the mounted disk's icon); `scene.py` is its part that runs in Blender, where the plate and its neon tubes are rendered. Run it on Windows after a change (`py -3.12 tools/installer/macos/art.py`; needs Blender 5, Edge, Pillow, NumPy and SciPy; no windows open) and commit the pictures;
 - `settings.py`: tells `dmgbuild` how the window opens. `tools/package-macos.sh` runs it; `dmgbuild` and its two libraries are pinned by hash in `requirements.txt` and need Python 3.11 or later;
 - `V2PN_PLAIN_DMG=1` makes an image without any of this, for a Mac without Python or a network.
 

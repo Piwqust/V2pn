@@ -35,6 +35,13 @@
 		<PublishReadyToRunExclude Include="AvaloniaEdit.dll;System.Drawing.Common.dll;zxing.dll;QRCoder.dll;YamlDotNet.dll" />
 	</ItemGroup>
 
+	<!--  V2pn: the same on macOS. There the precompiled code is copied into memory, so what is left out is saved twice.  -->
+	<ItemGroup Condition="$(RuntimeIdentifier.StartsWith('osx'))">
+		<PublishReadyToRunExclude Include="Avalonia.Controls.DataGrid.dll;ProDataGrid.FormulaEngine.dll;ProDataGrid.FormulaEngine.Excel.dll" />
+		<PublishReadyToRunExclude Include="Avalonia.FreeDesktop.dll;Avalonia.FreeDesktop.AtSpi.dll;Avalonia.X11.dll;Avalonia.Win32.dll;Avalonia.Win32.Automation.dll;Tmds.DBus.Protocol.dll" />
+		<PublishReadyToRunExclude Include="AvaloniaEdit.dll;System.Drawing.Common.dll;zxing.dll;QRCoder.dll;YamlDotNet.dll;GlobalHotKeys.dll" />
+	</ItemGroup>
+
     <ItemGroup Condition="'$(RuntimeIdentifier)' == 'osx-x64' Or '$(RuntimeIdentifier)' == 'osx-arm64'">
         <RuntimeHostConfigurationOption Include="System.Net.Security.UseNetworkFramework" Value="true" />
     </ItemGroup>

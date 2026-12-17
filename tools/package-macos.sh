@@ -64,8 +64,10 @@ else
     # The command line and MCP server, in Contents/MacOS next to V2pn (v2rayN/V2pnCtl).
     echo "== $RID: v2pnctl"
     dotnet publish "$REPO/v2rayN/V2pnCtl/V2pnCtl.csproj" -c Release -r "$RID" -p:PublishTrimmed=true "${PROPS[@]}" -v q -nologo -o "$MACOS"
+    # Precompiled, as on Windows (release.ps1): on an M5 Pro the window is there in 0.78 s instead of 1.12 and the
+    # settings open in 0.15 s instead of 0.24 the first time, for 41 MB more memory and 38 MB more on disk.
     echo "== $RID: V2pn $VERSION"
-    dotnet publish "$REPO/v2rayN/v2rayN.Desktop/v2rayN.Desktop.csproj" -c Release -r "$RID" "${PROPS[@]}" -v q -nologo -o "$MACOS"
+    dotnet publish "$REPO/v2rayN/v2rayN.Desktop/v2rayN.Desktop.csproj" -c Release -r "$RID" -p:PublishReadyToRun=true "${PROPS[@]}" -v q -nologo -o "$MACOS"
 fi
 find "$MACOS" \( -name '*.pdb' -o -name '*.dbg' \) -delete
 

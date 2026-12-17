@@ -269,6 +269,17 @@ V2PN_PUBLISH_DIR=~/pub V2PN_CORES_ZIP=~/v2rayN-macos-arm64.zip tools/package-mac
 
 `V2PN_PUBLISH_DIR` is the folder where `dotnet publish -r osx-arm64` was run for AmazTool and V2pn on any computer. Signing the programs, the zip and the dmg happen on the Mac. This is how a real Mac (macOS 27.2, Apple silicon) was tested on 13 November 2026: start, connecting through a test server, restarting a crashed core, quitting, the 1.0.0 → 1.0.1 update from the user's folder and from `/Applications`, and rolling back a version that does not start. Not tested: Proxy mode with the system proxy, VPN mode, start at login, and the Gatekeeper warning (it was turned off on that Mac).
 
+### The Mac's disk image
+
+The window a person sees after opening the `.dmg` lives in `tools/installer/macos`:
+
+- `layout.json`: the window's size and the places of the two icons; both scripts below read it;
+- `art.py`: draws `background.png`, `background@2x.png` and `disk.icns` (the mounted disk's icon) from V2pn's own map and mark. Run it on Windows after a change (`py -3.12 tools/installer/macos/art.py`, needs Edge and Pillow) and commit the pictures;
+- `settings.py`: tells `dmgbuild` how the window opens. `tools/package-macos.sh` runs it; `dmgbuild` and its two libraries are pinned by hash in `requirements.txt` and need Python 3.11 or later;
+- `V2PN_PLAIN_DMG=1` makes an image without any of this, for a Mac without Python or a network.
+
+The image is LZMA-compressed (macOS 10.15 and later): 114 MB instead of 163 MB in 1.7.1.
+
 ### macOS: Apple signing
 
 The macOS packages carry only a local (ad-hoc) signature, without an Apple Developer ID certificate and without notarization. So on the first start of a downloaded copy macOS asks for "Open Anyway" (the README says how). Getting rid of the warning needs the paid Apple Developer Program (99 dollars a year); then `tools/package-macos.sh` gets the certificate (`CODESIGN_IDENTITY`) and a notarization step. That is not in place yet.

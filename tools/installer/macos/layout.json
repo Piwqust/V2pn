@@ -1,0 +1,12 @@
+{
+  "width": 720,
+  "height": 464,
+  "bleed": 24,
+  "title_bar": 32,
+  "icon": 128,
+  "text": 13,
+  "app": [184, 196],
+  "folder": [536, 196],
+  "label_drop": 15,
+  "card": [342, 70]
+}

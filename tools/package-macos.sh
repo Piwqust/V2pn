@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Builds V2pn's macOS packages. Run on a Mac (CI does): it needs codesign, ditto and hdiutil.
+# Builds V2pn's macOS packages. Run on a Mac (CI does): it needs codesign, ditto, diskutil, SetFile (Xcode's command
+# line tools) and Python 3.11 or later.
 #
 #   tools/package-macos.sh <version> <arm64|x64> [output folder]
 #
 # Writes into the output folder (dist/release/<version> by default):
 #   V2pn-macos-<arch>.zip   V2pn.app zipped; what an installed V2pn downloads to update itself
-#   V2pn-macos-<arch>.dmg   the same app in a disk image with an Applications shortcut, for people
+#   V2pn-macos-<arch>.dmg   the same app in a disk image, for people: its window, background and icon are in
+#                           tools/installer/macos (dmgbuild, pinned there by hash, writes them without Finder)
 #
 # V2PN_NO_CORES=1 leaves the cores out (CI's smoke test: the app must start, not connect).
 #
@@ -14,6 +16,7 @@
 #                              published into one folder; nothing is built here
 #   V2PN_CORES_ZIP=<file>      the core bundle, already downloaded; it is still checked against
 #                              tools/cores.lock.json
+#   V2PN_PLAIN_DMG=1           a disk image with nothing but the app and the shortcut, without Python or a network
 #
 # Signing: every program in the bundle carries an ad-hoc signature, which Apple silicon requires
 # to run anything at all. The app is not signed with an Apple Developer ID and not notarized, so
@@ -169,10 +172,30 @@ ditto -c -k --norsrc --keepParent "$APP" "$ZIP"
 
 DMG="$OUT/V2pn-macos-$ARCH.dmg"
 rm -f "$DMG"
-mkdir "$WORK/dmg"
-cp -R "$APP" "$WORK/dmg/"
-ln -s /Applications "$WORK/dmg/Applications"
-hdiutil create -quiet -volname "V2pn" -srcfolder "$WORK/dmg" -ov -format UDZO "$DMG"
+if [[ "${V2PN_PLAIN_DMG:-}" == "1" ]]; then
+    mkdir "$WORK/dmg"
+    cp -R "$APP" "$WORK/dmg/"
+    ln -s /Applications "$WORK/dmg/Applications"
+    hdiutil create -quiet -volname "V2pn" -srcfolder "$WORK/dmg" -ov -format UDZO "$DMG"
+else
+    PYTHON=""
+    for p in python3 python3.14 python3.13 python3.12 python3.11; do
+        if command -v "$p" >/dev/null && "$p" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+            PYTHON="$p"
+            break
+        fi
+    done
+    if [[ -z "$PYTHON" ]]; then
+        echo "The disk image needs Python 3.11 or later (brew install python), or V2PN_PLAIN_DMG=1 for a plain one." >&2
+        exit 1
+    fi
+    "$PYTHON" -m venv "$WORK/venv"
+    "$WORK/venv/bin/pip" install --quiet --disable-pip-version-check --retries 5 --require-hashes \
+        -r "$REPO/tools/installer/macos/requirements.txt"
+    "$WORK/venv/bin/dmgbuild" -s "$REPO/tools/installer/macos/settings.py" \
+        -D here="$REPO/tools/installer/macos" -D app="$APP" "V2pn" "$DMG" >"$WORK/dmg.log" 2>&1 \
+        || { cat "$WORK/dmg.log" >&2; exit 1; }
+fi
 
 echo "== $(basename "$ZIP")  $(du -h "$ZIP" | cut -f1)"
 echo "== $(basename "$DMG")  $(du -h "$DMG" | cut -f1)"

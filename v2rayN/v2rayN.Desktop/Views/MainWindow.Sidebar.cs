@@ -135,7 +135,7 @@ public partial class MainWindow
             .ToList();
         for (var i = 0; i < wanted.Count; i++)
         {
-            SetShortcutHint(wanted[i], (i + 1).ToString(CultureInfo.InvariantCulture));
+            SetShortcutHint(wanted[i], (i + 1).ToString(CultureInfo.InvariantCulture), Avalonia.Automation.AutomationProperties.GetName(wanted[i]));
         }
         if (items.SequenceEqual(wanted))
         {
@@ -158,10 +158,10 @@ public partial class MainWindow
         }
     }
 
-    private static void SetShortcutHint(Control control, string key)
+    private static void SetShortcutHint(Control control, string key, string? name)
     {
         var hint = OperatingSystem.IsMacOS() ? $"⌘{key}" : $"Ctrl+{key}";
-        ToolTip.SetTip(control, hint);
+        ToolTip.SetTip(control, name.IsNullOrEmpty() ? hint : $"{name}  {hint}");
         Avalonia.Automation.AutomationProperties.SetAcceleratorKey(control, hint);
     }
 }

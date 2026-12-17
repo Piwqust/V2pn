@@ -52,7 +52,7 @@ public sealed class AppearanceView : UserControl, IPopupView
     {
         var icon = new PathIcon { Classes = { "i16" } };
         icon.Bind(PathIcon.DataProperty, icon.GetResourceObservable("SemiIconColorPalette"));
-        var button = new Button { Classes = { "ghost", "icon" }, Content = icon };
+        var button = new Button { Name = "btnAppearance", Classes = { "ghost", "icon" }, Content = icon };
         button.Bind(ThemeProperty, button.GetResourceObservable("V2Button"));
         ToolTip.SetTip(button, L.ApTitle);
         AutomationProperties.SetName(button, L.ApTitle);
@@ -150,7 +150,7 @@ public sealed class AppearanceView : UserControl, IPopupView
             },
         };
 
-        var root = new DockPanel { MaxHeight = 820 };
+        var root = new DockPanel { MaxHeight = MacLook.Pick(820d, 680d) };
         DockPanel.SetDock(header, Dock.Top);
         root.Children.Add(header);
         root.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = body });

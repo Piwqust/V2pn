@@ -26,11 +26,13 @@
     </UserControl.Styles>
 
     <Border
+        x:Name="cardStatus"
         MaxWidth="980"
         Padding="18,12,18,14"
         Classes="floating">
         <Grid ColumnDefinitions="*,28,1.15*" RowDefinitions="Auto,Auto">
             <Grid
+                x:Name="gridHead"
                 Grid.ColumnSpan="3"
                 Margin="0,0,0,10"
                 ColumnDefinitions="*,Auto">
@@ -105,10 +107,11 @@
             </Grid>
 
             <Grid
+                x:Name="gridStats"
                 Grid.Row="1"
                 ColumnDefinitions="*,*"
                 RowDefinitions="Auto,Auto">
-                <StackPanel Margin="0,0,16,12" Spacing="3">
+                <StackPanel x:Name="statServer" Margin="0,0,16,12" Spacing="3">
                     <TextBlock
                         x:Name="lblStatServer"
                         Classes="k"
@@ -120,6 +123,7 @@
                         TextTrimming="PrefixCharacterEllipsis" />
                 </StackPanel>
                 <StackPanel
+                    x:Name="statPing"
                     Grid.Column="1"
                     Margin="0,0,0,12"
                     Spacing="3">
@@ -142,6 +146,7 @@
                     </StackPanel>
                 </StackPanel>
                 <StackPanel
+                    x:Name="statProtocol"
                     Grid.Row="1"
                     Margin="0,0,16,0"
                     Spacing="3">
@@ -152,6 +157,7 @@
                     <TextBlock x:Name="txtStatProtocol" Classes="v" />
                 </StackPanel>
                 <StackPanel
+                    x:Name="statTraffic"
                     Grid.Row="1"
                     Grid.Column="1"
                     Spacing="3">
@@ -166,7 +172,7 @@
                 Grid.Column="2"
                 RowDefinitions="Auto,*">
                 <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="k" Text="{x:Static loc:L.CurrentSpeed}" />
+                    <TextBlock x:Name="lblSpeed" Classes="k" Text="{x:Static loc:L.CurrentSpeed}" />
                     <StackPanel
                         Grid.Column="1"
                         Orientation="Horizontal"

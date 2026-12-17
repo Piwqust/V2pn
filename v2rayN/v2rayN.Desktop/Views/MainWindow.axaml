@@ -30,14 +30,28 @@
     WindowStartupLocation="CenterScreen"
     mc:Ignorable="d">
     <dialogHost:DialogHost CloseOnClickAway="True" DisableOpeningAnimation="True">
-        <Grid RowDefinitions="40,*">
+        <Grid x:Name="gridRoot" RowDefinitions="40,*">
 
             <!--  ───────── Title bar ─────────  -->
+            <!--  On a Mac this is the toolbar over the list and the map, laid out by MainWindow.MacLook.cs.  -->
             <Grid
+                x:Name="gridTitle"
                 Grid.Row="0"
+                ZIndex="1"
                 chrome:WindowDecorationProperties.ElementRole="TitleBar"
                 Background="Transparent"
-                ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto">
+                ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto">
+                <Button
+                    x:Name="btnSidebar"
+                    chrome:WindowDecorationProperties.ElementRole="User"
+                    Margin="0,0,10,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Classes="ghost icon"
+                    IsVisible="False"
+                    Theme="{StaticResource V2Button}">
+                    <PathIcon Classes="i16" Data="{DynamicResource V2pnIconSidebar}" />
+                </Button>
                 <Button
                     x:Name="btnAppMenu"
                     chrome:WindowDecorationProperties.ElementRole="User"
@@ -111,9 +125,7 @@
                         <TextBlock
                             x:Name="txtBrand"
                             VerticalAlignment="Center"
-                            FontSize="13"
-                            FontWeight="SemiBold"
-                            Foreground="{DynamicResource V2InkSoft}"
+                            Classes="brandname"
                             Text="{x:Static loc:L.AppName}" />
                     </StackPanel>
                 </Border>
@@ -162,7 +174,7 @@
                     ToolTip.Tip="{x:Static loc:L.MiniWindow}">
                     <PathIcon x:Name="iconMini" Classes="i16" Data="{StaticResource SemiIconShrink}" />
                 </Button>
-                <StackPanel Grid.Column="6" Orientation="Horizontal">
+                <StackPanel Grid.Column="7" Orientation="Horizontal">
                     <Button
                         x:Name="btnMinimize"
                     chrome:WindowDecorationProperties.ElementRole="MinimizeButton"
@@ -206,10 +218,16 @@
                     Background="{DynamicResource V2SidebarFill}"
                     BorderBrush="{DynamicResource V2PanelBorder}"
                     BorderThickness="1"
-                    BoxShadow="{DynamicResource V2PanelShadow}"
-                    CornerRadius="{DynamicResource V2RadiusPanel}">
+                    Classes="mainpanel">
                     <Panel>
                     <DockPanel x:Name="dockSidebar">
+                        <!--  A Mac's list starts under the window buttons; the strip they stand on moves the window.  -->
+                        <Border
+                            x:Name="stripSidebar"
+                            chrome:WindowDecorationProperties.ElementRole="TitleBar"
+                            Background="Transparent"
+                            DockPanel.Dock="Top"
+                            IsVisible="False" />
                         <Grid
                             x:Name="gridSearch"
                             Margin="12,12,12,8"
@@ -222,9 +240,7 @@
                                 PlaceholderText="{x:Static loc:L.SearchServers}">
                                 <TextBox.InnerLeftContent>
                                     <PathIcon
-                                        Width="14"
-                                        Height="14"
-                                        Margin="10,0,2,0"
+                                        Classes="i14 searchicon"
                                         Foreground="{DynamicResource V2Muted}"
                                         Data="{StaticResource SemiIconSearch}" />
                                 </TextBox.InnerLeftContent>
@@ -245,10 +261,8 @@
                                 x:Name="btnAdd"
                     AutomationProperties.Name="{x:Static loc:L.AddMenu}"
                                 Grid.Column="1"
-                                Width="36"
-                                Height="36"
                                 Margin="8,0,0,0"
-                                Classes="subtle icon"
+                                Classes="subtle icon addbtn"
                                 Theme="{StaticResource V2Button}"
                                 ToolTip.Tip="{x:Static loc:L.AddMenu}">
                                 <PathIcon Classes="i16" Data="{StaticResource SemiIconPlus}" />
@@ -280,19 +294,19 @@
                             SelectedIndex="0"
                             Theme="{StaticResource V2Segmented}">
                             <ListBoxItem AutomationProperties.Name="{x:Static loc:L.TabHome}">
-                                <StackPanel Spacing="3">
+                                <StackPanel Classes="tabbody">
                                     <PathIcon Classes="i16" HorizontalAlignment="Center" Data="{StaticResource SemiIconHome}" />
                                     <TextBlock HorizontalAlignment="Center" Text="{x:Static loc:L.TabHome}" />
                                 </StackPanel>
                             </ListBoxItem>
                             <ListBoxItem AutomationProperties.Name="{x:Static loc:L.TabCountries}">
-                                <StackPanel Spacing="3">
+                                <StackPanel Classes="tabbody">
                                     <PathIcon Classes="i16" HorizontalAlignment="Center" Data="{StaticResource SemiIconGlobeStroke}" />
                                     <TextBlock HorizontalAlignment="Center" Text="{x:Static loc:L.TabCountries}" />
                                 </StackPanel>
                             </ListBoxItem>
                             <ListBoxItem AutomationProperties.Name="{x:Static loc:L.TabSubscriptions}">
-                                <StackPanel Spacing="3">
+                                <StackPanel Classes="tabbody">
                                     <PathIcon Classes="i16" HorizontalAlignment="Center" Data="{StaticResource SemiIconFolderStroked}" />
                                     <TextBlock HorizontalAlignment="Center" Text="{x:Static loc:L.TabSubscriptions}" />
                                 </StackPanel>
@@ -460,9 +474,8 @@
                                             </StackPanel>
                                         </Button>
                                         <Button
-                                            MinWidth="104"
                                             AutomationProperties.Name="{Binding Ping.Label, FallbackValue=''}"
-                                            Classes="ghost tiny"
+                                            Classes="ghost tiny pingall"
                                             Classes.testing="{Binding Ping.IsTesting, FallbackValue=False}"
                                             Click="SidePing_Click"
                                             IsVisible="{Binding ShowPing}"
@@ -534,22 +547,17 @@
                                         <Grid ColumnDefinitions="Auto,*,Auto">
                                             <!--  Appearance → Flags off takes this column away; the row in use keeps its fill.  -->
                                             <Panel
-                                                Width="26"
-                                                Height="20"
                                                 VerticalAlignment="Center"
-                                                Classes="rowflag">
+                                                Classes="flagbox rowflag">
                                                 <Border
-                                                    Width="24"
-                                                    Height="18"
+                                                    Classes="flag"
                                                     BoxShadow="{DynamicResource V2FlagRing}"
                                                     ClipToBounds="True"
-                                                    CornerRadius="4"
                                                     IsVisible="{Binding ShowFlag}">
                                                     <Image Source="{Binding Flag}" Stretch="UniformToFill" />
                                                 </Border>
                                                 <PathIcon
-                                                    Width="16"
-                                                    Height="16"
+                                                    Classes="i16"
                                                     Foreground="{DynamicResource V2Faint}"
                                                     Data="{StaticResource SemiIconGlobeStroke}"
                                                     IsVisible="{Binding ShowGlobe}" />
@@ -675,21 +683,17 @@
                                         Theme="{StaticResource V2SideRow}">
                                         <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                                             <Panel
-                                                Width="26"
-                                                Height="20"
-                                                VerticalAlignment="Center">
+                                                VerticalAlignment="Center"
+                                                Classes="flagbox">
                                                 <Border
-                                                    Width="24"
-                                                    Height="18"
+                                                    Classes="flag"
                                                     BoxShadow="{DynamicResource V2FlagRing}"
                                                     ClipToBounds="True"
-                                                    CornerRadius="4"
                                                     IsVisible="{Binding HasFlag}">
                                                     <Image Source="{Binding Flag}" Stretch="UniformToFill" />
                                                 </Border>
                                                 <PathIcon
-                                                    Width="16"
-                                                    Height="16"
+                                                    Classes="i16"
                                                     Foreground="{DynamicResource V2Faint}"
                                                     Data="{StaticResource SemiIconGlobeStroke}"
                                                     IsVisible="{Binding !HasFlag}" />
@@ -697,8 +701,8 @@
                                             </Panel>
                                             <StackPanel
                                                 Grid.Column="1"
-                                                Margin="12,0,8,0"
                                                 VerticalAlignment="Center"
+                                                Classes="rowbody"
                                                 Spacing="1">
                                                 <!--  A pool's name ("AUTO — Самый быстрый") is longer than a country's; it takes a second line rather than an ellipsis.  -->
                                                 <TextBlock
@@ -706,7 +710,7 @@
                                                     MaxLines="2"
                                                     Text="{Binding Name}"
                                                     TextTrimming="CharacterEllipsis"
-                                                    TextWrapping="Wrap"
+                                                    TextWrapping="WrapWithOverflow"
                                                     ToolTip.Tip="{Binding Name}" />
                                                 <TextBlock
                                                     Classes="muted small"
@@ -742,11 +746,8 @@
                                             </Panel>
                                             <PathIcon
                                                 Grid.Column="3"
-                                                Width="12"
-                                                Height="12"
-                                                Margin="6,0,4,0"
                                                 Classes.open="{Binding IsExpanded}"
-                                                Classes="chevron"
+                                                Classes="i12 chevron rowchevron"
                                                 Data="{StaticResource SemiIconChevronDown}" />
                                         </Grid>
                                     </Button>
@@ -785,8 +786,8 @@
                                             </Border>
                                             <StackPanel
                                                 Grid.Column="1"
-                                                Margin="12,0,8,0"
                                                 VerticalAlignment="Center"
+                                                Classes="rowbody"
                                                 Spacing="2">
                                                 <TextBlock
                                                     Classes="title"
@@ -816,6 +817,7 @@
                                                 <!--  What the provider reports: traffic of the plan and how long it lasts.  -->
                                                 <StackPanel
                                                     Classes="subusage"
+                                                    Classes.wide="{Binding !IsLocked}"
                                                     IsVisible="{Binding HasUsage}"
                                                     ToolTip.Tip="{Binding Usage.Tooltip, FallbackValue=''}">
                                                     <Grid ColumnDefinitions="*,Auto">
@@ -909,21 +911,17 @@
                                         Theme="{StaticResource V2SideRow}">
                                         <Grid ColumnDefinitions="Auto,*,Auto">
                                             <Panel
-                                                Width="26"
-                                                Height="20"
-                                                VerticalAlignment="Center">
+                                                VerticalAlignment="Center"
+                                                Classes="flagbox">
                                                 <Border
-                                                    Width="24"
-                                                    Height="18"
+                                                    Classes="flag"
                                                     BoxShadow="{DynamicResource V2FlagRing}"
                                                     ClipToBounds="True"
-                                                    CornerRadius="4"
                                                     IsVisible="{Binding HasFlag}">
                                                     <Image Source="{Binding Flag}" Stretch="UniformToFill" />
                                                 </Border>
                                                 <PathIcon
-                                                    Width="16"
-                                                    Height="16"
+                                                    Classes="i16"
                                                     Foreground="{DynamicResource V2Faint}"
                                                     Data="{StaticResource SemiIconGlobeStroke}"
                                                     IsVisible="{Binding !HasFlag}" />
@@ -932,8 +930,8 @@
                                             <StackPanel
                                                 Grid.Column="1"
                                                 Grid.ColumnSpan="2"
-                                                Margin="12,0,4,0"
                                                 VerticalAlignment="Center"
+                                                Classes="rowbody"
                                                 Spacing="2">
                                                 <Grid ColumnDefinitions="*,Auto">
                                                     <TextBlock
@@ -990,8 +988,7 @@
                                         Theme="{StaticResource V2SideRow}">
                                         <Grid ColumnDefinitions="Auto,*,Auto">
                                             <Panel
-                                                Width="26"
-                                                Height="26"
+                                                Classes="actionbox"
                                                 VerticalAlignment="Center">
                                                 <Border
                                                     Background="{DynamicResource V2SafeSoft}"
@@ -1011,38 +1008,32 @@
                                                     </Panel>
                                                 </Border>
                                                 <PathIcon
-                                                    Width="14"
-                                                    Height="14"
+                                                    Classes="i14"
                                                     Foreground="{DynamicResource V2Muted}"
                                                     Data="{StaticResource SemiIconChevronLeft}"
                                                     IsVisible="{Binding IsBack}" />
                                                 <PathIcon
-                                                    Width="14"
-                                                    Height="14"
+                                                    Classes="i14"
                                                     Foreground="{DynamicResource V2Muted}"
                                                     Data="{StaticResource SemiIconPlusCircleStroked}"
                                                     IsVisible="{Binding IsAdd}" />
                                                 <PathIcon
-                                                    Width="14"
-                                                    Height="14"
+                                                    Classes="i14"
                                                     Foreground="{DynamicResource V2Muted}"
                                                     Data="{StaticResource SemiIconRefresh}"
                                                     IsVisible="{Binding IsRefresh}" />
                                                 <PathIcon
-                                                    Width="14"
-                                                    Height="14"
+                                                    Classes="i14"
                                                     Foreground="{DynamicResource V2Muted}"
                                                     Data="{StaticResource SemiIconClose}"
                                                     IsVisible="{Binding IsClearSearch}" />
                                                 <PathIcon
-                                                    Width="14"
-                                                    Height="14"
+                                                    Classes="i14"
                                                     Foreground="{DynamicResource V2Muted}"
                                                     Data="{StaticResource SemiIconGlobe}"
                                                     IsVisible="{Binding IsBrowse}" />
                                                 <PathIcon
-                                                    Width="14"
-                                                    Height="14"
+                                                    Classes="i14"
                                                     Foreground="{DynamicResource V2Muted}"
                                                     Data="{StaticResource SemiIconMore}"
                                                     IsVisible="{Binding IsMore}" />
@@ -1056,16 +1047,15 @@
                                                         Data="{StaticResource SemiIconHistogram}" />
                                                 </Border>
                                                 <PathIcon
-                                                    Width="14"
-                                                    Height="14"
+                                                    Classes="i14"
                                                     Foreground="{DynamicResource V2Muted}"
                                                     Data="{StaticResource SemiIconDeleteStroked}"
                                                     IsVisible="{Binding IsClearStats}" />
                                             </Panel>
                                             <StackPanel
                                                 Grid.Column="1"
-                                                Margin="12,0,8,0"
                                                 VerticalAlignment="Center"
+                                                Classes="rowbody"
                                                 Spacing="1">
                                                 <TextBlock
                                                     Classes="title"
@@ -1133,9 +1123,8 @@
                     Grid.Column="1"
                     BorderBrush="{DynamicResource V2PanelBorder}"
                     BorderThickness="1"
-                    BoxShadow="{DynamicResource V2PanelShadow}"
-                    CornerRadius="{DynamicResource V2RadiusPanel}">
-                    <Border ClipToBounds="True" CornerRadius="{DynamicResource V2RadiusPanelInner}">
+                    Classes="mainpanel">
+                    <Border ClipToBounds="True" Classes="mainpanelclip">
                     <!--  The ocean colour behind the map is also the plain stage when the map is turned off.  -->
                     <Panel Background="{DynamicResource V2MapOcean}">
                         <views:MapView x:Name="mapView" />
@@ -1173,6 +1162,14 @@
                             VerticalAlignment="Bottom"
                             Background="{DynamicResource V2StageFade}"
                             IsHitTestVisible="False" />
+
+                        <!--  On a Mac the map runs under the toolbar, whose empty places move the window.  -->
+                        <Border
+                            x:Name="stripStage"
+                            VerticalAlignment="Top"
+                            chrome:WindowDecorationProperties.ElementRole="TitleBar"
+                            Background="Transparent"
+                            IsVisible="False" />
 
                         <!--  Everything a secondary page covers. Hidden while a page is open, so Tab and screen readers
                               cannot reach the controls under it (the header, welcome card, rail and status card).  -->
@@ -1292,7 +1289,6 @@
                                 MaxWidth="480"
                                 Height="50"
                                 CornerRadius="25"
-                                FontSize="15"
                                 FontWeight="SemiBold"
                                 HorizontalAlignment="Stretch"
                                 Classes="connectbtn"
@@ -1363,7 +1359,7 @@
                                         </Grid>
                                         <Button.Flyout>
                                             <Flyout Placement="Bottom">
-                                                <StackPanel Width="420" Spacing="14">
+                                                <StackPanel x:Name="panelRouteMenu" Width="420" Spacing="14">
                                                     <StackPanel Margin="4,0" Spacing="3">
                                                         <TextBlock Classes="title" Text="{x:Static loc:L.RouteTitle}" />
                                                         <TextBlock
@@ -1813,6 +1809,7 @@
                             Background="{DynamicResource V2ContentBackground}"
                             IsVisible="False">
                             <Grid
+                                x:Name="gridPageBar"
                                 Height="48"
                                 Margin="12,0,16,0"
                                 ColumnDefinitions="Auto,*"
@@ -1848,8 +1845,8 @@
                     x:Name="editionHost"
                     Grid.RowSpan="2"
                     Grid.ColumnSpan="2"
+                    Classes="mainpanelclip"
                     ClipToBounds="True"
-                    CornerRadius="{DynamicResource V2RadiusPanel}"
                     IsVisible="False" />
             </Grid>
 

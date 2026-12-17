@@ -30,7 +30,7 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
     private int _iconIndex;
     // Below this width the card drops the speed graph and the Check label, so the state and the numbers
     // keep their whole text (a narrow window clipped "Proxy on port 20828" to "port 2").
-    private const double CompactWidth = 600;
+    private static double CompactWidth => MacLook.Pick(600d, 560d);
     private bool _compact;
     private bool _chartWanted = true;
 
@@ -102,6 +102,36 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
         ApplyChart();
     }
 
+    /// <summary>
+    /// The card has the four values two by two beside a tall graph. On a Mac (<see cref="MacLook"/>) they stand in one
+    /// line beside a lower one: the same numbers with the same room around them, and the map keeps the rest.
+    /// </summary>
+    public void ApplyLook()
+    {
+        if (!MacLook.On)
+        {
+            return;
+        }
+        cardStatus.MaxWidth = 940;
+        cardStatus.Padding = new Thickness(20, 13, 20, 16);
+        gridHead.Margin = new Thickness(0, 0, 0, 11);
+        gridStats.RowDefinitions = new RowDefinitions("Auto");
+        gridStats.ColumnDefinitions = new ColumnDefinitions("1.15*,0.8*,1.15*,Auto");
+        foreach (var (stat, column) in new[] { (statServer, 0), (statPing, 1), (statProtocol, 2), (statTraffic, 3) })
+        {
+            Grid.SetRow(stat, 0);
+            Grid.SetColumn(stat, column);
+            stat.Margin = new Thickness(0, 0, column < 3 ? 14 : 0, 0);
+            stat.Spacing = 4;
+        }
+        trackPing.IsVisible = false;
+        lblSpeed.IsVisible = false;
+        chartHost.Height = 28;
+        chartHost.Margin = new Thickness(0, 5, 0, 0);
+        txtChartMax.IsVisible = false;
+        ApplyChart();
+    }
+
     private void SetCompact(bool compact)
     {
         if (compact == _compact)
@@ -119,8 +149,8 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
         panelSpeed.IsVisible = show;
         if (panelSpeed.Parent is Grid grid && grid.ColumnDefinitions.Count == 3)
         {
-            grid.ColumnDefinitions[1].Width = show ? new GridLength(28) : new GridLength(0);
-            grid.ColumnDefinitions[2].Width = show ? new GridLength(1.15, GridUnitType.Star) : new GridLength(0);
+            grid.ColumnDefinitions[1].Width = show ? new GridLength(MacLook.Pick(28d, 20d)) : new GridLength(0);
+            grid.ColumnDefinitions[2].Width = show ? new GridLength(MacLook.Pick(1.15, 0.5), GridUnitType.Star) : new GridLength(0);
         }
     }
 
@@ -236,7 +266,7 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
         // Lower is better: a full bar means a fast server, like a quality meter.
         barPing.Width = delay > 0 ? Math.Clamp(48 * (1 - (delay / 1000.0)), 6, 48) : 0;
         // An empty track next to "—" reads as a loader that never finishes.
-        trackPing.IsVisible = delay > 0;
+        trackPing.IsVisible = delay > 0 && !MacLook.On;
     }
 
     // Subscription names by id. Looked up once each: the card is refreshed every second and a half.
@@ -356,7 +386,7 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
         var peak = Math.Max(_down.Max(), _up.Max());
         var idle = peak <= 0;
         txtChartIdle.IsVisible = idle;
-        txtChartMax.IsVisible = !idle;
+        txtChartMax.IsVisible = !idle && !MacLook.On;
         if (txtSpeedDown.Text.IsNullOrEmpty())
         {
             txtSpeedDown.Text = Fmt.Speed(0);

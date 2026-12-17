@@ -79,8 +79,8 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
             {
                 // The design size, kept clear of the screen edges and the taskbar (1280x800 does not fit
                 // a 1920x1080 laptop at 150%).
-                width = Math.Min(Width, (workingArea.Width / scaling) - 32);
-                height = Math.Min(Height, (workingArea.Height / scaling) - 32);
+                width = Math.Min(Common.MacLook.Window.Width, (workingArea.Width / scaling) - 32);
+                height = Math.Min(Common.MacLook.Window.Height, (workingArea.Height / scaling) - 32);
             }
             else
             {
@@ -128,6 +128,12 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
         var maxWidth = (area.Width / scaling) - 32;
         var maxHeight = (area.Height / scaling) - 32;
         var fitsHeight = SizeToContent is SizeToContent.Height or SizeToContent.WidthAndHeight;
+        if (Common.MacLook.On)
+        {
+            // The sizes in the XAML were drawn for Windows' rows and fields; a Mac's are a little lower.
+            (MinWidth, MinHeight) = (Common.MacLook.Dialog(MinWidth), Common.MacLook.Dialog(MinHeight));
+            (Width, Height) = (Common.MacLook.Dialog(Width), Common.MacLook.Dialog(Height));
+        }
 
         if (!double.IsNaN(Width) || sizeItem is not null)
         {

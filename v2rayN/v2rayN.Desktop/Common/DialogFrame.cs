@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Avalonia.Controls.Chrome;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using DialogHostAvalonia;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -13,8 +14,10 @@ namespace v2rayN.Desktop.Common;
 /// navigation column has two panels, the column and the page; any other has one.
 /// On Windows the window draws its own edge: its corners are rounded by 24 (Windows gives 8 at most) and it casts its
 /// own shadow, inside a transparent margin round it where the pointer resizes the window, as the system's invisible
-/// borders do. Maximized, the margin and the corners go. Elsewhere the system's frame stays; a Mac keeps its own
-/// title bar and window buttons, and none of this applies there.
+/// borders do. Maximized, the margin and the corners go. Elsewhere the system's frame stays.
+/// A Mac keeps its frame and its window buttons too, but not the grey strip it paints behind them: the window is one
+/// surface, with its name in the middle of the bar, and a navigation column runs up behind the buttons, as in the
+/// Mac's own Settings (BuildMac, ApplyMac).
 /// A question (MessageBoxDialog) is bare: the drawn edge without the tray, the bar or a panel, as its own header is
 /// its title bar (ApplyBare).
 /// Decided from prototypes: docs/internal/DIALOG-FRAME.ru.md.
@@ -56,7 +59,7 @@ internal static class DialogFrame
     /// </summary>
     public static void Wrap(Window window)
     {
-        if (OperatingSystem.IsMacOS() || Frames.TryGetValue(window, out _) || window.Content is not Control body)
+        if (Frames.TryGetValue(window, out _) || window.Content is not Control body)
         {
             return;
         }
@@ -69,16 +72,16 @@ internal static class DialogFrame
     /// </summary>
     public static void SetContent(Window window, Control body)
     {
-        if (OperatingSystem.IsMacOS())
-        {
-            window.Content = body;
-            return;
-        }
         Build(window, body);
     }
 
     private static void Build(Window window, Control body)
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            BuildMac(window, body);
+            return;
+        }
         // A window with a navigation column lays out its two panels itself; any other gets one panel round all its
         // content.
         var root = new Panel { Classes = { RootClass } };
@@ -106,7 +109,6 @@ internal static class DialogFrame
 
     /// <summary>
     /// Gives <paramref name="window"/> V2pn's frame: call once its content is in place, before it is shown.
-    /// False where the window keeps the system's (a Mac).
     /// </summary>
     public static bool Apply(Window window)
     {
@@ -120,6 +122,11 @@ internal static class DialogFrame
             return true;
         }
         frame.Applied = true;
+        if (OperatingSystem.IsMacOS())
+        {
+            ApplyMac(window, frame);
+            return true;
+        }
         var drawn = OperatingSystem.IsWindows();
 
         window.ExtendClientAreaToDecorationsHint = true;
@@ -148,6 +155,75 @@ internal static class DialogFrame
         return true;
     }
 
+    private static void BuildMac(Window window, Control body)
+    {
+        var root = new Panel { Classes = { "macframe" } };
+        Frames.Add(window, new Frame { Body = body, Layer = body, Root = root });
+        window.Content = null;
+        root.Children.Add(body);
+        window.Content = root;
+    }
+
+    private static void ApplyMac(Window window, Frame frame)
+    {
+        const double bar = MacLook.DialogBar;
+        // The system's own bar, 28 points, was outside the size the window was drawn for; this one is inside it.
+        if (window.SizeToContent is not (SizeToContent.Height or SizeToContent.WidthAndHeight) && !double.IsNaN(window.Height))
+        {
+            window.Height += bar;
+        }
+        window.MinHeight += window.MinHeight > 0 ? bar : 0;
+        window.ExtendClientAreaToDecorationsHint = true;
+        window.ExtendClientAreaTitleBarHeightHint = bar;
+        window.Classes.Add("framed");
+        window.Classes.Add("mac");
+
+        var strip = new Grid { Height = bar, VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent };
+        strip.Classes.Add("dialogbar");
+        WindowDecorationProperties.SetElementRole(strip, WindowDecorationsElementRole.TitleBar);
+        var title = new TextBlock { IsHitTestVisible = false };
+        title.Classes.Add("dialogbartitle");
+        title.Bind(TextBlock.TextProperty, window.GetObservable(Window.TitleProperty));
+        strip.Children.Add(title);
+        var nav = HasOwnPanels(window)
+            ? frame.Body.GetLogicalDescendants().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("settingsnav"))
+            : null;
+        if (nav?.Parent is Panel columns)
+        {
+            // The navigation keeps its place behind the window buttons (Panel.macframe Border.settingsnav); the page
+            // beside it starts under the bar. The name stands over the navigation.
+            foreach (var page in columns.Children.Where(c => c != nav))
+            {
+                page.Margin += new Thickness(0, 28, 0, 0);
+            }
+            title.HorizontalAlignment = HorizontalAlignment.Left;
+            title.Margin = new Thickness(MacLook.WindowButtons, 0, 0, 0);
+        }
+        else
+        {
+            var inset = frame.Layer is DialogHost { Content: Control hosted } ? hosted : frame.Layer;
+            inset.Margin += new Thickness(0, bar, 0, 0);
+            title.HorizontalAlignment = HorizontalAlignment.Center;
+            title.Margin = new Thickness(MacLook.WindowButtons, 0);
+        }
+        frame.Root!.Children.Add(strip);
+        MacButtonOrder(frame.Body);
+        FollowFocus(window);
+        MacAppUtils.KeepWindowButtonsCentred(window, bar);
+    }
+
+    /// <summary>A Mac's dialogs end with the button that does it; the one that does not stands before it.</summary>
+    public static void MacButtonOrder(Control body)
+    {
+        foreach (var footer in body.GetLogicalDescendants().OfType<StackPanel>().Where(p => p.Classes.Contains("footer")).ToList())
+        {
+            var buttons = footer.Children.ToList();
+            buttons.Reverse();
+            footer.Children.Clear();
+            footer.Children.AddRange(buttons);
+        }
+    }
+
     /// <summary>The drawn edge of a question, built as soon as its content is assigned (see <see cref="Wrap"/>).</summary>
     public static void WrapBare(Window window)
     {
@@ -171,6 +247,20 @@ internal static class DialogFrame
     public static bool ApplyBare(Window window)
     {
         WrapBare(window);
+        if (OperatingSystem.IsMacOS())
+        {
+            // A Mac's questions have no window buttons and no bar: the header is what is dragged, the answers close it.
+            window.ExtendClientAreaToDecorationsHint = true;
+            window.ExtendClientAreaTitleBarHeightHint = MacLook.DialogBar;
+            window.Classes.Add("framed");
+            window.Classes.Add("mac");
+            if (window.Content is Control body)
+            {
+                MacButtonOrder(body);
+            }
+            window.Opened += (_, _) => MacAppUtils.HideWindowButtons(window);
+            return false;
+        }
         if (!Frames.TryGetValue(window, out var frame) || !frame.Bare)
         {
             return false;

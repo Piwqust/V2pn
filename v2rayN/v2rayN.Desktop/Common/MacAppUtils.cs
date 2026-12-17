@@ -65,6 +65,69 @@ internal static class MacAppUtils
         }
     }
 
+    /// <summary>
+    /// V2pn: <see cref="CenterWindowButtons"/> for a window whose bar never changes its height, done again whenever
+    /// AppKit may have laid the buttons out itself.
+    /// </summary>
+    public static void KeepWindowButtonsCentred(Window window, double barHeight)
+    {
+        void Place()
+        {
+            if (window.IsVisible && window.WindowState != WindowState.FullScreen)
+            {
+                CenterWindowButtons(window, barHeight);
+            }
+        }
+        var placeSoon = AfterTitleBarLayout(Place);
+        void PlaceSoon() => placeSoon();
+        window.Opened += (_, _) => PlaceSoon();
+        window.ActualThemeVariantChanged += (_, _) => PlaceSoon();
+        window.Activated += (_, _) => PlaceSoon();
+        window.Deactivated += (_, _) => PlaceSoon();
+        window.Resized += (_, _) => PlaceSoon();
+        window.GetObservable(Window.TitleProperty).Subscribe(_ => PlaceSoon());
+    }
+
+    /// <summary>
+    /// V2pn: an action that runs <paramref name="place"/> now, after the pending work, and once more when the window has
+    /// been quiet for a moment: AppKit lays the title bar out on its own time (a new size and a new theme together put
+    /// the buttons half above the window's edge after the first two).
+    /// </summary>
+    public static Action AfterTitleBarLayout(Action place)
+    {
+        var settled = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
+        settled.Tick += (_, _) =>
+        {
+            settled.Stop();
+            place();
+        };
+        return () =>
+        {
+            place();
+            Dispatcher.UIThread.Post(place, DispatcherPriority.Background);
+            settled.Stop();
+            settled.Start();
+        };
+    }
+
+    /// <summary>V2pn: a question has no close, minimize or zoom button, as the system's own alerts have none.</summary>
+    public static void HideWindowButtons(Window window)
+    {
+        if (window.TryGetPlatformHandle() is not IMacOSTopLevelPlatformHandle { NSWindow: not 0 } handle)
+        {
+            return;
+        }
+        var standardButton = sel_registerName("standardWindowButton:");
+        foreach (var kind in new[] { 0, 1, 2 })
+        {
+            var button = objc_msgSend(handle.NSWindow, standardButton, (nint)kind, 0);
+            if (button != 0)
+            {
+                objc_msgSend(button, sel_registerName("setHidden:"), 1);
+            }
+        }
+    }
+
     private static CGRect GetFrame(nint view)
     {
         // A structure this large comes back through a hidden pointer on Intel and in registers on Apple silicon.

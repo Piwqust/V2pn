@@ -25,33 +25,28 @@ public partial class MainWindow
     private string? _macDockStamp;
     private bool _macDockQueued;
 
-    // The height of V2pn's own title bar (the first row of MainWindow.axaml).
-    private const double MacTitleBarHeight = 40;
-
     /// <summary>
-    /// The close, minimize and zoom buttons sit in the middle of V2pn's title bar, on one line with the menu button
-    /// and the name, and the menu button starts clear of them. In full screen macOS hides them, so the menu button
-    /// goes back to the edge.
+    /// The close, minimize and zoom buttons sit in the middle of V2pn's toolbar, on one line with its buttons and the
+    /// name, which start clear of them. In full screen macOS hides them, and the toolbar takes their place
+    /// (MainWindow.MacLook.cs).
     /// </summary>
     private void InitMacWindowButtons()
     {
         void Place()
         {
             var fullScreen = WindowState == WindowState.FullScreen;
-            btnAppMenu.Margin = new Thickness(fullScreen ? 8 : 78, 0, 2, 0);
+            PlaceMacTitle();
             if (!fullScreen && IsVisible)
             {
-                MacAppUtils.CenterWindowButtons(this, MacTitleBarHeight);
+                MacAppUtils.CenterWindowButtons(this, MacToolbar);
             }
         }
         // AppKit lays the buttons out again when it resizes the window, shows it, gives it a new title or brings it
         // back from full screen (an animation of most of a second), so they are placed once more after it has.
-        void PlaceSoon()
-        {
-            Place();
-            Dispatcher.UIThread.Post(Place, DispatcherPriority.Background);
-        }
+        var placeSoon = MacAppUtils.AfterTitleBarLayout(Place);
+        void PlaceSoon() => placeSoon();
         Opened += (_, _) => PlaceSoon();
+        ActualThemeVariantChanged += (_, _) => PlaceSoon();
         Activated += (_, _) => PlaceSoon();
         Deactivated += (_, _) => PlaceSoon();
         Resized += (_, _) => PlaceSoon();
@@ -80,19 +75,20 @@ public partial class MainWindow
             MacMenus.Item(L.MacAddSubscription, () => MacInWindow(() => ViewModel?.ProfilesViewModel.AddSubCmd.Execute().Subscribe()), new KeyGesture(Key.N, MacMenus.Cmd)),
             MacMenus.Item(L.MacQrFromImage, () => MacInWindow(() => ViewModel?.AddServerViaImageCmd.Execute().Subscribe())),
             MacMenus.Separator(),
+            MacMenus.Item(L.MacBackup, () => MacInWindow(() => MacPress(menuBackupAndRestore))),
+            MacMenus.Item(L.MacDataFolder, () => MacPress(menuOpenTheFileLocation)),
+            MacMenus.Separator(),
             MacMenus.Item(L.MacCloseWindow, () => MacMenus.ActiveWindow()?.Close(), new KeyGesture(Key.W, MacMenus.Cmd)))));
         bar.Items.Add(MacMenus.Submenu(L.MacEdit, MacMenus.EditMenu(() => MacInWindow(() =>
         {
             txtSearch.Focus();
             txtSearch.SelectAll();
         }))));
+        bar.Items.Add(MacMenus.Submenu(L.MacView, MacViewMenu()));
         bar.Items.Add(MacMenus.Submenu(L.Connection, _macConnectionMenu));
         bar.Items.Add(MacMenus.Submenu(L.MacWindow, MacMenus.Menu(
             MacMenus.Item(L.MacMinimize, () => MacMenus.ActiveWindow()?.WindowState = WindowState.Minimized, new KeyGesture(Key.M, MacMenus.Cmd)),
             MacMenus.Item(L.MacZoom, () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized),
-            MacMenus.Separator(),
-            MacMenus.Item(L.MiniWindow, () => MacInWindow(() => { _ = SnapAsync(); })),
-            MacMenus.Item(L.MenuLog, () => MacInWindow(() => ShowPage(L.MenuLog, MsgPage))),
             MacMenus.Separator(),
             MacMenus.Item(L.MacMainWindow, () => ShowHideWindow(true), new KeyGesture(Key.D0, MacMenus.Cmd)))));
         bar.Items.Add(MacMenus.Submenu(L.MacHelp, MacMenus.Menu(

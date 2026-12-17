@@ -22,14 +22,15 @@ public partial class MainWindow
 
     // The map's width at which the tiles still clear the header (108 px a side) and the first-run card.
     // At the old minimum window width, 1000 px, it was 658 px.
-    private const double FullStageMin = 650;
+    private static double FullStageMin => MacLook.Pick(650d, 600d);
     // Below this the header's mode and route bar and the first-run card no longer fit beside the list.
-    private const double TwoColumnStageMin = 470;
-    // The body's margins and the gap between the list and the map.
-    private const double BodyChrome = 30;
+    private static double TwoColumnStageMin => MacLook.Pick(470d, 450d);
+    // The body's margins and the gap between the list and the map. A Mac's window has none: both run to its edges.
+    private static double BodyChrome => MacLook.Pick(30d, 0d);
+    private static double BodyMargin => MacLook.Pick(10d, 0d);
 
-    private const double MiniWidth = 400;
-    private const double MiniHeight = 640;
+    private static double MiniWidth => MacLook.Pick(400d, 380d);
+    private static double MiniHeight => MacLook.Pick(640d, 620d);
     private const double MiniMinWidth = 360;
     // A floor only: the one-column window's real minimum is its top part, measured (text size, density).
     private const double MiniMinHeight = 300;
@@ -71,6 +72,8 @@ public partial class MainWindow
         // to the two-column height.
         MinWidth = MiniMinWidth;
         MinHeight = MiniMinHeight;
+        (Width, Height) = (MacLook.Window.Width, MacLook.Window.Height);
+        InitMacLook();
 
         btnMini.Click += (_, _) => _ = SnapAsync();
         menuMiniWindow.Click += (_, _) => _ = SnapAsync();
@@ -133,7 +136,7 @@ public partial class MainWindow
             Grid.SetColumn(borderStage, 0);
             Grid.SetRow(borderStage, 0);
             Grid.SetRow(borderSidebar, 1);
-            borderSidebar.Margin = new Thickness(0, 8, 0, 0);
+            borderSidebar.Margin = new Thickness(0, MacLook.Pick(8d, 0d), 0, 0);
         }
         else
         {
@@ -170,6 +173,11 @@ public partial class MainWindow
     // the icons and the route's name say what each half is. The XAML holds the full-size values.
     private void Tighten(bool stacked)
     {
+        if (MacLook.On)
+        {
+            TightenMac(stacked);
+            return;
+        }
         pillState.Margin = stacked ? default : new Thickness(0, 0, 0, 4);
         borderHeaderFlag.Width = stacked ? 32 : 40;
         borderHeaderFlag.Height = stacked ? 24 : 30;
@@ -198,7 +206,7 @@ public partial class MainWindow
     {
         var min = !_placed ? MiniMinHeight
             : _tier == BodyTier.Stacked ? Math.Max(MiniMinHeight, _stackedMinHeight)
-            : _twoColumnMinHeight;
+            : MacLook.Pick(_twoColumnMinHeight, 540d);
         if (MinHeight != min)
         {
             MinHeight = min;
@@ -267,7 +275,7 @@ public partial class MainWindow
             // A size saved before the sidebar got wider or narrower may now fall in the other layout.
             if (saved == null || (TierFor(size.Width) == BodyTier.Stacked) != toMini)
             {
-                (size, saved) = (toMini ? new Size(MiniWidth, MiniHeight) : new Size(1280, 800), null);
+                (size, saved) = (toMini ? new Size(MiniWidth, MiniHeight) : MacLook.Window, null);
             }
             // The short mini height must get through the two-column minimum still in force.
             MinHeight = MiniMinHeight;

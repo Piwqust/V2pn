@@ -89,4 +89,7 @@ public partial class UIItem
     // The partner of the v2pn-partner.txt a partner's build of V2pn 1.2 carried, moved here at the first start of 1.3:
     // the person came from it for good, as the file said (V2pnEdition.Marker). Nothing writes a new one.
     public string? V2pnMarker { get; set; }
+
+    // The list beside the map put away (the sidebar button of a Mac's toolbar).
+    public bool V2pnSidebarHidden { get; set; }
 }

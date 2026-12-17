@@ -56,7 +56,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
     public MainWindow()
     {
         InitializeComponent();
-        SetShortcutHint(txtSearch, "F");
+        SetShortcutHint(txtSearch, "F", null);
         if (OperatingSystem.IsMacOS())
         {
             menuAddServerViaClipboard.InputGesture = new KeyGesture(Key.V, KeyModifiers.Meta);
@@ -556,7 +556,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         }
         // The page covers the stage; its controls leave the Tab order and the screen reader's view.
         panelStage.IsVisible = false;
-        btnPageBack.Focus(NavigationMethod.Tab);
+        // A focus ring on a button nobody reached with the keyboard is not a Mac's way.
+        btnPageBack.Focus(MacLook.On ? NavigationMethod.Unspecified : NavigationMethod.Tab);
     }
 
     private async void ClosePage()

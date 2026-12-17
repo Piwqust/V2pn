@@ -181,7 +181,7 @@ curl -fsSL https://github.com/Piwqust/V2pn/releases/latest/download/install.sh |
 <summary><b>На Mac</b></summary>
 <br>
 
-<p align="center"><img src="docs/images/macos.png" width="640" alt="V2pn на macOS: окно первого запуска"></p>
+<p align="center"><img src="docs/images/macos.png" width="640" alt="V2pn на macOS: подключение к серверу в Германии, слева список стран"></p>
 
 - У V2pn есть значок в строке меню, и он может работать там с закрытым окном: «Настройки» → «Общие» → «Сворачивать в трей при закрытии». <kbd>⌘</kbd>+<kbd>Q</kbd> выходит из программы.
 - Режим VPN спрашивает пароль от Mac: он создаёт сетевой интерфейс, а это macOS разрешает только администратору.

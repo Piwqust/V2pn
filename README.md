@@ -179,7 +179,7 @@ If there is no **Open Anyway**, run `xattr -cr /Applications/V2pn.app` in Termin
 <summary><b>On a Mac</b></summary>
 <br>
 
-<p align="center"><img src="docs/images/macos.png" width="640" alt="V2pn on macOS: the first-run window"></p>
+<p align="center"><img src="docs/images/macos.png" width="640" alt="V2pn on macOS: connected to a server in Germany, the list of countries on the left"></p>
 
 - V2pn has an icon in the menu bar and can keep running there with the window closed: Settings → General → “Hide to the tray on close”. <kbd>⌘</kbd>+<kbd>Q</kbd> quits.
 - VPN mode asks for your Mac password: it creates a network interface, which macOS allows only to an administrator.

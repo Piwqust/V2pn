@@ -77,6 +77,19 @@ AmazTool installs the package (`v2rayN/AmazTool/Installer.cs`, `InstallFlow.cs`)
 
 `guiConfigs/` (settings, servers, subscriptions) is not touched. Files in `bin/` (the cores) that already exist are not overwritten. On macOS the whole `V2pn.app` is replaced, and the data lives in `~/Library/Application Support/V2pn`. The install writes its progress to `guiTemps/V2pnUpdate/update.log`.
 
+### The Mac's updater
+
+AmazTool is a .NET single-file program. The parts it loads late (`System.IO.Pipes`, which starting V2pn needs) it reads from its own path, at the offsets of its own build. On a Mac it swaps the whole bundle, so after the swap that path is the new version's file: if the new build has its parts elsewhere, the new V2pn cannot be started, the rollback cannot start the old one either, and V2pn stays closed. This is why every Mac copy up to 1.7.0 failed to install 1.8.0 (found on 18 December 2026; a .NET update in CI had moved everything in AmazTool by 16 KB), while 1.7.1 got through because its build lined up with 1.8.0's by chance. Windows does not have this problem.
+
+From 1.8.1 on the bundle has two updaters:
+
+- `Contents/MacOS/V2pnUpdater`: this version's AmazTool. V2pn copies it to a temporary folder outside the bundle and starts the copy with `install <package> <pid> --root <bundle>` (`V2pnAppUpdater.PrepareUpdater`), so nothing it reads is swapped away. Its build may change freely.
+- `Contents/MacOS/AmazTool`: V2pn 1.8.0's AmazTool, byte for byte. The copies up to 1.8.0 still start `AmazTool` from inside their bundle and read from this file after the swap. `tools/package-macos.sh` takes it from the 1.8.0 release, checks it against the hashes in `tools/installer/macos/legacy-updater.txt` and refuses to package without it (`V2PN_LEGACY_UPDATER=<file>` gives it from disk). It is never run by 1.8.1 or later; it can go once no copy up to 1.8.0 is left.
+
+Copies of 1.7.0 and older cannot be helped by a package: their AmazTool has its parts at other offsets than 1.7.1 and 1.8.0, and one file cannot serve both. Each new version closes such a copy once (the failed install), so they need one install by hand from the release page.
+
+Checked on the owner's Mac on 18 December 2026 with portable test copies: 1.8.0 → 1.8.90 and 1.7.1 → 1.8.90 (the new layout), then 1.8.90 → 1.8.91 with an untrimmed updater (another layout altogether) through the copy; and as the control, 1.8.90's updater started from inside its bundle against 1.8.91 failed exactly as 1.7.0 did.
+
 ## One-command install, winget and Homebrew
 
 ### The `install.ps1` script
@@ -267,7 +280,7 @@ A package can be built on a Mac that has no .NET SDK, from a build made on anoth
 V2PN_PUBLISH_DIR=~/pub V2PN_CORES_ZIP=~/v2rayN-macos-arm64.zip tools/package-macos.sh 1.0.1 arm64 out
 ```
 
-`V2PN_PUBLISH_DIR` is the folder where `dotnet publish -r osx-arm64` was run for AmazTool and V2pn on any computer. Signing the programs, the zip and the dmg happen on the Mac. This is how a real Mac (macOS 27.2, Apple silicon) was tested on 13 November 2026: start, connecting through a test server, restarting a crashed core, quitting, the 1.0.0 → 1.0.1 update from the user's folder and from `/Applications`, and rolling back a version that does not start. Not tested: Proxy mode with the system proxy, VPN mode, start at login, and the Gatekeeper warning (it was turned off on that Mac).
+`V2PN_PUBLISH_DIR` is the folder where `dotnet publish -r osx-arm64` was run for AmazTool, v2pnctl and V2pn on any computer (the script renames AmazTool to `V2pnUpdater` and adds 1.8.0's updater, see "The Mac's updater"; it downloads that from the 1.8.0 release unless `V2PN_LEGACY_UPDATER` points at it). A test copy that must not touch the Mac's own V2pn needs its data inside the bundle: delete `Contents/MacOS/NotStoreConfigHere.txt` and put a `guiConfigs` with its own port there. A different `HOME` is not enough: .NET asks macOS for the Application Support folder and gets the real one. Signing the programs, the zip and the dmg happen on the Mac. This is how a real Mac (macOS 27.2, Apple silicon) was tested on 13 November 2026: start, connecting through a test server, restarting a crashed core, quitting, the 1.0.0 → 1.0.1 update from the user's folder and from `/Applications`, and rolling back a version that does not start. Not tested: Proxy mode with the system proxy, VPN mode, start at login, and the Gatekeeper warning (it was turned off on that Mac).
 
 ### The Mac's disk image
 

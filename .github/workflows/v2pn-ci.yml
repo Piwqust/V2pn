@@ -195,6 +195,9 @@ jobs:
           mkdir run
           ditto -x -k out/V2pn-macos-arm64.zip run
           test -x run/V2pn.app/Contents/MacOS/V2pn
+          # This version's updater, and 1.8.0's for the copies up to 1.8.0 (tools/installer/macos/legacy-updater.txt).
+          test -x run/V2pn.app/Contents/MacOS/V2pnUpdater
+          test -x run/V2pn.app/Contents/MacOS/AmazTool
           open run/V2pn.app
           sleep 30
           mkdir -p evidence

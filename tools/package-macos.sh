@@ -16,6 +16,8 @@
 #                              published into one folder; nothing is built here
 #   V2PN_CORES_ZIP=<file>      the core bundle, already downloaded; it is still checked against
 #                              tools/cores.lock.json
+#   V2PN_LEGACY_UPDATER=<file> the old updater (tools/installer/macos/legacy-updater.txt), already taken out of
+#                              that release's zip; it is still checked against the hash there
 #   V2PN_PLAIN_DMG=1           a disk image with nothing but the app and the shortcut, without Python or a network
 #
 # Signing: every program in the bundle carries an ad-hoc signature, which Apple silicon requires
@@ -74,6 +76,24 @@ else
 fi
 find "$MACOS" \( -name '*.pdb' -o -name '*.dbg' \) -delete
 
+# The updater of this version is V2pnUpdater: V2pn copies it out of the bundle and runs the copy. Under its old name
+# goes the updater of 1.8.0, unchanged, which the copies up to 1.8.0 run from inside and read from after the swap.
+mv "$MACOS/AmazTool" "$MACOS/V2pnUpdater"
+read -r LEGACY_RELEASE LEGACY_SHA < <(awk -v arch="$ARCH" '$1 == "release" { r = $2 } $1 == arch { print r, $2 }' \
+    "$REPO/tools/installer/macos/legacy-updater.txt")
+if [[ -n "${V2PN_LEGACY_UPDATER:-}" ]]; then
+    cp "$V2PN_LEGACY_UPDATER" "$WORK/legacy-updater"
+else
+    echo "== $RID: the updater of $LEGACY_RELEASE, for the copies up to it"
+    curl -fsSL --retry 3 -o "$WORK/legacy.zip" \
+        "https://github.com/Piwqust/V2pn/releases/download/$LEGACY_RELEASE/V2pn-macos-$ARCH.zip"
+    unzip -p "$WORK/legacy.zip" V2pn.app/Contents/MacOS/AmazTool > "$WORK/legacy-updater"
+    rm -f "$WORK/legacy.zip"
+fi
+echo "$LEGACY_SHA  $WORK/legacy-updater" | shasum -a 256 -c - >/dev/null \
+    || { echo "The updater of $LEGACY_RELEASE for $ARCH does not match tools/installer/macos/legacy-updater.txt. Nothing was packaged." >&2; exit 1; }
+cp "$WORK/legacy-updater" "$MACOS/AmazTool"
+
 if [[ "${V2PN_NO_CORES:-}" != "1" ]]; then
     echo "== $RID: cores"
     read -r CORE_URL CORE_SHA < <(python3 -c '
@@ -96,7 +116,7 @@ cp "$MACOS/v2rayN.icns" "$APP/Contents/Resources/AppIcon.icns"
 # With this file next to the program, V2pn keeps settings, logs and cores in
 # ~/Library/Application Support/V2pn, so replacing the bundle (an update) never touches them.
 echo "When this file exists, the app does not store its data in this folder." > "$MACOS/NotStoreConfigHere.txt"
-chmod +x "$MACOS/V2pn" "$MACOS/AmazTool" "$MACOS/v2pnctl"
+chmod +x "$MACOS/V2pn" "$MACOS/V2pnUpdater" "$MACOS/AmazTool" "$MACOS/v2pnctl"
 
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

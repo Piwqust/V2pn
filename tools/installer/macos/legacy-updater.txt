@@ -1,0 +1,14 @@
+# The updater that every Mac copy of V2pn up to 1.8.0 runs from inside its own bundle (Contents/MacOS/AmazTool).
+#
+# After it swaps the bundle it still loads parts of itself, and reads them from its own path at the offsets of its own
+# build. That path is then the new version's Contents/MacOS/AmazTool, so the new bundle must hold a file that has those
+# parts where the old updater looks: this one, V2pn 1.8.0's AmazTool, byte for byte. 1.7.1's lines up with it (its
+# System.IO.Pipes.dll sits at the same offset with the same bytes), so 1.7.1 and 1.8.0 copies update; 1.7.0 and older
+# do not, whatever this file is, and need one install by hand.
+#
+# tools/package-macos.sh takes it from the release named here, checks it against these hashes and puts it into the
+# bundle unchanged. From 1.8.1 on, V2pn itself runs Contents/MacOS/V2pnUpdater from a copy outside the bundle, so this
+# file is never run by a 1.8.1 or later. It can go once no copy up to 1.8.0 is left to update.
+release v1.8.0
+arm64 1f40b55949e52912787dd1857b298b132f7633070378681790dc772d787911e9
+x64 f9fe13cf1481782bebb6c535bd3d44079e33ce7365692fb43ebb8e2d3470f8e4

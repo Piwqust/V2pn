@@ -9,6 +9,12 @@ namespace AmazTool;
 /// V2pn: the whole update, start to finish: wait for V2pn to close, install the package with
 /// <see cref="Installer"/>, start V2pn and watch for startup failures. A successful rollback
 /// restarts the previous version. A failed update leaves failed.txt to prevent automatic retries.
+///
+/// On a Mac this program must not run from inside the bundle it replaces: a .NET single-file program
+/// reads the parts it loads late (System.IO.Pipes for starting V2pn) from its own path, at the offsets
+/// of its own build, and after the swap that path is the new version's file. Every Mac copy up to
+/// 1.8.0 runs it from the bundle; from 1.8.1 on V2pn starts a copy from outside and passes the bundle
+/// as the root (docs/V2PN-RELEASES.md, "The Mac's updater").
 /// </summary>
 internal static class InstallFlow
 {
@@ -19,13 +25,19 @@ internal static class InstallFlow
 
     private static StreamWriter? _logFile;
 
-    public static void Run(string zip, int? appPid)
+    /// <param name="root">The app to replace; by default the one this program runs from.</param>
+    public static void Run(string zip, int? appPid, string? root = null)
     {
         var workDir = Path.GetDirectoryName(Path.GetFullPath(zip)) ?? Utils.StartupPath();
         OpenLog(workDir);
-        var installer = new Installer(Installer.InstallRoot(Utils.StartupPath()), Log);
+        if (root != null && !Directory.Exists(root))
+        {
+            Log($"There is no app at {root}.");
+            return;
+        }
+        var installer = new Installer(root ?? Installer.InstallRoot(Utils.StartupPath()), Log);
         var version = Path.GetFileNameWithoutExtension(zip).Replace("V2pn-", string.Empty);
-        Log($"Installing {zip}");
+        Log(root == null ? $"Installing {zip}" : $"Installing {zip} into {root}");
 
         if (!File.Exists(zip))
         {

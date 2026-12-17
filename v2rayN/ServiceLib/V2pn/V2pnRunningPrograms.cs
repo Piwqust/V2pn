@@ -55,7 +55,7 @@ public static class V2pnRunningPrograms
     /// directly, so they are not offered.
     /// </summary>
     private static readonly HashSet<string> OwnPrograms = new(
-        new[] { "V2pn", "v2rayN", "v2pnctl", "AmazTool", "V2pnSetup" }
+        new[] { "V2pn", "v2rayN", "v2pnctl", "AmazTool", V2pnAppUpdater.MacUpdater, "V2pnSetup" }
             .Concat(CoreExes())
             .Select(V2pnPresetRules.ProgramKey),
         StringComparer.Ordinal);

@@ -28,9 +28,9 @@ internal static class Program
                     HandleRebootAsync();
                     break;
 
-                // V2pn: "install <package> <pid of the V2pn that asked>".
+                // V2pn: "install <package> <pid of the V2pn that asked> [--root <the app's folder or bundle>]".
                 case "install" when args.Length >= 2:
-                    InstallFlow.Run(args[1], args.Length > 2 && int.TryParse(args[2], out var pid) ? pid : null);
+                    InstallFlow.Run(args[1], args.Length > 2 && int.TryParse(args[2], out var pid) ? pid : null, RootArgument(args));
                     break;
 
                 case "help":
@@ -56,6 +56,16 @@ internal static class Program
             // V2pn: started without a console, so there is no key to wait for.
             Console.WriteLine($"An error occurred: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// V2pn: the app to replace, when this program does not run from inside it. A Mac's V2pn starts a copy of its
+    /// updater from outside the bundle (V2pnAppUpdater.PrepareUpdater) and names the bundle here.
+    /// </summary>
+    internal static string? RootArgument(string[] args)
+    {
+        var at = Array.IndexOf(args, "--root");
+        return at >= 0 && at + 1 < args.Length && args[at + 1].Length > 0 ? args[at + 1] : null;
     }
 
     /// <summary>

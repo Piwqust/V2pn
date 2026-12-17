@@ -286,7 +286,19 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
     /// </summary>
     public static async Task<bool> StartInstallerAsync(string file, string version, Action<string, bool> fail)
     {
-        if (!Utils.UpgradeAppExists(out var upgrader))
+        (string Program, string? Root)? updater;
+        try
+        {
+            updater = PrepareUpdater(Utils.GetBaseDirectory(), Utils.IsMacOS(), Path.Combine(Path.GetTempPath(), "v2pn-updater"));
+        }
+        catch (Exception ex)
+        {
+            // V2pn keeps running as it is and tries again later.
+            Logging.SaveLog(Tag, ex);
+            fail("The updater could not be prepared.", true);
+            return false;
+        }
+        if (updater is not { } run)
         {
             fail(ResUI.UpgradeAppNotExistTip, true);
             return false;
@@ -299,14 +311,19 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
             // brings V2pn back, as the new version or, if that one does not start, the old one.
             var start = new ProcessStartInfo
             {
-                FileName = upgrader,
-                WorkingDirectory = Utils.GetBaseDirectory(),
+                FileName = run.Program,
+                WorkingDirectory = Path.GetDirectoryName(run.Program)!,
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };
             start.ArgumentList.Add("install");
             start.ArgumentList.Add(file);
             start.ArgumentList.Add(Environment.ProcessId.ToString());
+            if (run.Root != null)
+            {
+                start.ArgumentList.Add("--root");
+                start.ArgumentList.Add(run.Root);
+            }
             using var process = Process.Start(start);
             if (process == null)
             {
@@ -322,6 +339,79 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
         }
         await AppManager.Instance.AppExitAsync(true);
         return true;
+    }
+
+    /// <summary>The Mac's updater in the bundle: this version's AmazTool, under a name of its own.</summary>
+    public const string MacUpdater = "V2pnUpdater";
+
+    /// <summary>
+    /// The updater to start and the app it replaces (null: the one it runs from). On a Mac the bundle is swapped whole while
+    /// the updater runs, and a .NET single-file program reads the parts it loads late from its own path, at the offsets of
+    /// its own build: run from inside the bundle, it reads the new version's file and fails unless the two builds happen to
+    /// line up (every Mac copy up to 1.7.0 failed on 1.8.0 so). So the Mac's updater runs from a copy outside the bundle.
+    /// Its old name, AmazTool, keeps 1.8.0's file in the bundle for the copies up to 1.8.0, which still start that one
+    /// from inside (tools/installer/macos/legacy-updater.txt).
+    /// </summary>
+    internal static (string Program, string? Root)? PrepareUpdater(string appDir, bool macOS, string runRoot)
+    {
+        var bundle = macOS ? MacBundle(appDir) : null;
+        var macUpdater = Path.Combine(appDir, MacUpdater);
+        if (bundle != null && File.Exists(macUpdater))
+        {
+            DeleteOldUpdaterCopies(runRoot);
+            var dir = Path.Combine(runRoot, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            var copy = Path.Combine(dir, MacUpdater);
+            // The bytes only: no extended attributes (a quarantine flag from a downloaded disk image) come along.
+            using (var from = File.OpenRead(macUpdater))
+            using (var to = new FileStream(copy, FileMode.CreateNew, FileAccess.Write))
+            {
+                from.CopyTo(to);
+            }
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(copy, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                    | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+            }
+            return (copy, bundle);
+        }
+        var inPlace = Path.Combine(appDir, Utils.GetExeName("AmazTool"));
+        return File.Exists(inPlace) ? (inPlace, null) : null;
+    }
+
+    /// <summary>The .app bundle around a program in X.app/Contents/MacOS, or null.</summary>
+    internal static string? MacBundle(string appDir)
+    {
+        var dir = Path.GetFullPath(appDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var contents = Path.GetDirectoryName(dir);
+        var bundle = contents == null ? null : Path.GetDirectoryName(contents);
+        return Path.GetFileName(dir) == "MacOS" && Path.GetFileName(contents) == "Contents"
+            && bundle != null && bundle.EndsWith(".app", StringComparison.OrdinalIgnoreCase)
+            ? bundle
+            : null;
+    }
+
+    /// <summary>Copies left by earlier updates. A recent one may still be watching the new version start: it stays.</summary>
+    private static void DeleteOldUpdaterCopies(string runRoot)
+    {
+        if (!Directory.Exists(runRoot))
+        {
+            return;
+        }
+        foreach (var dir in Directory.GetDirectories(runRoot))
+        {
+            try
+            {
+                if (Directory.GetLastWriteTimeUtc(dir) < DateTime.UtcNow.AddMinutes(-10))
+                {
+                    Directory.Delete(dir, true);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Taken care of by the next update, or by the system's cleanup of temporary files.
+            }
+        }
     }
 
     /// <summary>

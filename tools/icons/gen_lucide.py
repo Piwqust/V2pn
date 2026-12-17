@@ -20,6 +20,8 @@ MAP = {
     "V2pnIconGame": "gamepad-2",
     "V2pnIconCard": "credit-card",
     "V2pnIconGift": "gift",
+    "V2pnIconLocate": "locate-fixed",
+    "V2pnIconSidebar": "panel-left",
     "SemiIconRefresh": "refresh-cw",
     "SemiIconRefresh2": "refresh-ccw",
     "SemiIconRotate": "rotate-cw",

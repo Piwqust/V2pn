@@ -1,0 +1,127 @@
+<Styles
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:v2rayN.Desktop.Views">
+
+    <!--
+        The Mac look (Common/MacLook.cs), after V2pnStyles.axaml: only what differs from it. Colours, states and
+        behaviour stay there, the sizes of the controls are tokens (V2pnMacSizes.axaml). Text keeps its sizes: 13 is a
+        Mac's body size as well, and 12 for second lines reads better than the 11 of its smallest captions.
+    -->
+
+    <!--  ───────── Main window ─────────  -->
+    <!--  The list and the map run to the window's edges and into its own corners.  -->
+    <Style Selector="Border.mainpanel">
+        <Setter Property="BoxShadow" Value="none" />
+        <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="Border.mainpanelclip">
+        <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="ContentControl.mainpanelclip">
+        <Setter Property="CornerRadius" Value="0" />
+    </Style>
+
+    <!--  The window's name at the start of the toolbar, where a Mac app has its title.  -->
+    <Style Selector="TextBlock.brandname">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource V2Ink}" />
+    </Style>
+    <Style Selector="TextBlock.hdr">
+        <Setter Property="FontSize" Value="27" />
+    </Style>
+    <Style Selector=".stacked TextBlock.hdr">
+        <Setter Property="FontSize" Value="23" />
+    </Style>
+
+    <!--  The server's own name stands on the map, often on the lit country: a step brighter than a caption on a card.  -->
+    <Style Selector="StackPanel#panelHeadline > TextBlock.muted">
+        <Setter Property="Foreground" Value="{DynamicResource V2InkSoft}" />
+    </Style>
+
+    <!--  The list  -->
+    <Style Selector="Button.addbtn">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+    </Style>
+    <Style Selector="TextBox.search">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="0,0,8,0" />
+    </Style>
+    <!--  Under the row's buttons, which stand higher: what is left and until when need the whole line.  -->
+    <Style Selector="StackPanel.subusage.wide">
+        <Setter Property="Margin" Value="0,6,-38,0" />
+    </Style>
+    <Style Selector="ListBox.sidetabs > ListBoxItem">
+        <Setter Property="MinHeight" Value="44" />
+    </Style>
+    <Style Selector="Border.pill">
+        <Setter Property="MinWidth" Value="58" />
+    </Style>
+
+    <!--  Back to the server, on a map moved by hand (MapView): under the toolbar's own buttons.  -->
+    <Style Selector="Button.mapback">
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,56,14,0" />
+        <Setter Property="CornerRadius" Value="17" />
+        <Setter Property="Background" Value="{DynamicResource V2FloatingFill}" />
+        <Setter Property="Foreground" Value="{DynamicResource V2InkSoft}" />
+    </Style>
+    <Style Selector="Button.mapback /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BoxShadow" Value="{DynamicResource V2ChipShadow}" />
+    </Style>
+
+    <!--  The connection bar under Connect is one line: the icons and the route's own name say what each half is, and
+          the tooltips say it in words.  -->
+    <Style Selector="TextBlock.barcaption">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.modebar">
+        <Setter Property="Padding" Value="4" />
+    </Style>
+    <Style Selector="ListBox.mode > ListBoxItem">
+        <Setter Property="MinHeight" Value="30" />
+    </Style>
+    <Style Selector="Button.routechip">
+        <Setter Property="MinHeight" Value="36" />
+    </Style>
+
+    <Style Selector="FlyoutPresenter">
+        <Setter Property="CornerRadius" Value="14" />
+    </Style>
+
+    <!--  ───────── Settings and the other windows ─────────  -->
+    <!--  One surface from the title bar down (Common/DialogFrame.cs): the bar is part of the window, not a strip on it.  -->
+    <Style Selector=":is(Window).framed.mac">
+        <Setter Property="Background" Value="{DynamicResource V2DialogBackground}" />
+    </Style>
+    <!--  The navigation runs up behind the window buttons; what it holds starts under them.  -->
+    <Style Selector="Panel.macframe Border.settingsnav">
+        <Setter Property="Padding" Value="0,40,0,0" />
+    </Style>
+    <Style Selector="Panel.macframe Border.dialogfooter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <!--  The bar over them is empty but for the name, so a page starts closer to it.  -->
+    <Style Selector="StackPanel.spagebody">
+        <Setter Property="Margin" Value="28,8,28,28" />
+    </Style>
+    <Style Selector="StackPanel.spagehead">
+        <Setter Property="Margin" Value="28,8,28,4" />
+    </Style>
+    <Style Selector="Border.srow">
+        <Setter Property="Padding" Value="14,9" />
+        <Setter Property="MinHeight" Value="48" />
+    </Style>
+    <Style Selector="Border.dialogfooter Button">
+        <Setter Property="MinWidth" Value="96" />
+        <Setter Property="Height" Value="32" />
+    </Style>
+    <Style Selector=":is(Window).dialog Menu > MenuItem">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="CornerRadius" Value="9" />
+    </Style>
+</Styles>

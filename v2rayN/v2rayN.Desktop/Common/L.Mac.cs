@@ -29,6 +29,17 @@ public static partial class L
     public static string MacSelectAll => T("Select All", "Выбрать все");
     public static string MacFindServer => T("Find a Server", "Найти сервер");
 
+    public static string MacBackup => T("Backup and Restore…", "Резервная копия…");
+    public static string MacDataFolder => T("Show Data in Finder", "Показать данные в Finder");
+
+    public static string MacView => Tk("View menu", "View", "Вид");
+    public static string MacShowSidebar => T("Show Sidebar", "Показать боковую панель");
+    public static string MacHideSidebar => T("Hide Sidebar", "Скрыть боковую панель");
+    public static string MacMapZoomIn => T("Zoom In on the Map", "Приблизить карту");
+    public static string MacMapZoomOut => T("Zoom Out on the Map", "Отдалить карту");
+    public static string MacMapReset => T("Back to the Server", "Вернуться к серверу");
+    public static string MacAppearance => T("Appearance…", "Оформление…");
+
     public static string MacMode => T("Mode", "Режим");
     public static string MacRoute => T("Route", "Маршрут");
     public static string MacRouteSettings => T("Route Settings…", "Настроить маршруты…");

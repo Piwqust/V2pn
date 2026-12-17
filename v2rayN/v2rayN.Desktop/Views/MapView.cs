@@ -53,6 +53,7 @@ public sealed class MapView : UserControl
     private readonly Canvas _dots = new() { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
     private readonly Canvas _overlay = new() { IsHitTestVisible = false };
     private readonly Panel _root;
+    private Button? _back;
     private readonly Panel _pin;
     private readonly Ellipse _halo;
     private readonly Ellipse _ripple;
@@ -160,6 +161,10 @@ public sealed class MapView : UserControl
         };
         _root = new Panel { Children = { _countries, _dots, _overlay } };
         Content = _root;
+        if (MacLook.On)
+        {
+            InitHands();
+        }
 
         SizeChanged += (_, _) => Apply(animate: false);
         // A map taken out of the window (a partner look rebuilt) has no theme to paint in.
@@ -245,7 +250,13 @@ public sealed class MapView : UserControl
         var moved = oldPoint != _point;
         var relooked = oldLook != (_mode, _mode == PinMode.Active ? _state : ProtectionState.Unprotected);
         Paint();
-        Apply(animate: moved && _focusedOnce);
+        // Another server, or the connection going on or off, is news: a map moved by hand flies back to it.
+        var back = _byHand && (moved || relooked);
+        if (back)
+        {
+            SetByHand(false);
+        }
+        Apply(animate: (moved || back) && _focusedOnce);
         if (_focusedOnce && (moved || relooked) && _mode is PinMode.Active or PinMode.Home)
         {
             // A flight lands first; a change in place (the state's colour) shows its waves at once.
@@ -505,6 +516,12 @@ public sealed class MapView : UserControl
         {
             return;
         }
+        if (_byHand)
+        {
+            // The window changed its size under a map moved by hand: it stays where it was put.
+            SetMatrix(Within(_now));
+            return;
+        }
         (double S, double X, double Y) target;
         if (_point is { } p)
         {
@@ -742,10 +759,14 @@ public sealed class MapView : UserControl
         {
             context.DrawGeometry(null, new Pen(_gridBrush, grid), _gridGeometry);
         }
+        // Brought closer by hand, the borders stay as thin as they were: they grow with the map otherwise.
+        var border = _byHand && _borderPen != null && _strokeScale > 0
+            ? new Pen(_borderPen.Brush, Math.Min(_borderPen.Thickness, 1.2 / _strokeScale), lineJoin: PenLineJoin.Round)
+            : _borderPen;
         foreach (var (code, geometry) in _geometry)
         {
             var fill = string.Equals(code, _highlight, StringComparison.OrdinalIgnoreCase) ? _activeBrush : _landBrush;
-            context.DrawGeometry(fill, _borderPen, geometry);
+            context.DrawGeometry(fill, border, geometry);
         }
         if (_outlineGeometry != null && _accentBrush != null)
         {
@@ -772,6 +793,165 @@ public sealed class MapView : UserControl
 
         public override void Render(DrawingContext context) => _owner.RenderWorld(context);
     }
+
+    #region Moved by hand (a Mac's trackpad and mouse)
+
+    // Two fingers move the map, a pinch (or ⌘ and the wheel) zooms it at the pointer, and so does dragging it, as in
+    // any map on a Mac. It stays where it was put until a double click, the round button that appears, or a change of
+    // the server or the connection brings it back.
+    private bool _byHand;
+    private Point? _dragFrom;
+
+    // A trackpad's points come divided by this (Avalonia's macOS backend).
+    private const double WheelPoints = 50;
+
+    private void InitHands()
+    {
+        PointerWheelChanged += (_, e) =>
+        {
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Meta) || e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            {
+                ZoomAt(e.GetPosition(this), Math.Exp(e.Delta.Y * 0.35));
+            }
+            else
+            {
+                MoveBy(e.Delta * WheelPoints);
+            }
+            e.Handled = true;
+        };
+        PointerTouchPadGestureMagnify += (_, e) =>
+        {
+            ZoomAt(e.GetPosition(this), 1 + Math.Clamp(e.Delta.X, -0.5, 0.5));
+            e.Handled = true;
+        };
+        PointerPressed += (_, e) =>
+        {
+            var press = e.GetCurrentPoint(this);
+            if (!press.Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+            if (e.ClickCount == 2)
+            {
+                ResetView();
+                return;
+            }
+            _dragFrom = press.Position;
+            e.Pointer.Capture(this);
+        };
+        PointerMoved += (_, e) =>
+        {
+            if (_dragFrom is not { } from)
+            {
+                return;
+            }
+            var to = e.GetPosition(this);
+            // A click that trembles is still a click.
+            if (!_byHand && Math.Abs(to.X - from.X) + Math.Abs(to.Y - from.Y) < 4)
+            {
+                return;
+            }
+            _dragFrom = to;
+            MoveBy(to - from);
+        };
+        PointerReleased += (_, e) =>
+        {
+            _dragFrom = null;
+            e.Pointer.Capture(null);
+        };
+        PointerCaptureLost += (_, _) => _dragFrom = null;
+
+        var icon = new PathIcon { Classes = { "i16" } };
+        icon.Bind(PathIcon.DataProperty, icon.GetResourceObservable("V2pnIconLocate"));
+        _back = new Button
+        {
+            Classes = { "mapback" },
+            Content = icon,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            IsVisible = false,
+        };
+        _back.Bind(ThemeProperty, _back.GetResourceObservable("V2Button"));
+        ToolTip.SetTip(_back, L.MacMapReset);
+        Avalonia.Automation.AutomationProperties.SetName(_back, L.MacMapReset);
+        _back.Click += (_, _) => ResetView();
+        _root.Children.Add(_back);
+    }
+
+    /// <summary>Zooms about the middle of the map (View → Zoom In on the Map).</summary>
+    public void ZoomBy(double factor) => ZoomAt(new Point(Bounds.Width / 2, Bounds.Height * FocusY), factor);
+
+    /// <summary>Back to the server, or to where the map stands without one.</summary>
+    public void ResetView()
+    {
+        if (!_byHand)
+        {
+            return;
+        }
+        SetByHand(false);
+        Apply(animate: true);
+    }
+
+    private void SetByHand(bool on)
+    {
+        _byHand = on;
+        if (_back != null && _back.IsVisible != on)
+        {
+            _back.IsVisible = on;
+            if (on)
+            {
+                _ = Common.Motion.Enter(_back, dy: 0, ms: 160, scale: 0.9);
+            }
+        }
+    }
+
+    private void MoveBy(Vector by)
+    {
+        if (Bounds.Width <= 0 || (by.X == 0 && by.Y == 0))
+        {
+            return;
+        }
+        TakeInHand();
+        SetMatrix(Within((_now.S, _now.X - (by.X / _now.S), _now.Y - (by.Y / _now.S))));
+    }
+
+    private void ZoomAt(Point at, double factor)
+    {
+        var (w, h) = (Bounds.Width, Bounds.Height);
+        if (w <= 0 || h <= 0 || factor <= 0)
+        {
+            return;
+        }
+        TakeInHand();
+        var zoom = Math.Clamp(_now.S * factor, Math.Max(w / _map.Width, h / _map.Height), w / 160);
+        // What lies under the pointer stays under it.
+        var (dx, dy) = (at.X - (w / 2), at.Y - (h * FocusY));
+        SetMatrix(Within((zoom, _now.X + (dx / _now.S) - (dx / zoom), _now.Y + (dy / _now.S) - (dy / zoom))));
+    }
+
+    private void TakeInHand()
+    {
+        // A hand on the map stops a flight where it is.
+        _animating = false;
+        _landPending = false;
+        if (!_byHand)
+        {
+            _now = Within(_now);
+            SetByHand(true);
+        }
+    }
+
+    // Never past the top or the bottom of the world; sideways it goes round.
+    private (double S, double X, double Y) Within((double S, double X, double Y) v)
+    {
+        var h = Bounds.Height;
+        var zoom = Math.Max(v.S, Math.Max(Bounds.Width / _map.Width, h / _map.Height));
+        var top = h * FocusY / zoom;
+        var bottom = _map.Height - ((h - (h * FocusY)) / zoom);
+        return Wrap((zoom, v.X, top <= bottom ? Math.Clamp(v.Y, top, bottom) : v.Y));
+    }
+
+    #endregion Moved by hand (a Mac's trackpad and mouse)
 
     // Colours come from the theme dictionaries, so the lookup needs the variant this view renders in.
     private object? Resource(string key) =>

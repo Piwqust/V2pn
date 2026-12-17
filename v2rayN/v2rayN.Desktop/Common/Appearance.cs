@@ -216,6 +216,7 @@ public static class Appearance
     public static void Install(Application app)
     {
         Capture(app);
+        MacLook.Install(app);
         Apply(app, Effective);
     }
 
@@ -236,6 +237,10 @@ public static class Appearance
     private static void Apply(Application app, AppearanceSettings settings)
     {
         var dict = new ResourceDictionary();
+        foreach (var (key, size) in MacLook.Sizes)
+        {
+            dict[key] = size;
+        }
         var palette = Palette;
         var accent = AccentColor;
         var identity = palette.Id == "graphite" && settings.Accent == "red";
@@ -276,8 +281,9 @@ public static class Appearance
         };
         if (_baseRadii != null && scale != 1.0)
         {
-            foreach (var (key, radius) in _baseRadii)
+            foreach (var (key, stock) in _baseRadii)
             {
+                var radius = MacLook.Sizes.TryGetValue(key, out var own) && own is CornerRadius mac ? mac : stock;
                 dict[key] = new CornerRadius(
                     Math.Round(radius.TopLeft * scale), Math.Round(radius.TopRight * scale),
                     Math.Round(radius.BottomRight * scale), Math.Round(radius.BottomLeft * scale));

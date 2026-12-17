@@ -1,0 +1,62 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+        The sizes of the Mac look (Common/MacLook.cs), in place of the same keys in V2pnTheme.axaml; what is not named
+        here stays. Apple's own guide for macOS: 13 point text, controls 28 points and up, about 12 points of room around
+        them. A control never goes below that, and the gaps stay wide: the room comes from the layout, not from here.
+        Appearance → Corners scales these corners as it scales the others.
+    -->
+
+    <!--  Corners: inner = outer - padding, a step calmer than on Windows.  -->
+    <CornerRadius x:Key="V2RadiusPanel">16</CornerRadius>
+    <CornerRadius x:Key="V2RadiusPanelInner">15</CornerRadius>
+    <CornerRadius x:Key="V2RadiusFloating">16</CornerRadius>
+    <CornerRadius x:Key="V2RadiusFloatingInner">10</CornerRadius>
+    <CornerRadius x:Key="V2RadiusCard">12</CornerRadius>
+    <CornerRadius x:Key="V2RadiusTile">12</CornerRadius>
+    <CornerRadius x:Key="V2RadiusRow">10</CornerRadius>
+    <CornerRadius x:Key="V2RadiusControl">10</CornerRadius>
+    <CornerRadius x:Key="V2RadiusBar">16</CornerRadius>
+    <CornerRadius x:Key="V2RadiusBarInner">11</CornerRadius>
+    <CornerRadius x:Key="V2RadiusSegment">8</CornerRadius>
+    <CornerRadius x:Key="V2RadiusIconTile">9</CornerRadius>
+    <CornerRadius x:Key="V2RadiusIconButton">9</CornerRadius>
+    <CornerRadius x:Key="V2RadiusSmallIconButton">8</CornerRadius>
+    <CornerRadius x:Key="V2RadiusNavItem">9</CornerRadius>
+    <CornerRadius x:Key="V2RadiusSegmentItem">7</CornerRadius>
+    <CornerRadius x:Key="V2RadiusTabItem">8</CornerRadius>
+    <CornerRadius x:Key="V2RadiusTabStrip">11</CornerRadius>
+    <CornerRadius x:Key="V2RadiusTitleTab">8</CornerRadius>
+
+    <!--  Fields  -->
+    <x:Double x:Key="TextBoxDefaultHeight">32</x:Double>
+    <x:Double x:Key="ComboBoxDefaultHeight">32</x:Double>
+    <CornerRadius x:Key="TextBoxDefaultCornerRadius">9</CornerRadius>
+    <CornerRadius x:Key="ComboBoxSelectorCornerRadius">9</CornerRadius>
+    <CornerRadius x:Key="ComboBoxPopupBoxCornerRadius">12</CornerRadius>
+
+    <!--  Menus and toasts  -->
+    <CornerRadius x:Key="MenuFlyoutCornerRadius">12</CornerRadius>
+    <CornerRadius x:Key="MenuItemCornerRadius">7</CornerRadius>
+    <Thickness x:Key="MenuItemPadding">10,6,12,6</Thickness>
+    <Thickness x:Key="MenuItemIconMargin">0,0,10,0</Thickness>
+
+    <!--  Controls (V2pnControls.axaml)  -->
+    <x:Double x:Key="V2ButtonHeight">32</x:Double>
+    <Thickness x:Key="V2ButtonPadding">14,0</Thickness>
+    <x:Double x:Key="V2IconButtonSize">32</x:Double>
+    <x:Double x:Key="V2NavItemHeight">34</x:Double>
+    <x:Double x:Key="V2TableRowHeight">48</x:Double>
+    <x:Double x:Key="V2SideRowHeight">48</x:Double>
+    <Thickness x:Key="V2SideRowPadding">10,0,8,0</Thickness>
+    <x:Double x:Key="V2SideRowIndentHeight">42</x:Double>
+    <x:Double x:Key="V2RailTileHeight">54</x:Double>
+    <Thickness x:Key="V2RailTilePadding">4,7</Thickness>
+    <x:Double x:Key="V2TitleTabHeight">30</x:Double>
+    <x:Double x:Key="V2PickItemHeight">48</x:Double>
+    <!--  The proportions of the Mac's own switch.  -->
+    <x:Double x:Key="V2SwitchWidth">42</x:Double>
+    <x:Double x:Key="V2SwitchHeight">24</x:Double>
+    <Thickness x:Key="V2SwitchInset">2</Thickness>
+    <x:Double x:Key="V2SwitchKnob">20</x:Double>
+    <x:Double x:Key="V2SwitchTravel">18</x:Double>
+</ResourceDictionary>

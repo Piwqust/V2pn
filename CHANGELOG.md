@@ -2,6 +2,27 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## 1.8.1
+
+Updates on a Mac work again. A Mac that could not install a new version used to close V2pn and leave it closed; now the update goes through, and from this version on it no longer depends on how the next version is built.
+
+<p align="center"><img src="docs/images/changelog/1.8.1-hero.png" width="800" alt="V2pn 1.8.1: on a Mac the updater is copied out of the app, the app is replaced whole and the new version starts"></p>
+
+### Updates on a Mac
+
+<p align="center"><img src="docs/images/changelog/1.8.1-mac.png" width="800" alt="Before: the updater ran from inside V2pn.app and could not read the rest of itself after the swap. Now: it runs from a copy outside the app"></p>
+
+- On a Mac the updater replaces the whole app, and it used to run from inside it. As it worked it read parts of itself from there, and after the swap those parts were the new version's: when they lay elsewhere in the new file, neither the new version nor the old one could be started, and V2pn stayed closed until it was opened by hand. Every Mac with 1.7.0 or older failed on 1.8.0 this way.
+- V2pn now copies the updater out of the app into a temporary folder and runs the copy, so the app can be replaced under it whatever the next version is built like.
+- The app also keeps the updater of 1.8.0, unchanged, for the Macs with 1.7.1 and 1.8.0: they still run theirs from inside the app, and it finds what it looks for. Checked on a Mac: 1.8.0 and 1.7.1 update to this version by themselves.
+
+### If your Mac has 1.7.0 or older
+
+<p align="center"><img src="docs/images/changelog/1.8.1-who.png" width="800" alt="1.7.1 and 1.8.0 update by themselves, 1.8.1 and later always do, 1.7.0 and older need one install by hand"></p>
+
+- Its updater cannot install any newer version. Download the disk image below once, `V2pn-macos-arm64.dmg` for Apple silicon or `V2pn-macos-x64.dmg` for Intel, and drag V2pn to Applications. Settings and servers stay: they are in `~/Library/Application Support/V2pn`. From then on V2pn updates itself.
+- Nothing changes on Windows: its updates were not affected.
+
 ## 1.8.0
 
 V2pn at home on the Mac: a window laid out the way Macs lay theirs out, half the memory, a quicker start and a new disk image. And connecting takes about a second less.

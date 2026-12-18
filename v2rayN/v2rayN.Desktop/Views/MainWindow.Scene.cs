@@ -38,6 +38,7 @@ public partial class MainWindow : IEditionActions
             }
         };
         panelConnect.Children.Add(_btnScene);
+        InitTab();
     }
 
     /// <summary>The layout the open tab's partner asks for, if V2pn draws one for it.</summary>
@@ -49,22 +50,26 @@ public partial class MainWindow : IEditionActions
         var partner = Editions.Look;
         var layout = WantedLayout();
         var plain = partner != null && _scenePlain.Contains(partner.Id);
-        var key = partner == null || layout == null || plain
-            ? null
+        // A tab of the provider's own (partner.json "tab") is its whole inside: it comes before any layout of V2pn's.
+        var tab = partner?.Pack.Tab;
+        var key = partner == null ? null
+            : tab != null ? $"{partner.Id}|{partner.Folder}|tab|{tab.Key}"
+            : layout == null || plain ? null
             : $"{partner.Id}|{partner.Folder}|{Editions.ThemeOf(partner).Key}";
         if (key != _sceneKey)
         {
             _sceneKey = key;
-            _scene = key == null ? null : BuildScene(layout!, partner!);
+            _scene = key == null ? null : tab != null ? BuildTab(partner!, tab) : BuildScene(layout!, partner!);
             editionHost.Content = _scene;
         }
         if (_btnScene != null)
         {
-            _btnScene.IsVisible = partner != null && layout != null && plain;
+            _btnScene.IsVisible = partner != null && tab == null && layout != null && plain;
             _btnScene.Content = partner == null ? null : string.Format(L.StickerBack, partner.Name);
         }
-        // The partner's screens are drawn at night: the title bar, menus and dialogs go dark with them.
-        RequestedThemeVariant = _scene != null ? ThemeVariant.Dark : null;
+        // The partner's screens are drawn at night, a tab of its own on the ground it chose: the title bar, menus and
+        // dialogs go dark or light with it.
+        RequestedThemeVariant = _scene == null ? null : _scene is TabScene { IsDark: false } ? ThemeVariant.Light : ThemeVariant.Dark;
         RefreshSceneVisibility();
         PushSceneSnapshot();
 
@@ -72,7 +77,7 @@ public partial class MainWindow : IEditionActions
         {
             _sceneTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
             {
-                if (IsVisible)
+                if (_scene is TabScene ? _seen : IsVisible)
                 {
                     PushSceneSnapshot();
                 }
@@ -103,10 +108,15 @@ public partial class MainWindow : IEditionActions
     {
         var show = _scene != null && !pageOverlay.IsVisible;
         editionHost.IsVisible = show;
+        // A provider's tab is the whole window under the title bar, not a panel on V2pn's backdrop.
+        var edge = gridBody.Margin;
+        editionHost.Classes.Set("mainpanelclip", _scene is not TabScene);
+        editionHost.Margin = _scene is TabScene ? new Thickness(-edge.Left, -edge.Top, -edge.Right, -edge.Bottom) : default;
         // Covered, not hidden: the adaptive layout keeps deciding what the sidebar shows. Disabled so Tab never lands
         // on a control nobody can see.
         borderSidebar.IsEnabled = !show;
         panelStage.IsEnabled = !show;
+        RefreshTitlePill();
     }
 
     /// <summary>What V2pn's own header and list show right now, for the partner's screen to show the same.</summary>
@@ -114,6 +124,11 @@ public partial class MainWindow : IEditionActions
     {
         if (_scene == null)
         {
+            return;
+        }
+        if (_scene is TabScene tab)
+        {
+            _ = PushTabAsync(tab);
             return;
         }
         var kind = new[] { "safe", "warn", "checking", "unsafe" }.FirstOrDefault(c => pillState.Classes.Contains(c)) ?? "unsafe";
@@ -152,14 +167,19 @@ public partial class MainWindow : IEditionActions
         }
         catch (Exception ex)
         {
-            // Once, not every second: the screen goes and V2pn's own layout stays until the partner's theme changes.
-            Logging.SaveLog("V2pn partner layout", ex);
-            _scene = null;
-            editionHost.Content = null;
-            RequestedThemeVariant = null;
-            _sceneTimer?.Stop();
-            RefreshSceneVisibility();
+            DropScene(ex);
         }
+    }
+
+    /// <summary>Once, not every second: the screen goes and V2pn's own layout stays until the partner's theme changes.</summary>
+    private void DropScene(Exception ex)
+    {
+        Logging.SaveLog("V2pn partner layout", ex);
+        _scene = null;
+        editionHost.Content = null;
+        RequestedThemeVariant = null;
+        _sceneTimer?.Stop();
+        RefreshSceneVisibility();
     }
 
     void IEditionActions.ToggleConnect() => btnConnect.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

@@ -407,7 +407,7 @@ internal sealed class TabDiagBlock : TabBlock
         : base(board, spec)
     {
         var list = new StackPanel();
-        foreach (var name in new[] { L.TabDiagInternet, L.TabDiagServers, L.TabDiagSub, L.TabDiagNames, L.TabDiagSites })
+        foreach (var name in new[] { L.TabDiagInternet, L.TabDiagSub, L.TabDiagServers, L.TabDiagNames, L.TabDiagSites })
         {
             var ok = new TabIcon("ok", 14, Fill.OnAccent, 3) { HorizontalAlignment = HorizontalAlignment.Center, IsVisible = false };
             var no = new TabIcon("cross", 14, V2pnColor.Parse("#200506"), 3) { HorizontalAlignment = HorizontalAlignment.Center, IsVisible = false };

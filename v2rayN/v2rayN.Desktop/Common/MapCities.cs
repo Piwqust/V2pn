@@ -143,6 +143,17 @@ public static class MapCities
     public static (double Lat, double Lon)? Representative(string? code) =>
         code != null && _representative.TryGetValue(code, out var point) ? point : null;
 
+    /// <summary>
+    /// Roughly where this computer is, by the city its time zone is named after ("Europe/Moscow"). Without a name: a zone
+    /// is wider than its city. Windows' region would say the wrong country for everyone who keeps it on another one.
+    /// </summary>
+    public static MapPlace? OfTimeZone(string zone)
+    {
+        var id = TimeZoneInfo.TryConvertWindowsIdToIanaId(zone, out var iana) ? iana : zone;
+        var name = id[(id.LastIndexOf('/') + 1)..].Replace('_', ' ').ToLowerInvariant();
+        return _cities.FirstOrDefault(c => c.Aliases.Contains(name)) is { } city ? new MapPlace(city.Lat, city.Lon, null, city.Code) : null;
+    }
+
     private static string Name(City city) =>
         CultureInfo.CurrentUICulture.Name.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? city.Ru : city.En;
 }

@@ -39,7 +39,7 @@ public sealed class TabScene : EditionScene
         : base(partner, actions)
     {
         (_tab, _actions) = (tab, tabActions);
-        _board = new TabBoard(partner, tab, actions, tabActions, Open);
+        _board = new TabBoard(partner, tab, tabActions, Open);
         _paint = _board.Paint;
         _page = tab.Pages[0].Id;
         FontFamily = _paint.Text;
@@ -91,7 +91,29 @@ public sealed class TabScene : EditionScene
     {
         _board.Take(s);
         ShowStrip(s);
-        var guest = s.State.Sub == V2pnTabSub.Guest;
+        // Asked for (the old link is dead), the sign-in goes once there is a subscription that works.
+        _asked &= s.State.Sub is V2pnTabSub.LinkGone or V2pnTabSub.Guest;
+        ShowGuest(_asked || s.State.Sub == V2pnTabSub.Guest, s);
+        if (_pages.TryGetValue(_page, out var grid) && !_isGuest)
+        {
+            foreach (var block in grid.Children.OfType<TabBlock>())
+            {
+                block.Update(s);
+            }
+        }
+    }
+
+    private bool _asked;
+
+    /// <summary>The sign-in over the screens, with a way back: the subscription there is stays until a new one is added.</summary>
+    public void AskSignIn()
+    {
+        _asked = true;
+        ShowGuest(true, _board.Now);
+    }
+
+    private void ShowGuest(bool guest, TabSnapshot s)
+    {
         if (guest != _isGuest || (guest && _guest.Content == null))
         {
             _isGuest = guest;
@@ -104,12 +126,12 @@ public sealed class TabScene : EditionScene
                 link.Ground.IsVisible = !guest;
             }
             _nav.IsVisible = !guest || _tab.Nav != "bottom";
-        }
-        if (_pages.TryGetValue(_page, out var grid) && !guest)
-        {
-            foreach (var block in grid.Children.OfType<TabBlock>())
+            if (!guest && _pages.TryGetValue(_page, out var grid))
             {
-                block.Update(s);
+                foreach (var block in grid.Children.OfType<TabBlock>())
+                {
+                    block.Update(s);
+                }
             }
         }
     }
@@ -520,7 +542,20 @@ public sealed class TabScene : EditionScene
         cards.Children.AddRange(parts);
         var title = TabParts.Words(string.Format(L.TabWelcome, Partner.Name), 32, _paint.Page, _paint.Head, FontWeight.SemiBold, wrap: true);
         title.Margin = new Thickness(0, 0, 0, 22);
-        return TabParts.Scroll(new StackPanel { Margin = new Thickness(20), MaxWidth = 980, VerticalAlignment = VerticalAlignment.Center, Children = { title, cards } });
+        var all = new StackPanel { Margin = new Thickness(20), MaxWidth = 980, VerticalAlignment = VerticalAlignment.Center, Children = { title, cards } };
+        if (_asked)
+        {
+            var back = new TabPush(_paint, L.TabBack, () =>
+            {
+                _asked = false;
+                ShowGuest(false, _board.Now);
+            }, 44, 14, _paint.Page);
+            back.Fill(TabPaint.Mix(_paint.Bg, _paint.Page, 0.12), _paint.Page);
+            back.View.HorizontalAlignment = HorizontalAlignment.Left;
+            back.View.Margin = new Thickness(0, 18, 0, 0);
+            all.Children.Add(back.View);
+        }
+        return TabParts.Scroll(all);
     }
 }
 

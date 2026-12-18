@@ -146,7 +146,7 @@ public static class Editions
         var next = tabs.FirstOrDefault(p => p.Id == open);
         var look = next is { HasEdition: true } ? next : null;
         // The folder and the theme too: a pack updated in place brings new pictures and colours.
-        var key = string.Join(";", tabs.Select(p => $"{p.Id}|{p.Folder}|{p.Pack.Name}|{p.Pack.Mark}|{p.Pack.Accent}|{ThemeOf(p).Key}"))
+        var key = string.Join(";", tabs.Select(p => $"{p.Id}|{p.Folder}|{p.Pack.Name}|{p.Pack.Mark}|{p.Pack.Accent}|{ThemeOf(p).Key}|{p.Pack.Tab?.Key}"))
                   + $"#{next?.Id}|{look != null}|{DebugOverrides.NoStage}";
         if (key == _key)
         {

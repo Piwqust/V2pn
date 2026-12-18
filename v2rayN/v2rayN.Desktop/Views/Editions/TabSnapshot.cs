@@ -81,6 +81,9 @@ public interface ITabActions
 {
     void Do(V2pnTabDo what);
 
+    /// <summary>Switches the connection off, or stops one that is coming up.</summary>
+    void Stop();
+
     void Connect(string indexId);
 
     void ConnectBest();
@@ -94,7 +97,7 @@ public interface ITabActions
 
     void Mail(string address);
 
-    /// <summary>Goes through the five checks, telling each as it passes; the number of the one that failed, or null.</summary>
+    /// <summary>Goes through the checks (the computer's internet, the subscription, the servers, names, sites), telling each as it passes; the number of the one that failed, or null.</summary>
     Task<int?> DiagnoseAsync(Action<int> passed);
 
     /// <summary>V2pn's sign-in by a code, when the provider offers it.</summary>

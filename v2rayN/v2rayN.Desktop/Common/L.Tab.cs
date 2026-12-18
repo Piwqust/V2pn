@@ -37,6 +37,7 @@ public static partial class L
     public static string TabStaleText => T("The provider's site does not answer now. The connection does not depend on it.", "Сайт провайдера сейчас не отвечает. На подключение это не влияет.");
     public static string TabNeedsNewer => T("Some of this tab needs a newer V2pn", "Часть экранов появится после обновления V2pn");
     public static string TabElsewhere => T("The VPN now goes through another server", "Сейчас VPN идёт через сервер не отсюда");
+    public static string TabLocalOnly => T("Only the programs you set up use the VPN", "Через VPN идут только настроенные программы");
     public static string TabElsewhereText => T("One connection works at a time.", "Одновременно работает одно подключение.");
 
     // Buttons.
@@ -135,6 +136,10 @@ public static partial class L
     public static string TabDiagSub => T("The subscription works", "Подписка действует");
     public static string TabDiagNames => T("Site addresses are found", "Адреса сайтов находятся");
     public static string TabDiagSites => T("Sites open through the VPN", "Сайты открываются через VPN");
+    public static string TabBack => T("Back", "Назад");
+    public static string TabPicking => T("Looking for the fastest server", "Ищем самый быстрый сервер");
+    public static string TabNoneThere => T("{0} has no such server now", "У «{0}» сейчас нет такого сервера");
+    public static string TabMailCopied => T("The address is copied: {0}", "Адрес скопирован: {0}");
     public static string TabDiagRunning => T("Checking", "Проверяем");
     public static string TabDiagFine => T("All is well, check again", "Всё в порядке, ещё раз");
 

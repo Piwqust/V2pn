@@ -6,8 +6,30 @@ internal static class ExternalLink
     {
         if (Normalize(url) is { } target)
         {
-            ProcUtils.ProcessStart(target);
+            Start(target);
         }
+    }
+
+    /// <summary>A letter to an address that came with a provider's pack; false when it is not one.</summary>
+    public static bool Mail(string address)
+    {
+        if (!System.Net.Mail.MailAddress.TryCreate(address, out var mail) || mail.Address != address || address.AsSpan().IndexOfAny("?&% \"") >= 0)
+        {
+            return false;
+        }
+        Start("mailto:" + address);
+        return true;
+    }
+
+    private static void Start(string target)
+    {
+        // A test run in the background must not open the browser in front of the owner.
+        if (OffscreenMode.IsOn)
+        {
+            Logging.SaveLog($"V2pn background mode: would open {target}");
+            return;
+        }
+        ProcUtils.ProcessStart(target);
     }
 
     internal static string? Normalize(string? url)

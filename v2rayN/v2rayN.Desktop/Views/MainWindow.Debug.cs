@@ -187,7 +187,9 @@ public partial class MainWindow
         // A dialog's controls live in a name scope of their own, and a window it owns in a tree of its own; the visual trees reach both.
         var control = this.FindControl<Control>(controlName)
             ?? this.GetVisualDescendants().Concat(OwnedWindows.SelectMany(w => w.GetVisualDescendants()))
-                .OfType<Control>().FirstOrDefault(c => c.Name == controlName);
+                .OfType<Control>().FirstOrDefault(c => c.Name == controlName)
+            // What a provider's tab draws has no names in the code, only the words a screen reader says.
+            ?? this.GetVisualDescendants().OfType<Button>().FirstOrDefault(c => c.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(c) == controlName);
         switch (control)
         {
             case Button { Flyout: { } flyout } button:

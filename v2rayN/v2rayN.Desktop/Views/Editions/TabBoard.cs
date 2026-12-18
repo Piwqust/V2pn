@@ -5,7 +5,7 @@ using v2rayN.Desktop.Common;
 namespace v2rayN.Desktop.Views.EditionLooks;
 
 /// <summary>What the blocks of one tab share: how it looks, what the window says now, and the few things they may ask for.</summary>
-internal sealed class TabBoard(V2pnPartner partner, V2pnTab tab, IEditionActions window, ITabActions actions, Action<string> open)
+internal sealed class TabBoard(V2pnPartner partner, V2pnTab tab, ITabActions actions, Action<string> open)
 {
     /// <summary>The graphs go back this many seconds.</summary>
     public const int Seconds = 90;
@@ -34,7 +34,8 @@ internal sealed class TabBoard(V2pnPartner partner, V2pnTab tab, IEditionActions
     /// <summary>One sample a second while the tab is up, so a screen opened later has its graph already.</summary>
     public List<double> Speeds { get; } = [.. Enumerable.Repeat(0d, Seconds)];
 
-    public List<double> Pings { get; } = [.. Enumerable.Repeat(0d, Seconds)];
+    /// <summary>NaN until the first measurement: before it there is nothing to draw, and a zero would be a lie.</summary>
+    public List<double> Pings { get; } = [.. Enumerable.Repeat(double.NaN, Seconds)];
 
     public void Take(TabSnapshot s)
     {
@@ -45,7 +46,7 @@ internal sealed class TabBoard(V2pnPartner partner, V2pnTab tab, IEditionActions
             Task = null;
         }
         Push(Speeds, s.Phase == TabPhase.Off ? 0 : s.Down);
-        Push(Pings, s.Phase == TabPhase.On && s.Server is { Delay: > 0 } server ? server.Delay : 0);
+        Push(Pings, s.Server is { Delay: > 0 } server ? server.Delay : Pings[^1]);
     }
 
     private static void Push(List<double> list, double value)
@@ -67,7 +68,7 @@ internal sealed class TabBoard(V2pnPartner partner, V2pnTab tab, IEditionActions
         }
         else
         {
-            window.ToggleConnect();
+            Actions.Stop();
         }
     }
 
@@ -425,6 +426,8 @@ internal static class TabSay
                 return (string.Format(L.TabStale, at.Date == DateTime.Now.Date ? at.ToString("t", CultureInfo.CurrentUICulture) : Date(info?.LastGoodTime ?? 0)), L.TabStaleText);
             case V2pnTabSays.Elsewhere:
                 return (L.TabElsewhere, L.TabElsewhereText);
+            case V2pnTabSays.LocalOnly:
+                return (L.TabLocalOnly, s.ProblemText);
             default:
                 return (L.TabNeedsNewer, null);
         }

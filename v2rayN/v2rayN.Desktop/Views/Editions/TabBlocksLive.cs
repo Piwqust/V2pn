@@ -39,7 +39,7 @@ internal sealed class TabConnectBlock : TabBlock
         _at = Press(_atRow, board.OpenServers, null, 6);
         _at.HorizontalAlignment = HorizontalAlignment.Left;
         _at.IsHitTestVisible = _at.Focusable = board.HasServers;
-        _time = Say("—", muted: true);
+        _time = Say("0:00", muted: true);
         _time.FontFeatures = TabParts.Tabular;
         _glow = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Child = _dot, VerticalAlignment = VerticalAlignment.Center };
         (_sees, _ping, _speed) = (Fact(), Fact(), Fact());
@@ -83,7 +83,9 @@ internal sealed class TabConnectBlock : TabBlock
             _push.Height = low ? 46 : 54;
             _at.Margin = new Thickness(0, low ? 8 : 12, 0, 0);
             head.Margin = new Thickness(-1, 0, 0, low ? 4 : 10);
-            _facts.IsVisible = h >= (Board.Instead == null ? 385 : 420);
+            // Only where they stand clear of the words above, however many lines those take.
+            top.Measure(new Size(Math.Max(0, w - (2 * Pad)), double.PositiveInfinity));
+            _facts.IsVisible = h - (2 * Pad) - _push.Height - 12 - (3 * 42) - 16 >= top.DesiredSize.Height;
         };
         return dock;
     }
@@ -198,9 +200,9 @@ internal sealed class TabConnectBlock : TabBlock
         var quiet = instead == null && s.Phase == TabPhase.On && Spec.Look is not ("switch" or "round");
         _push.Fill(quiet ? Fill.Step : Fill.Accent, quiet ? Fill.Ink : Fill.OnAccent);
 
-        Set(_time, TabSay.Time(s.Phase == TabPhase.Off ? null : s.Since));
+        Set(_time, s.Phase == TabPhase.Off ? "0:00" : TabSay.Time(s.Since));
         // While something is wrong, or another server has the connection, V2pn does not know what sites see from here.
-        Set(_sees, Board.Works ? s.ExitIp ?? L.TabServerAddress : s.Phase == TabPhase.Off && !s.State.Elsewhere ? L.TabYourAddress : "—");
+        Set(_sees, s.State.LocalOnly ? "—" : Board.Works ? s.ExitIp ?? L.TabServerAddress : s.Phase == TabPhase.Off && !s.State.Elsewhere ? L.TabYourAddress : "—");
         Set(_ping, s.Server == null ? "—" : TabSay.Ping(s.Server.Delay));
         Set(_speed, s.Phase == TabPhase.Off ? "—" : Fmt.Speed(s.Down));
         if (_facts != null)
@@ -640,7 +642,7 @@ internal sealed class TabRouteBlock : TabBlock
         Set(_home, s.Home?.Name ?? L.TabYourAddress);
         Set(_city, s.Server?.City ?? "—");
         Set(_does, Board.Works ? L.TabEncrypts : s.Phase == TabPhase.Wait ? Board.Tab.Words.Wait : L.TabAside);
-        Set(_sites, Board.Works ? L.TabSeeServer : s.Phase == TabPhase.Off && !s.State.Elsewhere ? L.TabSeeYou : "—");
+        Set(_sites, s.State.LocalOnly ? "—" : Board.Works ? L.TabSeeServer : s.Phase == TabPhase.Off && !s.State.Elsewhere ? L.TabSeeYou : "—");
         Set(_delay, s.Server is { Delay: > 0 } server ? TabSay.Ping(server.Delay) : null);
         var line = TabPaint.B(Board.Works ? Fill.Accent : Fill.Line);
         _ways[0].Background = _ways[1].Background = line;
@@ -694,7 +696,7 @@ internal sealed class TabSpeedBlock : TabBlock
         var on = s.Phase != TabPhase.Off;
         if (_ping)
         {
-            Number(_now, s.Server is { Delay: > 0 } server ? server.Delay.ToString(CultureInfo.CurrentCulture) : "—", _size, _width - (2 * Pad), _width < 260 ? L.TabMs : L.TabMsToServer);
+            Number(_now, s.Server is { Delay: > 0 } server ? server.Delay.ToString(CultureInfo.CurrentCulture) : "—", _size, _width - (2 * Pad), _width < 230 ? L.TabMs : L.TabMsToServer);
         }
         else
         {
@@ -728,22 +730,24 @@ internal sealed class TabChart(TabFill fill) : Control
     public override void Render(DrawingContext context)
     {
         var (w, h) = (Bounds.Width, Bounds.Height);
-        if (_data.Length < 2 || w <= 0 || h <= 6)
+        // What is not known yet (NaN) is at the start only: the line begins where the knowledge does.
+        var start = Array.FindIndex(_data, v => !double.IsNaN(v));
+        if (start < 0 || _data.Length - start < 2 || w <= 0 || h <= 6)
         {
             return;
         }
-        var top = Math.Max(_least, _data.Max()) * 1.15;
+        var top = Math.Max(_least, _data.Skip(start).Max()) * 1.15;
         Point At(int i) => new(w * i / (_data.Length - 1), h - 3 - (_data[i] / top * (h - 8)));
         StreamGeometry Draw(bool closed)
         {
             var geometry = new StreamGeometry();
             using var g = geometry.Open();
-            g.BeginFigure(closed ? new Point(0, h) : At(0), closed);
+            g.BeginFigure(closed ? new Point(At(start).X, h) : At(start), closed);
             if (closed)
             {
-                g.LineTo(At(0));
+                g.LineTo(At(start));
             }
-            for (var i = 1; i < _data.Length; i++)
+            for (var i = start + 1; i < _data.Length; i++)
             {
                 var (a, b) = (At(i - 1), At(i));
                 var mid = (a.X + b.X) / 2;

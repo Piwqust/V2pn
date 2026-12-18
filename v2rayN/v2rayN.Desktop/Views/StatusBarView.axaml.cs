@@ -177,6 +177,9 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
         }
     }
 
+    /// <summary>The live speed (bytes a second) and since when the state holds, for a provider's tab to show the same.</summary>
+    internal (double Down, double Up, DateTime? Since) Live => (_lastDown, _lastUp, _since);
+
     private bool _seen = true;
     private bool _samplesUnseen;
     private double _lastDown;

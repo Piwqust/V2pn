@@ -25,6 +25,12 @@ internal class AvaUtils
 
     public static async Task SetClipboardData(Visual? visual, string strData)
     {
+        // Nor may a test run take what the owner has copied.
+        if (OffscreenMode.IsOn)
+        {
+            Logging.SaveLog($"V2pn background mode: would copy {strData.Length} characters");
+            return;
+        }
         try
         {
             var clipboard = TopLevel.GetTopLevel(visual)?.Clipboard;

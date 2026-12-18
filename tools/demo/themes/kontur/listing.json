@@ -1,0 +1,12 @@
+{
+  "id": "kontur",
+  "name": "Контур",
+  "domains": [
+    "sub.kontur.example"
+  ],
+  "grants": [
+    "edition",
+    "account"
+  ],
+  "until": "2027-12-19"
+}

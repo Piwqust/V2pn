@@ -19,12 +19,15 @@
   tools/demo/try-partner.ps1            # build, publish, start everything
   tools/demo/try-partner.ps1 -Lock      # the same with closed settings
   tools/demo/try-partner.ps1 -NoBuild   # restart quickly with the last build
+  tools/demo/try-partner.ps1 -Pack themes/kontur   # a provider with a tab of its own (partner.json "tab")
   tools/demo/try-partner.ps1 -Stop      # close the test V2pn and the pretend provider
   tools/demo/try-partner.ps1 -SignIn    # a fresh test V2pn without the link: sign in with Kestrel by code instead
   tools/demo/try-partner.ps1 -SignIn -Background -LoginNever   # off screen with the debug window, the code never confirmed
 #>
 param(
     [string]$Dir = (Join-Path $env:TEMP 'v2pn-try'),
+    # The provider's pack: a folder of tools/demo with a partner.json, and a listing.json for the domains its links are on.
+    [string]$Pack = 'partner',
     [switch]$Lock,
     [switch]$HideUrl,
     [switch]$NoBuild,
@@ -101,22 +104,28 @@ if (-not $NoBuild -or -not (Test-Path (Join-Path $Dir 'build\V2pn.exe'))) {
     & $dotnet build (Join-Path $repo 'v2rayN\v2rayN.Desktop\v2rayN.Desktop.csproj') -c Debug -nologo -v q | Out-Null
 }
 
-Write-Host '3/5 publishing Kestrel for 127.0.0.1 with the test root'
+$source = Join-Path $demo $Pack
+$about = [IO.File]::ReadAllText((Join-Path $source 'partner.json')) | ConvertFrom-Json
+($id, $name) = ($about.id, $about.name)
+Write-Host "3/5 publishing $name for 127.0.0.1 with the test root"
 $partners = Join-Path $Dir 'partners'
-$pack = Join-Path $partners 'kestrel'
+$packDir = Join-Path $partners $id
 $published = Join-Path $Dir 'published'
 if (Test-Path $partners) { Remove-Item -Recurse -Force $partners }
-New-Item -ItemType Directory -Force $pack | Out-Null
-Copy-Item (Join-Path $demo 'partner\*') $pack
+New-Item -ItemType Directory -Force $packDir | Out-Null
+Copy-Item (Join-Path $source '*') $packDir
 if ($Port -ne 18998) {
-    $packJson = Join-Path $pack 'partner.json'
+    $packJson = Join-Path $packDir 'partner.json'
     [IO.File]::WriteAllText($packJson, [IO.File]::ReadAllText($packJson).Replace('127.0.0.1:18998', "127.0.0.1:$Port"), (New-Object Text.UTF8Encoding $false))
 }
 # The reviewed files' grants put their hashes into the index; lock only when asked for.
-$grants = @('edition', 'account', 'actions', 'routing', 'transport', 'core') + $(if ($Lock -or $HideUrl) { @('lock') } else { @() })
-$listing = [ordered]@{ id = 'kestrel'; name = 'Kestrel'; domains = @('127.0.0.1'); grants = $grants; until = (Get-Date).AddDays(30).ToString('yyyy-MM-dd') }
-[IO.File]::WriteAllText((Join-Path $pack 'listing.json'), ($listing | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
-& $dotnet run $partnerTool -- pack $pack | Out-Null
+$reviewed = @('routing', 'transport', 'core' | Where-Object { Test-Path (Join-Path $packDir "$_.json") })
+$grants = @('edition', 'account', 'actions') + $reviewed + $(if ($Lock -or $HideUrl) { @('lock') } else { @() })
+$known = Join-Path $source 'listing.json'
+$domains = @('127.0.0.1') + $(if (Test-Path $known) { @(([IO.File]::ReadAllText($known) | ConvertFrom-Json).domains) } else { @() })
+$listing = [ordered]@{ id = $id; name = $name; domains = $domains; grants = $grants; until = (Get-Date).AddDays(30).ToString('yyyy-MM-dd') }
+[IO.File]::WriteAllText((Join-Path $packDir 'listing.json'), ($listing | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+& $dotnet run $partnerTool -- pack $packDir | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'pack failed' }
 & $dotnet run $partnerTool -- publish --partners $partners --out $published --root-key (Join-Path $keys 'root.pem') --local | Out-Null
 # 3: the app's real keys do not take the test root, as expected.
@@ -136,7 +145,7 @@ if (-not (Test-Path (Join-Path $xrayDir 'xray.exe'))) {
     New-Item -ItemType Directory -Force $xrayDir | Out-Null
     Copy-Item (Join-Path $liveBin 'xray\*') $xrayDir -Recurse
 }
-$providerArgs = @('-I', (Join-Path $demo 'demo_partner.py'), $pack, '--published', $published, '--xray', (Join-Path $xrayDir 'xray.exe'), '--port', $Port, '--server-port', $ServerPort)
+$providerArgs = @('-I', (Join-Path $demo 'demo_partner.py'), $packDir, '--published', $published, '--xray', (Join-Path $xrayDir 'xray.exe'), '--port', $Port, '--server-port', $ServerPort)
 if ($Lock -or $HideUrl) { $providerArgs += '--lock' }
 if ($HideUrl) { $providerArgs += '--hide-url' }
 if ($LoginNever) { $providerArgs += '--login-never' }
@@ -148,21 +157,21 @@ Write-Host '5/5 opening the test V2pn'
 # The cores come from the installed V2pn, read only; the test copy keeps its own data between runs, except for a
 # sign-in, which starts from a fresh install.
 if ($SignIn) {
-    & $sandbox -From (Join-Path $Dir 'build') -Dest $app -CoresFrom (Split-Path $liveBin) -Port $SocksPort -Partner kestrel | Out-Null
+    & $sandbox -From (Join-Path $Dir 'build') -Dest $app -CoresFrom (Split-Path $liveBin) -Port $SocksPort -Partner $id | Out-Null
 }
 else {
-    & $sandbox -From (Join-Path $Dir 'build') -Dest $app -CoresFrom (Split-Path $liveBin) -KeepData -Port $SocksPort -Partner kestrel | Out-Null
+    & $sandbox -From (Join-Path $Dir 'build') -Dest $app -CoresFrom (Split-Path $liveBin) -KeepData -Port $SocksPort -Partner $id | Out-Null
 }
 $launch = @{ Dest = $app; Launch = $true }
 if (-not $Background) { $launch.Visible = $true }
-if (-not $SignIn) { $launch.AppArgs = "v2pn://add?url=http%3A%2F%2F127.0.0.1%3A$Port%2Fsub&name=Kestrel" }
+if (-not $SignIn) { $launch.AppArgs = "v2pn://add?url=http%3A%2F%2F127.0.0.1%3A$Port%2Fsub&name=$([uri]::EscapeDataString($name))" }
 if ($Background) { $env:V2PN_DEBUG = '1' }
 try { & $sandbox @launch | Out-Null } finally { if ($Background) { Remove-Item Env:V2PN_DEBUG } }
 Write-Host ''
 if ($SignIn) {
-    Write-Host "Test V2pn is $(if ($Background) { 'running off screen' } else { 'open' }) (folder $app). Sign in with Kestrel: the walkthrough's 'I have a subscription from a provider', or + then 'Sign in with a provider'."
+    Write-Host "Test V2pn is $(if ($Background) { 'running off screen' } else { 'open' }) (folder $app). Sign in with ${name}: the walkthrough's 'I have a subscription from a provider', or + then 'Sign in with a provider'."
 }
 else {
-    Write-Host "Test V2pn is open (folder $app). Add the Kestrel subscription it offers."
+    Write-Host "Test V2pn is open (folder $app). Add the $name subscription it offers."
 }
 Write-Host 'Stop everything: tools/demo/try-partner.ps1 -Stop'

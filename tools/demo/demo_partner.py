@@ -10,6 +10,12 @@ Serves at http://127.0.0.1:<port>/:
                    hide-url: 1). --tls-server adds "🇺🇸 Нью-Йорк (TLS)", a VLESS link with TLS to us.kestrel.example
                    that does not answer: its generated config shows the partner's transport (transport.json fragment),
                    which V2pn puts on TLS and REALITY servers only.
+  /state?days=&total=&used=&mode=
+                   changes what the next answers of /sub say, for a provider's tab (partner.json "tab"): days to the end
+                   (0 ended yesterday, "none" never ends), total and used in GB (total 0: no limit), mode ok, empty (no
+                   servers), gone (404), limit (too many devices), refused (x-hwid not taken), silent (no headers) or
+                   down (503). Without anything it goes back to the start.
+  /cabinet, /pay   pages that only say so.
   /releases/latest/download/<file>
                    a releases page with what tools/partner.cs publish wrote into --published: partner-index.json, its
                    .sig and partner-kestrel.zip. V2pn takes the partner from there.
@@ -65,12 +71,22 @@ CARDS = {
     "plan": {"title": "Тариф «Семья»", "text": "5 устройств, без ограничения трафика.\nОплачено до 31 января 2027."},
 }
 
+# The servers of a pack that names none.
+CITIES = ["🇩🇪 Франкфурт", "🇳🇱 Амстердам", "🇫🇮 Хельсинки", "🇸🇪 Стокгольм", "🇵🇱 Варшава", "🇺🇸 Нью-Йорк"]
+
+START = {"days": "40", "total": "100", "used": "29", "mode": "ok"}
+
 
 def server_names(pack_folder):
     with open(os.path.join(pack_folder, "partner.json"), encoding="utf-8") as f:
         pack = json.load(f)
     names = [s["name"] for s in pack.get("servers", []) if s.get("name")]
-    return names or ["🇩🇪 Германия 1"]
+    return names or CITIES
+
+
+def pack_name(pack_folder):
+    with open(os.path.join(pack_folder, "partner.json"), encoding="utf-8") as f:
+        return json.load(f).get("name", "Kestrel")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -82,6 +98,8 @@ class Handler(BaseHTTPRequestHandler):
     hide_url = False
     tls_server = False
     names = []
+    title = "Kestrel"
+    state = dict(START)
     login_after = 5
     login_expires = 600
     logins = {}
@@ -106,6 +124,11 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(url.query)
         if path == "/sub":
             return self.subscription()
+        if path == "/state":
+            Handler.state = dict(Handler.state, **{k: v[0] for k, v in query.items() if k in START}) if query else dict(START)
+            return self.send_json(Handler.state)
+        if path in ("/cabinet", "/pay"):
+            return self.send_json({"page": path[1:]})
         if path.startswith("/v2pn/api/"):
             return self.api(path[len("/v2pn/api/"):], query)
         if path.startswith("/releases/latest/download/"):
@@ -124,7 +147,18 @@ class Handler(BaseHTTPRequestHandler):
         return None
 
     def subscription(self):
-        body = "\n".join(
+        mode = self.state["mode"]
+        if mode in ("gone", "down", "limit", "refused"):
+            # Remnawave answers a device it does not take with a 404 and a header that says why.
+            self.send_response(503 if mode == "down" else 404)
+            if mode == "limit":
+                self.send_header("x-hwid-max-devices-reached", "true")
+            if mode == "refused":
+                self.send_header("x-hwid-not-supported", "true")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        body = "" if mode == "empty" else "\n".join(
             "vless://%s@127.0.0.1:%d?encryption=none&security=none&type=tcp#%s" % (USER_ID, self.server_port, quote(name))
             for name in self.names
         )
@@ -135,9 +169,12 @@ class Handler(BaseHTTPRequestHandler):
         gib = 1024 ** 3
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
-        self.send_header("profile-title", "base64:" + base64.b64encode("Kestrel".encode()).decode())
-        self.send_header("subscription-userinfo", "upload=%d; download=%d; total=%d; expire=%d"
-                         % (2 * gib, 27 * gib, 100 * gib, int(time.time()) + 40 * 86400))
+        self.send_header("profile-title", "base64:" + base64.b64encode(self.title.encode()).decode())
+        if mode != "silent":
+            days = self.state["days"]
+            expire = 0 if days == "none" else int(time.time() + float(days) * 86400) if days != "0" else int(time.time()) - 86400
+            self.send_header("subscription-userinfo", "upload=%d; download=%d; total=%d; expire=%d"
+                             % (gib, (float(self.state["used"]) - 1) * gib, float(self.state["total"]) * gib, expire))
         self.send_header("profile-update-interval", "12")
         self.send_header("profile-web-page-url", "http://127.0.0.1:%d/cabinet" % self.port)
         self.send_header("v2pn-account-token", TOKEN)
@@ -175,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"state": "waiting"})
         # Confirmed in the pretend bot: the link goes out once and the token is gone.
         del Handler.logins[token]
-        return self.send_json({"state": "done", "subscription": "http://127.0.0.1:%d/sub" % self.port, "name": "Kestrel"})
+        return self.send_json({"state": "done", "subscription": "http://127.0.0.1:%d/sub" % self.port, "name": self.title})
 
     def api(self, name, query):
         if name == "login/poll":
@@ -233,6 +270,7 @@ def main():
     Handler.login_after = -1 if args.login_never else args.login_after
     Handler.login_expires = args.login_expires
     Handler.names = server_names(Handler.pack)
+    Handler.title = pack_name(Handler.pack)
     httpd = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print("Subscription: http://127.0.0.1:%d/sub" % args.port, flush=True)
     try:

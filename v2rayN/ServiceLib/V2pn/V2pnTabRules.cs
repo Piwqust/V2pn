@@ -71,6 +71,9 @@ public enum V2pnTabSays
     Stale,
     NeedsNewer,
     Elsewhere,
+
+    /// <summary>The system proxy is left alone: only programs set up for V2pn's port go through the server.</summary>
+    LocalOnly,
 }
 
 public enum V2pnTabTone
@@ -117,6 +120,9 @@ public sealed record V2pnTabState
 
     /// <summary>The connection is on through a server that is not this provider's.</summary>
     public bool Elsewhere { get; init; }
+
+    /// <summary>The connection works, and the computer's programs do not use it by themselves (the person's own setting).</summary>
+    public bool LocalOnly { get; init; }
 }
 
 /// <summary>
@@ -265,6 +271,10 @@ public static class V2pnTabRules
         {
             return new(V2pnTabSays.Elsewhere, V2pnTabTone.Info, V2pnTabDo.Connect);
         }
+        if (s.LocalOnly)
+        {
+            return new(V2pnTabSays.LocalOnly, V2pnTabTone.Info, V2pnTabDo.Hide);
+        }
         return s.NeedsNewer ? new(V2pnTabSays.NeedsNewer, V2pnTabTone.Info, V2pnTabDo.UpdateApp, V2pnTabDo.Hide) : null;
     }
 }
@@ -302,6 +312,9 @@ public sealed class V2pnPaymentWatch
     }
 
     public void Stop() => State = V2pnTabPayment.None;
+
+    /// <summary>The person is back from the payment page: the next <see cref="Due"/> says yes at once.</summary>
+    public void Soon() => _asked = default;
 
     /// <summary>Whether to ask the panel now; a yes counts as asked.</summary>
     public bool Due(DateTimeOffset now)

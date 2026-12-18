@@ -208,6 +208,7 @@ public class JsonUtils
 [JsonSerializable(typeof(RoutingItem))]
 [JsonSerializable(typeof(V2pnPin))]
 [JsonSerializable(typeof(List<V2pnPin>))]
+[JsonSerializable(typeof(Dictionary<string, V2pnTabUsage.Log>))]
 [JsonSerializable(typeof(ProfileItemModel))]
 [JsonSerializable(typeof(List<ProfileItemModel>))]
 [JsonSerializable(typeof(RoutingTemplate))]

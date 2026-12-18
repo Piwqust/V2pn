@@ -97,6 +97,41 @@ public class SubscriptionHandler(
     }
 
     /// <summary>
+    /// V2pn: asks the panel what it says about the subscription now (term, traffic, links) and takes nothing else: the
+    /// servers and the record of updates stay. For a payment being waited for, which is asked about every few seconds.
+    /// False when the panel did not answer.
+    /// </summary>
+    public async Task<bool> PeekAsync(string subId)
+    {
+        var gate = _updateGates.GetOrAdd(subId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync();
+        try
+        {
+            if (await ConfigDbQuery.GetSubItem(subId) is not { } item || !IsValidSubscription(item, subId))
+            {
+                return false;
+            }
+            using var processor = new SubscriptionHandlerProcessor(this, item, string.Empty);
+            var body = await processor.DownloadAllSubscriptions();
+            if (processor.DownloadService.ResponseHeaders is not { } headers)
+            {
+                return false;
+            }
+            await SubInfoManager.Instance.ApplyAsync(_config, item, headers, imported: false, body);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(PeekAsync), ex);
+            return false;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>
     /// V2pn: new-url or new-domain from the panel (HTTP headers only), honoured for a subscription whose verified
     /// partner's listing names the new host (V2pnSubDefaults.MovedUrl). The subscription keeps its id, name and
     /// settings; only its address changes, and the log says so.

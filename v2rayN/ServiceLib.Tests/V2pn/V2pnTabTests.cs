@@ -241,7 +241,7 @@ public class V2pnTabTests
         static V2pnTabSays? Says(V2pnTabState s) => V2pnTabRules.Notice(s)?.Says;
         var all = new V2pnTabState
         {
-            Online = false, Sub = V2pnTabSub.Over, Payment = V2pnTabPayment.Waiting, Problem = true, Days = 0, Left = 0, Stale = true, NeedsNewer = true, Elsewhere = true, HasPay = true,
+            Online = false, Sub = V2pnTabSub.Over, Payment = V2pnTabPayment.Waiting, Problem = true, Days = 0, Left = 0, Stale = true, NeedsNewer = true, Elsewhere = true, LocalOnly = true, HasPay = true,
         };
         await Says(all).Should().BeEqualTo(V2pnTabSays.Offline);
         await Says(all = all with { Online = true }).Should().BeEqualTo(V2pnTabSays.WaitingForPayment);
@@ -251,7 +251,8 @@ public class V2pnTabTests
         await Says(all = all with { Days = 19 }).Should().BeEqualTo(V2pnTabSays.LowTraffic);
         await Says(all = all with { Left = 0.5 }).Should().BeEqualTo(V2pnTabSays.Stale);
         await Says(all = all with { Stale = false }).Should().BeEqualTo(V2pnTabSays.Elsewhere);
-        await Says(all = all with { Elsewhere = false }).Should().BeEqualTo(V2pnTabSays.NeedsNewer);
+        await Says(all = all with { Elsewhere = false }).Should().BeEqualTo(V2pnTabSays.LocalOnly);
+        await Says(all = all with { LocalOnly = false }).Should().BeEqualTo(V2pnTabSays.NeedsNewer);
         await (Says(all with { NeedsNewer = false }) == null).Should().BeTrue();
     }
 
@@ -300,5 +301,59 @@ public class V2pnTabTests
         watch.Opened(before, Now);
         watch.Stop();
         await watch.Due(Now.AddHours(1)).Should().BeFalse();
+
+        // Back in V2pn's window, the panel is asked at once, not at the next turn.
+        watch.Opened(before, Now);
+        await watch.Due(Now.AddSeconds(5)).Should().BeFalse();
+        watch.Soon();
+        await watch.Due(Now.AddSeconds(5)).Should().BeTrue();
+    }
+
+    // ---- what was spent a day ----
+
+    private static readonly DateOnly Day = new(2026, 12, 18);
+
+    [Test]
+    public async Task Usage_IsTheGrowthBetweenAnswers()
+    {
+        // The first answer says where to count from, not what the day spent.
+        var log = V2pnTabUsage.Note(null, 500, Day);
+        await V2pnTabUsage.Days(log, Day).Count.Should().BeEqualTo(0);
+        V2pnTabUsage.Note(log, 530, Day);
+        V2pnTabUsage.Note(log, 530, Day.AddDays(1));
+        // V2pn was closed for a day: what was spent meanwhile falls on the day it asked again.
+        V2pnTabUsage.Note(log, 600, Day.AddDays(3));
+        // A smaller total is a new period, all of it spent since.
+        V2pnTabUsage.Note(log, 20, Day.AddDays(3));
+        var days = V2pnTabUsage.Days(log, Day.AddDays(3));
+        await days.Count.Should().BeEqualTo(V2pnTabUsage.Shown);
+        await string.Join(" ", days.TakeLast(5).Select(d => d.Bytes)).Should().BeEqualTo("0 30 0 0 90");
+        await days[^1].Day.Should().BeEqualTo(Day.AddDays(3));
+    }
+
+    [Test]
+    public async Task Usage_IsKeptOnDisk_AndABrokenFileIsStartedOver()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"v2pn-usage-{Guid.NewGuid():N}.json");
+        try
+        {
+            new V2pnTabUsage(file).Note(Info(used: 10), Day);
+            new V2pnTabUsage(file).Note(Info(used: 34), Day.AddDays(1));
+            var read = new V2pnTabUsage(file).For("1", Day.AddDays(1));
+            await read[^1].Bytes.Should().BeEqualTo(24);
+            await new V2pnTabUsage(file).For("another", Day).Count.Should().BeEqualTo(0);
+
+            await File.WriteAllTextAsync(file, "{broken");
+            var again = new V2pnTabUsage(file);
+            again.Note(Info(used: 50), Day);
+            await again.For("1", Day).Count.Should().BeEqualTo(0);
+            // A panel that does not tell the traffic gives nothing to count.
+            again.Note(new SubInfoItem { Id = "2" }, Day);
+            await (await File.ReadAllTextAsync(file)).Contains("\"2\"").Should().BeFalse();
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 }

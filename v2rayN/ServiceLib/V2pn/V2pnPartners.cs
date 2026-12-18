@@ -771,8 +771,6 @@ public sealed class V2pnPartners
         {
             return null;
         }
-        var listing = new V2pnPartnerListing(id, name, ["localhost"], [V2pnPartnerGrants.Edition, V2pnPartnerGrants.Account, V2pnPartnerGrants.Actions],
-            Today().AddYears(1), new V2pnPartnerZip(V2pnPartnerTrust.ZipName(id), 1, new string('0', 64)));
         var folder = Path.Combine(Path.GetTempPath(), "v2pn-debug-partner-" + id);
         var assets = new List<V2pnPartnerAsset>();
         JsonObject? root = null;
@@ -795,13 +793,34 @@ public sealed class V2pnPartners
                 root = null;
             }
         }
+        // The domains the folder's listing.json names, for the links of its tab.
+        var domains = new List<string> { "localhost" };
+        if (root != null && File.Exists(Path.Combine(themeFolder!, "listing.json")))
+        {
+            try
+            {
+                domains.AddRange((JsonNode.Parse(File.ReadAllBytes(Path.Combine(themeFolder!, "listing.json")))?["domains"] as JsonArray ?? [])
+                    .Select(n => n?.ToString()).Where(n => V2pnPartnerTrust.ValidDomain(n)).Select(n => n!));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Logging.SaveLog($"{Tag}: debug listing {themeFolder}", ex);
+            }
+        }
+        var listing = new V2pnPartnerListing(id, name, domains, [V2pnPartnerGrants.Edition, V2pnPartnerGrants.Account, V2pnPartnerGrants.Actions],
+            Today().AddYears(1), new V2pnPartnerZip(V2pnPartnerTrust.ZipName(id), 1, new string('0', 64)));
         string? Picture(string? file) => file != null && assets.Any(a => a.Name == file) ? file : null;
         var brand = root?["brand"] as JsonObject;
         accent = V2pnColor.TryParse(brand?["accent"]?.GetValue<string>())?.Hex ?? accent;
         var theme = V2pnThemeReader.Parse(root?["theme"], accent, f => Picture(f) != null);
         var pack = new V2pnPartnerPack(id, name, accent, Picture(brand?["logo"]?.GetValue<string>()), Picture(brand?["logoOnLight"]?.GetValue<string>()),
             null, null, null, assets, Picture(brand?["mark"]?.GetValue<string>()),
-            Actions: V2pnPartnerCatalog.ParseActions(root?["actions"], listing, hasApi: false), Theme: theme);
+            Actions: V2pnPartnerCatalog.ParseActions(root?["actions"], listing, hasApi: false), Theme: theme,
+            Tab: V2pnTabReader.Parse(root?["tab"], domains, f => Picture(f) != null, out var tabProblem));
+        if (tabProblem.Length > 0)
+        {
+            Logging.SaveLog($"{Tag}: {id}: {tabProblem}");
+        }
         pack = V2pnPartnerSlots.Fit(pack, file => File.Exists(Path.Combine(folder, file)) ? File.ReadAllBytes(Path.Combine(folder, file)) : null, out _);
         var partner = new V2pnPartner(listing, pack, folder);
         _debugIds[id] = 0;

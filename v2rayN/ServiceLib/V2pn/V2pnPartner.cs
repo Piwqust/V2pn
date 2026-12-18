@@ -111,7 +111,8 @@ public sealed record V2pnPartnerPack(
     IReadOnlyList<V2pnPartnerAction>? Actions = null,
     bool Lock = false,
     V2pnTheme? Theme = null,
-    bool Login = false)
+    bool Login = false,
+    V2pnTab? Tab = null)
 {
     /// <summary>
     /// "login": true with an API under the account grant: V2pn offers to sign in with this partner by a code the person
@@ -654,6 +655,18 @@ public static class V2pnPartnerTrust
             // Sign-in by code talks to the API, so it comes with it (the account grant, on the listing's domains).
             var login = api != null && root["login"] is JsonValue loginValue && loginValue.TryGetValue<bool>(out var loginOn) && loginOn;
 
+            // The provider's own inside of its tab comes with the edition grant. One that breaks a rule is left out as a whole,
+            // and the provider keeps V2pn's layout in its colours. V2pn 1.8 and older do not know the field and skip it.
+            V2pnTab? tab = null;
+            if (root["tab"] != null && listing.Allows(V2pnPartnerGrants.Edition))
+            {
+                tab = V2pnTabReader.Parse(root["tab"], listing.Domains, file => AssetRef(JsonValue.Create(file)) != null, out var tabProblem);
+                if (tabProblem.Length > 0)
+                {
+                    notes.Add($"{tabProblem}; the tab keeps V2pn's own layout");
+                }
+            }
+
             return new V2pnPartnerPack(
                 id,
                 name,
@@ -669,7 +682,8 @@ public static class V2pnPartnerTrust
                 actions,
                 locked,
                 theme,
-                login)
+                login,
+                tab)
             {
                 Notes = notes,
             };

@@ -3,7 +3,7 @@
 // publishes. The last word is readTab's (tab.mjs), V2pn's own rules: what it refuses is never published, even when
 // nothing here has a friendlier name for it.
 import { COLOUR, HALF, TELEGRAM_HOSTS, linkAllowed, partnerSite } from './validate.mjs';
-import { ICONS, MAX_BLOCKS, MAX_PAGES, readTab, tabPictures } from './tab.mjs';
+import { ICONS, MAX_ART, MAX_BLOCKS, MAX_PAGES, readTab, tabPictures } from './tab.mjs';
 
 /** Pictures one pack may hold, the mark and the logos with them (V2pnPartnerTrust.MaxAssets). */
 export const MAX_ASSETS = 8;
@@ -19,6 +19,16 @@ export const CONNECTS = new Set(['connect', 'servers', 'map', 'modes']);
 // eslint-disable-next-line no-control-regex
 const NOT_TEXT = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
 const object = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+
+/** Why <art> is not a drawing made of characters; null when it is. */
+export function artProblem(art) {
+  if (typeof art !== 'string' || !art.trim()) return 'Вставьте рисунок или соберите его из картинки.';
+  const lines = art.replace(/\r\n/g, '\n').split('\n').map(l => l.trimEnd());
+  if (lines.some(l => !/^[ -~]*$/.test(l))) return 'Только латиница, цифры и знаки с обычной клавиатуры.';
+  if (lines.length > MAX_ART[1]) return `До ${MAX_ART[1]} строк, сейчас ${lines.length}.`;
+  const wide = Math.max(...lines.map(l => l.length));
+  return wide > MAX_ART[0] ? `До ${MAX_ART[0]} знаков в строке, сейчас ${wide}.` : null;
+}
 
 /** "example.com": where the provider's links may lead besides Telegram. */
 export function ownSite(domains) {
@@ -77,6 +87,7 @@ export function tabProblems(tab, domains, isPicture, room = MAX_ASSETS) {
     if (blocks(page).length > MAX_BLOCKS) add('blocks', `Блоков на экране не больше ${MAX_BLOCKS}.`, i);
     blocks(page).forEach((block, j) => {
       for (const [field, [, max]] of Object.entries(TEXTS)) add(field, textProblem(block[field], max, false), i, j);
+      if (block.kind === 'ascii') add('art', artProblem(block.art), i, j);
       if (block.kind === 'picture' && !block.src) add('src', 'Выберите картинку.', i, j);
       else if (block.src != null && (typeof block.src !== 'string' || !isPicture(block.src))) add('src', 'Картинки нет среди загруженных. Загрузите её заново.', i, j);
     });

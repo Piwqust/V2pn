@@ -110,11 +110,31 @@ public class V2pnTabTests
     }
 
     [Test]
+    public async Task Drawing_KeepsItsSpaces_AndBelongsToTheSecondFormat()
+    {
+        static void Add(JsonObject r) => ((JsonArray)r["pages"]![0]!["blocks"]!).Add(new JsonObject
+        {
+            ["id"] = "d", ["kind"] = "ascii", ["w"] = 4, ["h"] = 3, ["art"] = "  /\\  \r\n /##\\", ["lit"] = "\n  11",
+        });
+        var tab = With(r => { r["v"] = 2; Add(r); }, out var problem)!;
+        var block = tab.Pages[0].Blocks[^1];
+
+        await problem.Should().BeEqualTo(string.Empty);
+        await tab.NeedsNewer.Should().BeFalse();
+        await string.Join('|', block.Art).Should().BeEqualTo("  /\\| /##\\");
+        await string.Join('|', block.Lit).Should().BeEqualTo("|  11");
+        await block.Look!.Should().BeEqualTo("state");
+        // An older V2pn refuses a tab of the first format that has it, so the tab has to say what it is.
+        await (With(Add, out problem) == null).Should().BeTrue();
+        await problem.Contains("tab.v has to be 2").Should().BeTrue();
+    }
+
+    [Test]
     public async Task Tab_OfANewerFormat_KeepsWorking_WithoutWhatIsNew()
     {
         var tab = With(r =>
         {
-            r["v"] = 2;
+            r["v"] = 3;
             r["sound"] = "bells";
             ((JsonArray)r["pages"]![0]!["blocks"]!).Add(new JsonObject { ["id"] = "c", ["kind"] = "hologram", ["w"] = 4, ["h"] = 2 });
             ((JsonArray)r["pages"]!).Add(new JsonObject
@@ -129,8 +149,8 @@ public class V2pnTabTests
         await tab.Pages.Count.Should().BeEqualTo(1);
         await tab.Pages[0].Blocks.Count.Should().BeEqualTo(2);
         // A newer format is no way round the rules that keep people safe.
-        await (With(r => { r["v"] = 2; r["links"]!["pay"] = "https://evil.example/"; }, out _) == null).Should().BeTrue();
-        await (With(r => { r["v"] = 2; Block(r)["src"] = "https://evil.example/x.png"; }, out _) == null).Should().BeTrue();
+        await (With(r => { r["v"] = 3; r["links"]!["pay"] = "https://evil.example/"; }, out _) == null).Should().BeTrue();
+        await (With(r => { r["v"] = 3; Block(r)["src"] = "https://evil.example/x.png"; }, out _) == null).Should().BeTrue();
     }
 
     [Test]

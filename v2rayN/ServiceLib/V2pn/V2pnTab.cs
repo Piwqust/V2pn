@@ -22,6 +22,7 @@ public static class V2pnTabKinds
     public const string Text = "text";
     public const string Button = "button";
     public const string Picture = "picture";
+    public const string Ascii = "ascii";
 
     /// <summary>Each kind with its looks, the usual one first; a kind without looks has none to choose.</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Looks = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
@@ -30,7 +31,7 @@ public static class V2pnTabKinds
         [Servers] = ["table", "cards", "list"],
         [Map] = [],
         [Route] = [],
-        [Speed] = ["speed", "ping"],
+        [Speed] = ["speed", "ping", "speed-ascii", "ping-ascii"],
         [Stat] = ["left", "days", "ping", "down", "time"],
         [Usage] = [],
         [Plan] = [],
@@ -45,7 +46,11 @@ public static class V2pnTabKinds
         [Text] = [],
         [Button] = [],
         [Picture] = [],
+        [Ascii] = ["state", "always"],
     };
+
+    /// <summary>What came with the second format: a tab that has any of it says "v": 2, so that an older V2pn leaves it out instead of refusing the tab.</summary>
+    public static bool IsSecond(string kind, string? look) => kind == Ascii || (look?.EndsWith("-ascii", StringComparison.Ordinal) ?? false);
 }
 
 /// <summary>What a tile stands on: the card, the ink, the accent, the second colour, or nothing.</summary>
@@ -75,6 +80,8 @@ public static class V2pnTabTaps
 /// <summary>One tile: its kind, its look and tone, its size on a grid of 12 columns, and the provider's words for it.</summary>
 /// <param name="Items">Rows of words ("a | b | c"), already split; what each column means belongs to the kind.</param>
 /// <param name="Src">A picture of the pack.</param>
+/// <param name="Art">A drawing made of characters, line by line.</param>
+/// <param name="Lit">Which of its characters are lamps: a "1" in the same place. They light up in the tab's accent.</param>
 public sealed record V2pnTabBlock(string Id, string Kind, string? Look, string Tone, int W, int H)
 {
     public string? Title { get; init; }
@@ -90,6 +97,10 @@ public sealed record V2pnTabBlock(string Id, string Kind, string? Look, string T
     public string Tap { get; init; } = V2pnTabTaps.Cabinet;
 
     public string? Src { get; init; }
+
+    public IReadOnlyList<string> Art { get; init; } = [];
+
+    public IReadOnlyList<string> Lit { get; init; } = [];
 }
 
 public sealed record V2pnTabPage(string Id, string Name, string Icon, IReadOnlyList<V2pnTabBlock> Blocks);
@@ -134,11 +145,13 @@ public sealed record V2pnTab(string Nav, V2pnTabLook Look, V2pnTabWords Words, V
 /// </summary>
 public static class V2pnTabReader
 {
-    public const int Format = 1;
+    public const int Format = 2;
     public const int MaxPages = 6;
     public const int MaxBlocks = 16;
     public const int Columns = 12;
     public const int MaxRows = 8;
+    public const int MaxArtColumns = 120;
+    public const int MaxArtRows = 60;
     private const int MaxItems = 24;
 
     public static readonly IReadOnlyList<string> Navs = ["left", "top", "bottom"];
@@ -191,13 +204,15 @@ public static class V2pnTabReader
 
     private sealed class Reader(IReadOnlyList<string> domains, Func<string, bool> isPicture)
     {
+        private int _format = 1;
         private bool _newer;
         private bool _leftOut;
 
         public V2pnTab Tab(JsonNode node)
         {
             var root = Object(node, "tab");
-            _newer = root["v"] is { } v && Int(v, 1, int.MaxValue, "tab.v") > Format;
+            _format = root["v"] is { } v ? Int(v, 1, int.MaxValue, "tab.v") : 1;
+            _newer = _format > Format;
             Keys(root, ["v", "version", "nav", "look", "words", "links", "pages"], "tab");
             var version = Text(root["version"]);
             if (root["version"] != null && (version == null || !VersionText.IsMatch(version)))
@@ -303,7 +318,7 @@ public static class V2pnTabReader
         private V2pnTabBlock? Block(JsonNode? node, List<V2pnTabBlock> before, string at)
         {
             var block = Object(node, at);
-            Keys(block, ["id", "kind", "look", "tone", "w", "h", "title", "items", "body", "button", "note", "tap", "src"], at);
+            Keys(block, ["id", "kind", "look", "tone", "w", "h", "title", "items", "body", "button", "note", "tap", "src", "art", "lit"], at);
             var id = NewId(block["id"], before.Select(b => b.Id), at);
             var kind = Text(block["kind"]);
             if (kind == null || !V2pnTabKinds.Looks.TryGetValue(kind, out var looks))
@@ -315,8 +330,12 @@ public static class V2pnTabReader
             {
                 throw new Mistake($"{at}.src \"{Clip(src ?? "")}\" is not a picture of the pack");
             }
-            return new V2pnTabBlock(id, kind,
-                looks.Count == 0 ? (block["look"] == null || _newer ? null : throw new Mistake($"{at}.look: {kind} has no looks")) : OneOf(block["look"], looks, $"{at}.look", looks[0]),
+            var look = looks.Count == 0 ? (block["look"] == null || _newer ? null : throw new Mistake($"{at}.look: {kind} has no looks")) : OneOf(block["look"], looks, $"{at}.look", looks[0]);
+            if (_format < 2 && (V2pnTabKinds.IsSecond(kind, look) || block["art"] != null || block["lit"] != null))
+            {
+                throw new Mistake($"{at} is of the second format: tab.v has to be 2");
+            }
+            return new V2pnTabBlock(id, kind, look,
                 OneOf(block["tone"], V2pnTabTones.All, $"{at}.tone", V2pnTabTones.Card),
                 Int(block["w"], 2, Columns, $"{at}.w"), Int(block["h"], 1, MaxRows, $"{at}.h"))
             {
@@ -327,7 +346,22 @@ public static class V2pnTabReader
                 Note = Words(block["note"], 40, $"{at}.note"),
                 Tap = OneOf(block["tap"], V2pnTabTaps.All, $"{at}.tap", V2pnTabTaps.Cabinet),
                 Src = src,
+                Art = Drawing(block["art"], false, $"{at}.art"),
+                Lit = Drawing(block["lit"], true, $"{at}.lit"),
             };
+        }
+
+        /// <summary>Lines of printable ASCII, or of "0" and "1" for the lamps. The spaces at their start are part of the drawing.</summary>
+        private static string[] Drawing(JsonNode? node, bool lamps, string at)
+        {
+            if (node == null)
+            {
+                return [];
+            }
+            var lines = Text(node)?.Replace("\r\n", "\n").Split('\n').Select(l => l.TrimEnd(' ')).ToArray();
+            return lines is { Length: <= MaxArtRows } && lines.All(l => l.Length <= MaxArtColumns && l.All(c => lamps ? c is '0' or '1' or ' ' : c is >= ' ' and <= '~'))
+                ? lines
+                : throw new Mistake($"{at} is not a drawing of up to {MaxArtColumns} by {MaxArtRows} {(lamps ? "zeros and ones" : "ASCII characters")}");
         }
 
         private T? LeaveOut<T>()

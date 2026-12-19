@@ -3,11 +3,13 @@
 // passes here is what V2pn shows. There is no field that takes code, markup or an address to load anything from.
 import { COLOUR, HALF, TELEGRAM_HOSTS, linkAllowed } from './validate.mjs';
 
-export const FORMAT = 1;
+export const FORMAT = 2;
 export const MAX_PAGES = 6;
 export const MAX_BLOCKS = 16;
 export const COLUMNS = 12;
 export const MAX_ROWS = 8;
+/** A drawing made of characters at most. */
+export const MAX_ART = [120, 60];
 
 /** A tab with its pictures at most (V2pnPartnerTrust.MaxTabZipBytes): the size V2pn asks the person about. */
 export const MAX_TAB_ZIP = 5 * 1024 * 1024;
@@ -25,10 +27,16 @@ export const KINDS = {
   connect: ['panel', 'switch', 'round', 'line'],
   servers: ['table', 'cards', 'list'],
   map: [], route: [],
-  speed: ['speed', 'ping'],
+  speed: ['speed', 'ping', 'speed-ascii', 'ping-ascii'],
   stat: ['left', 'days', 'ping', 'down', 'time'],
   usage: [], plan: [], tariffs: [], devices: [], modes: [], news: [], diag: [], help: [], faq: [], options: [], text: [], button: [], picture: [],
+  ascii: ['state', 'always'],
 };
+
+/** What came with the second format: a tab that has any of it says "v": 2, so that an older V2pn leaves it out instead of refusing the tab. */
+export const isSecond = block => block.kind === 'ascii' || String(block.look ?? '').endsWith('-ascii') || block.art != null || block.lit != null;
+/** The format <tab> has to name. */
+export const formatOf = tab => ((tab?.pages ?? []).some(p => (p.blocks ?? []).some(isSecond)) ? 2 : 1);
 
 const ID = /^[a-z0-9-]{1,20}$/;
 const VERSION = /^[0-9A-Za-z][0-9A-Za-z.-]{0,11}$/;
@@ -53,6 +61,15 @@ const words = (v, max, at) => {
   if (typeof v !== 'string' || HALF.test(v) || v.replace(/\r\n/g, '\n').length > max) fail(`${at} is not a text of up to ${max} characters`);
   if (NOT_TEXT.test(v.replace(/\r\n/g, '\n'))) fail(`${at} has characters that are not text`);
   return v.trim();
+};
+/** Lines of printable ASCII, or of "0" and "1" for the lamps. The spaces at their start are part of the drawing. */
+const drawing = (v, lamps, at) => {
+  if (v == null) return;
+  const lines = typeof v === 'string' ? v.replace(/\r\n/g, '\n').split('\n').map(l => l.replace(/ +$/, '')) : null;
+  const [cols, rows] = MAX_ART;
+  if (!lines || lines.length > rows || lines.some(l => l.length > cols || !(lamps ? /^[01 ]*$/ : /^[ -~]*$/).test(l))) {
+    fail(`${at} is not a drawing of up to ${cols} by ${rows} ${lamps ? 'zeros and ones' : 'ASCII characters'}`);
+  }
 };
 const newId = (v, before, at) => {
   if (typeof v !== 'string' || !ID.test(v) || before.has(v)) fail(`${at}.id is not 1 to 20 lowercase letters, digits and dashes, or is there twice`);
@@ -111,26 +128,29 @@ export function readTab(tab, domains, isPicture) {
     newId(page.id, pageIds, at);
     if (!Array.isArray(page.blocks) || page.blocks.length > MAX_BLOCKS) fail(`${at}.blocks is not a list of up to ${MAX_BLOCKS} blocks`);
     const blockIds = new Set();
-    page.blocks.forEach((block, j) => readBlock(block, blockIds, isPicture, `${at}.blocks[${j}]`));
+    page.blocks.forEach((block, j) => readBlock(block, blockIds, isPicture, tab.v ?? 1, `${at}.blocks[${j}]`));
     if (!words(page.name, 16, `${at}.name`)) fail(`${at}.name is empty`);
     oneOf(page.icon, ICONS, `${at}.icon`);
   });
   return { screens: tab.pages.length, accent: colors.accent.toUpperCase() };
 }
 
-function readBlock(block, before, isPicture, at) {
+function readBlock(block, before, isPicture, format, at) {
   object(block, at);
-  keys(block, ['id', 'kind', 'look', 'tone', 'w', 'h', 'title', 'items', 'body', 'button', 'note', 'tap', 'src'], at);
+  keys(block, ['id', 'kind', 'look', 'tone', 'w', 'h', 'title', 'items', 'body', 'button', 'note', 'tap', 'src', 'art', 'lit'], at);
   newId(block.id, before, at);
   const looks = typeof block.kind === 'string' && Object.hasOwn(KINDS, block.kind) ? KINDS[block.kind] : fail(`${at}.kind "${clip(String(block.kind ?? ''))}" is not a block V2pn has`);
   if (block.src != null && (typeof block.src !== 'string' || !isPicture(block.src))) fail(`${at}.src "${clip(String(block.src))}" is not a picture of the pack`);
   if (looks.length) oneOf(block.look, looks, `${at}.look`);
   else if (block.look != null) fail(`${at}.look: ${block.kind} has no looks`);
+  if (format < 2 && isSecond(block)) fail(`${at} is of the second format: tab.v has to be 2`);
   oneOf(block.tone, TONES, `${at}.tone`);
   int(block.w, 2, COLUMNS, `${at}.w`);
   int(block.h, 1, MAX_ROWS, `${at}.h`);
   for (const [field, max] of [['title', 60], ['items', 2000], ['body', 400], ['button', 24], ['note', 40]]) words(block[field], max, `${at}.${field}`);
   oneOf(block.tap, TAPS, `${at}.tap`);
+  drawing(block.art, false, `${at}.art`);
+  drawing(block.lit, true, `${at}.lit`);
 }
 
 /** The names of the pictures the blocks of <tab> show. */

@@ -339,7 +339,8 @@ internal sealed class TabGrid : Panel
         {
             return tiles;
         }
-        int Tall(int i) => Math.Max(tiles[i].W >= 8 && tiles[i].H == 1 ? 1 : 2, tiles[i].H);
+        // A drawing as tall as the whole window would push everything under it out of sight.
+        int Tall(int i) => Math.Max(tiles[i].W >= 8 && tiles[i].H == 1 ? 1 : 2, tiles[i].Block.Spec.Kind == V2pnTabKinds.Ascii ? Math.Min(4, tiles[i].H) : tiles[i].H);
         var sizes = tiles.Select((t, i) => (t.Block, W: Columns, H: Tall(i))).ToList();
         if (_across == 2)
         {

@@ -33,6 +33,7 @@ public sealed class TabScene : EditionScene
     private readonly List<(string Page, Border Ground, Control[] Parts, TextBlock Name, Border? Under)> _links = [];
     private string _page;
     private string _navMode = string.Empty;
+    private TextBlock? _topName;
     private bool _isGuest;
     private object? _stripShown;
 
@@ -200,6 +201,7 @@ public sealed class TabScene : EditionScene
         V2pnTabKinds.Text => new TabTextBlock(_board, spec),
         V2pnTabKinds.Button => new TabTapBlock(_board, spec),
         V2pnTabKinds.Picture => new TabPictureBlock(_board, spec),
+        V2pnTabKinds.Ascii => new TabAsciiBlock(_board, spec),
         _ => throw new NotSupportedException(spec.Kind),
     };
 
@@ -263,8 +265,11 @@ public sealed class TabScene : EditionScene
                 };
                 break;
             case "top":
-                name.Margin = new Thickness(10, 0, 26, 0);
-                var row = new DockPanel { Margin = new Thickness(18, 0), Children = { mark, name, new ScrollViewer { Content = links, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } } };
+                name.Margin = new Thickness(10, 0, 0, 0);
+                _topName = name;
+                ToolTip.SetTip(mark, Partner.Name);
+                var gap = new Border { Width = 26 };
+                var row = new DockPanel { Margin = new Thickness(18, 0), Children = { mark, name, gap, new ScrollViewer { Content = links, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } } };
                 _nav.Child = row;
                 break;
             case "rail":
@@ -332,6 +337,8 @@ public sealed class TabScene : EditionScene
     private void PaintNav()
     {
         var (idle, lit) = LinkColours(_navMode);
+        // In V2pn's smallest window the screens matter more than the name, which is in the title bar too.
+        _topName?.IsVisible = Bounds.Width <= 0 || Bounds.Width >= Mini;
         foreach (var (page, ground, parts, name, under) in _links)
         {
             var on = page == _page;
@@ -553,7 +560,7 @@ public sealed class TabScene : EditionScene
         var links = _tab.Links;
         if (links.Pay != null || links.Cabinet != null)
         {
-            parts.Add(Part(L.TabNoSub, L.TabNoSubText, Push(links.Pay != null ? L.TabChoosePlan : L.TabOpenSite, () => _actions.Do(links.Pay != null ? V2pnTabDo.Pay : V2pnTabDo.Cabinet), false).View));
+            parts.Add(Part(L.TabNoSub, links.Pay != null ? L.TabNoSubText : L.TabNoSubSite, Push(links.Pay != null ? L.TabChoosePlan : L.TabOpenSite, () => _actions.Do(links.Pay != null ? V2pnTabDo.Pay : V2pnTabDo.Cabinet), false).View));
         }
 
         var cards = new TabColumns { Gap = Math.Max(8, _paint.Gap), Least = 270 };

@@ -8,6 +8,8 @@ export const PICTURES = ['mark.png', 'hero.png'];
 
 export const konturTab = () => JSON.parse(fs.readFileSync(new URL('partner.json', konturFolder), 'utf8')).tab;
 
+const DRAWING = { id: 'p', kind: 'ascii', look: 'always', w: 4, h: 3, art: '  /\\\r\n /##\\', lit: '\n  11' };
+
 const CHANGES = {
   'as it is': () => {},
   'a picture of the pack': t => { t.pages[0].blocks.push({ id: 'p', kind: 'picture', w: 4, h: 3, src: 'hero.png' }); },
@@ -63,6 +65,17 @@ const CHANGES = {
   'a name too long': t => { t.pages[0].name = 'Очень длинное имя'; },
   'a version with spaces': t => { t.version = '1 0'; },
   'another navigation': t => { t.nav = 'right'; },
+  'a drawing of characters': t => { t.v = 2; t.pages[0].blocks.push({ ...DRAWING }); },
+  'a graph in characters': t => { t.v = 2; t.pages[0].blocks[2].look = 'speed-ascii'; },
+  'a drawing in a tab of the first format': t => { t.pages[0].blocks.push({ ...DRAWING }); },
+  'a graph in characters in the first format': t => { t.pages[0].blocks[2].look = 'ping-ascii'; },
+  'a drawing with a letter V2pn does not draw': t => { t.v = 2; t.pages[0].blocks.push({ ...DRAWING, art: 'ж' }); },
+  'a drawing with a tab in it': t => { t.v = 2; t.pages[0].blocks.push({ ...DRAWING, art: '\t#' }); },
+  'a drawing too wide': t => { t.v = 2; t.pages[0].blocks.push({ ...DRAWING, art: '#'.repeat(121) }); },
+  'a drawing too tall': t => { t.v = 2; t.pages[0].blocks.push({ ...DRAWING, art: '#\n'.repeat(60) }); },
+  'a drawing with spaces past its end': t => { t.v = 2; t.pages[0].blocks.push({ ...DRAWING, art: `#${' '.repeat(300)}` }); },
+  'lamps that are not ones': t => { t.v = 2; t.pages[0].blocks.push({ ...DRAWING, lit: '2' }); },
+  'a drawing that is not text': t => { t.v = 2; t.pages[0].blocks.push({ ...DRAWING, art: ['#'] }); },
 };
 
 /** [{name, tab}] of every case. */
@@ -72,4 +85,4 @@ export const tabCases = () => Object.entries(CHANGES).map(([name, change]) => {
   return { name, tab };
 });
 export const GOOD = new Set(['as it is', 'a picture of the pack', 'a support link on the parent site', 'a link on a name in Cyrillic', 'a link with a port and a dot',
-  'a whole emoji']);
+  'a whole emoji', 'a drawing of characters', 'a graph in characters', 'a drawing with spaces past its end']);

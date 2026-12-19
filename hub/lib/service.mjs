@@ -15,7 +15,7 @@ import { defaultLook, lookProblems, packPictures, parseLook, tabRoom, themeOf, P
 import { normalizeDomain } from './domain.mjs';
 import { NetError, safeFetch } from './net.mjs';
 import { pageTheme } from './page.mjs';
-import { FORMAT, readTab, tabPictures } from './tab.mjs';
+import { formatOf, readTab, tabPictures } from './tab.mjs';
 import { sayProblem, tabProblems } from './tab-check.mjs';
 import { buttonHtml } from './tab-page.mjs';
 import { checkProof, proofPlaces, PROOF_TTL_MS } from './proof.mjs';
@@ -675,7 +675,7 @@ export class Hub {
     if (problems.length) refuse(problems, sayProblem(problems[0], draft.data));
     const version = String((Number.parseInt(look.tab?.data?.version, 10) || 0) + 1);
     const used = tabPictures(draft.data);
-    const tab = { data: { ...draft.data, v: FORMAT, version }, pictures: Object.fromEntries(used.map(name => [name, draft.pictures[name]])), at: nowIso() };
+    const tab = { data: { ...draft.data, v: formatOf(draft.data), version }, pictures: Object.fromEntries(used.map(name => [name, draft.pictures[name]])), at: nowIso() };
     look.tab = tab;
     let size;
     try {

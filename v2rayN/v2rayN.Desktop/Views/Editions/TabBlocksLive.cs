@@ -656,7 +656,8 @@ internal sealed class TabSpeedBlock : TabBlock
 {
     private readonly TextBlock _now;
     private readonly TextBlock _up;
-    private readonly TabChart _chart;
+    private readonly TabChart? _chart;
+    private readonly TabSignChart? _signs;
     private readonly bool _ping;
     private double _size = 30;
     private double _width = 200;
@@ -664,13 +665,13 @@ internal sealed class TabSpeedBlock : TabBlock
     public TabSpeedBlock(TabBoard board, V2pnTabBlock spec)
         : base(board, spec)
     {
-        _ping = spec.Look == "ping";
+        _ping = spec.Look?.StartsWith("ping", StringComparison.Ordinal) ?? false;
         _now = Head("0", 30);
         _now.VerticalAlignment = VerticalAlignment.Bottom;
         _up = Say(null, muted: true);
         _up.VerticalAlignment = VerticalAlignment.Bottom;
         _up.FontFeatures = TabParts.Tabular;
-        _chart = new TabChart(Fill);
+        Control chart = spec.Look?.EndsWith("-ascii", StringComparison.Ordinal) == true ? _signs = new TabSignChart(Fill) : _chart = new TabChart(Fill);
         var top = new StackPanel { Margin = new Thickness(Pad, Pad, Pad, 0) };
         if (Top(spec.Title) is { } title)
         {
@@ -679,9 +680,10 @@ internal sealed class TabSpeedBlock : TabBlock
         var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8, Children = { _now, _up } };
         Grid.SetColumn(_up, 1);
         top.Children.Add(row);
-        var dock = new DockPanel { Children = { top, _chart } };
+        var dock = new DockPanel { Children = { top, chart } };
         DockPanel.SetDock(top, Dock.Top);
-        _chart.Margin = new Thickness(0, 8, 0, 0);
+        // The line runs from edge to edge of the tile, characters keep to its margins.
+        chart.Margin = _signs == null ? new Thickness(0, 8, 0, 0) : new Thickness(Pad, 8, Pad, Pad);
         Child = dock;
     }
 
@@ -707,7 +709,9 @@ internal sealed class TabSpeedBlock : TabBlock
             Number(_now, speed[..cut], _size, _width - (2 * Pad), speed[(cut + 1)..]);
             Set(_up, string.Format(L.TabUpload, Fmt.Speed(on ? s.Up : 0)));
         }
-        _chart.Show(_ping ? Board.Pings : Board.Speeds, Board.Works, _ping ? 40 : 64 * 1024);
+        var (data, least) = _ping ? (Board.Pings, 40d) : (Board.Speeds, 64d * 1024);
+        _chart?.Show(data, Board.Works, least);
+        _signs?.Show(data, Board.Works, least);
     }
 }
 

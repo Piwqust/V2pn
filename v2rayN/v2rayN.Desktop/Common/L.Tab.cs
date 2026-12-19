@@ -156,6 +156,7 @@ public static partial class L
     public static string TabLinkOther => T("This is not {0}'s link: the address must be on {1}", "Это не ссылка «{0}»: адрес должен быть на {1}");
     public static string TabNoSub => T("No subscription yet", "Подписки ещё нет");
     public static string TabNoSubText => T("Choose a plan on the provider's site, then come back here.", "Выберите тариф на сайте провайдера и вернитесь сюда.");
+    public static string TabNoSubSite => T("Get one on the provider's site, then come back here.", "Получите её на сайте провайдера и вернитесь сюда.");
     public static string TabChoosePlan => T("Choose a plan", "Выбрать тариф");
     public static string TabOpenSite => T("Open the site", "Открыть сайт");
     public static string TabScreens => T("Screens", "Экраны");

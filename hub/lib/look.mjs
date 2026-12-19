@@ -3,7 +3,8 @@
 // partner.json built from them as docs/partners/partner.schema.json describes it.
 import { colors as C } from './colors.mjs';
 import { HubError } from './errors.mjs';
-import { readTab, tabPictures } from './tab.mjs';
+import { tabPictures } from './tab.mjs';
+import { MAX_ASSETS, sayProblem, tabProblems } from './tab-check.mjs';
 import { COLOUR, httpsUrl, linkAllowed, oneLine, partnerLink, partnerSite, validName } from './validate.mjs';
 
 // The rule of cabinet and support links lives in validate.mjs, with the list V2pn mirrors.
@@ -30,8 +31,8 @@ export const LAYOUTS = ['v2pn', 'stickers'];
 const BACKGROUNDS = { none: 'none', map: 'none', gradient: 'gradient', image: 'image', picture: 'image' };
 
 // A look may carry the provider's own tab: tab: {data, pictures}, where data is partner.json's "tab" and pictures maps the
-// names its blocks use to uploads. It comes with an import (service.importPartner); the cabinet's form does not edit it,
-// so saving the form keeps it (service.savePartner).
+// names its blocks use to uploads. It comes from the tab editor (service.publishTab) or with an import
+// (service.importPartner); the cabinet's form does not edit it, so saving the form keeps it (service.savePartner).
 
 /** A look with nothing but the name. */
 export function defaultLook(name) {
@@ -154,15 +155,14 @@ export function lookProblems(look, { pictures, domains }) {
     else if (domains && !linkAllowed(link, domains)) p[`links.${key}`] = `Ссылка должна вести на ${linkPlaces(domains)}, либо на t.me.`;
   }
   if (look.tab && domains) {
-    try {
-      readTab(look.tab.data, domains, name => Object.hasOwn(look.tab.pictures, name));
-      if (Object.values(look.tab.pictures).some(sha => !pictures.has(sha))) p.tab = 'Картинки вкладки нет среди загруженных.';
-    } catch (e) {
-      p.tab = `Вкладка не проходит проверку: ${e.message}`;
-    }
+    const [first] = tabProblems(look.tab.data, domains, name => pictures.has(look.tab.pictures[name]), tabRoom(look));
+    if (first) p.tab = sayProblem(first, look.tab.data);
   }
   return p;
 }
+
+/** How many pictures the blocks of <look>'s tab may show: a pack holds MAX_ASSETS, the look's own among them. */
+export const tabRoom = look => MAX_ASSETS - packPictures({ ...look, tab: { data: null, pictures: {} } }).length;
 
 /** The theme V2pn reads from the pack: brand colours and the background. */
 export function themeOf(look) {

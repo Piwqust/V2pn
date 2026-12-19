@@ -18,6 +18,15 @@ test('base64 share links: every protocol counted, the body lines above them read
   assert.equal(headers.updateIntervalHours, 12);
 });
 
+test('servers by the names their provider gives them: after "#", in vmess, a config\'s remarks, a tag, a Clash name', () => {
+  const vmess = `vmess://${Buffer.from(JSON.stringify({ add: 'a.test', port: 443, ps: 'Токио' })).toString('base64')}`;
+  const names = text => parseBody(Buffer.from(text)).servers.map(s => s.name);
+  assert.deepEqual(names(['vless://id@a.test:443#%F0%9F%87%A9%F0%9F%87%AA%20Berlin', vmess, 'trojan://x@a.test:443#100%', 'trojan://x@a.test:443'].join('\n')), ['🇩🇪 Berlin', 'Токио', '100%', undefined]);
+  assert.deepEqual(names('{"remarks":"Вена","outbounds":[{"protocol":"vless","settings":{"address":"a.test","port":443}}]}'), ['Вена']);
+  assert.deepEqual(names('{"outbounds":[{"type":"vless","tag":"de-1","server":"a.test","server_port":443}]}'), ['de-1']);
+  assert.equal(names(`vless://id@a.test:443#${'x'.repeat(99)}`)[0].length, 60);
+});
+
 test('plain share links with the userinfo line', () => {
   const body = parseBody(fixture('links-plain.txt'));
   assert.equal(body.format, 'plain');
@@ -46,11 +55,11 @@ test('Clash reads quoted flow fields and bounds work on long malformed lines', (
   for (const repeats of [30_000, 1_000_000]) {
     const body = Buffer.from(`proxies:\n  - {${'a,'.repeat(repeats)}"}\n${entry}`);
     const started = performance.now();
-    assert.deepEqual(parseBody(body).servers, [{ protocol: 'vless', host: 'sample.test', port: 443 }]);
+    assert.deepEqual(parseBody(body).servers, [{ protocol: 'vless', host: 'sample.test', port: 443, name: 'one, "two' }]);
     assert.ok(performance.now() - started < 1000);
   }
   const plain = "proxies:\n  - {name: Bob's VPN, type: vless, server: sample.test, port: 443}";
-  assert.deepEqual(parseBody(Buffer.from(plain)).servers, [{ protocol: 'vless', host: 'sample.test', port: 443 }]);
+  assert.deepEqual(parseBody(Buffer.from(plain)).servers, [{ protocol: 'vless', host: 'sample.test', port: 443, name: "Bob's VPN" }]);
 });
 
 test('unrecognized protocol names never resolve to inherited object properties', () => {

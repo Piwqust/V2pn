@@ -10,7 +10,8 @@ import path from 'node:path';
 import { verify } from './keys.mjs';
 import { log } from './log.mjs';
 import { safeFetch } from './net.mjs';
-import { domainsOverlap, normalizeDomain, validId } from './validate.mjs';
+import { normalizeDomain } from './domain.mjs';
+import { domainsOverlap, validId } from './validate.mjs';
 
 export const MAX_ROOT_INDEX_BYTES = 256 * 1024;
 export const ROOT_REFRESH_MS = 6 * 3600 * 1000;

@@ -1,6 +1,6 @@
 // The rules V2pn applies to what the hub publishes (V2pnPartnerTrust, V2pnPartnerPublisher.ReadListing), and the
-// limits the hub puts on what people send it.
-import { domainToASCII } from 'node:url';
+// limits the hub puts on what people send it. Nothing of Node here: the site's tab editor bundles this file, so the one
+// rule that needs it (normalizeDomain) is in domain.mjs.
 
 export const PARTNER_ID = /^[a-z0-9][a-z0-9-]{1,31}$/;
 
@@ -38,18 +38,6 @@ export function validDomain(domain) {
   if (!labels.every(l => LABEL.test(l))) return false;
   // A zone is never all digits: that would be an IPv4 address.
   return !/^\d+$/.test(labels[labels.length - 1]);
-}
-
-/** A domain as V2pn compares it: trimmed, lowercase, IDN in ASCII, no trailing dot; null when it is not one. */
-export function normalizeDomain(text) {
-  if (typeof text !== 'string') return null;
-  let d = text.trim().replace(/\.$/, '').toLowerCase();
-  if (!d) return null;
-  const wild = d.startsWith('*.');
-  const ascii = domainToASCII(wild ? d.slice(2) : d);
-  if (!ascii) return null;
-  d = (wild ? '*.' : '') + ascii;
-  return validDomain(d) ? d : null;
 }
 
 /** V2pnPartnerTrust.DomainAllowed: the host of <url> is one of the domains or under a "*." one. */

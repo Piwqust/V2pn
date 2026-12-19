@@ -12,6 +12,8 @@ export function plural(n, one, few, many) {
   return many;
 }
 
+const MAX_NAMES = 40;
+
 const seconds = ms => `${(ms / 1000).toFixed(1).replace('.', ',')} с`;
 
 function gb(bytes) {
@@ -70,7 +72,9 @@ export async function checkSubscription(url, { userAgent, net = {}, tcp = true }
   const headers = readHeaders(res.headers, body.meta);
   result.headers = headers;
   const summary = summarize(body.servers);
-  result.servers = { format: body.format, ...summary };
+  // The names are for the tab editor, which shows the provider's own servers beside the blocks.
+  const names = body.servers.filter(s => s.name && SUPPORTED.has(s.protocol)).slice(0, MAX_NAMES).map(s => s.name);
+  result.servers = { format: body.format, ...summary, names };
 
   if (summary.total === 0) {
     add('servers', 'fail', 'Серверов не нашлось', 'В ответе нет ссылок на серверы, конфига Xray, sing-box или Clash. Проверьте, что ссылка отдаёт подписку, а не страницу.', { format: body.format });

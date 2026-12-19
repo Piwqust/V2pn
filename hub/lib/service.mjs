@@ -11,17 +11,19 @@ import { DownloadCounter } from './downloads.mjs';
 import { HubError } from './errors.mjs';
 import { ipKey } from './ip.mjs';
 import { log } from './log.mjs';
-import { defaultLook, lookProblems, packPictures, parseLook, themeOf, PICTURES, SLOT_OF } from './look.mjs';
+import { defaultLook, lookProblems, packPictures, parseLook, tabRoom, themeOf, PICTURES, SLOT_OF } from './look.mjs';
+import { normalizeDomain } from './domain.mjs';
 import { NetError, safeFetch } from './net.mjs';
 import { pageTheme } from './page.mjs';
-import { readTab, tabPictures } from './tab.mjs';
+import { FORMAT, readTab, tabPictures } from './tab.mjs';
+import { sayProblem, tabProblems } from './tab-check.mjs';
 import { buttonHtml } from './tab-page.mjs';
 import { checkProof, proofPlaces, PROOF_TTL_MS } from './proof.mjs';
-import { GRANT_ORDER, ROOT_ONLY_GRANTS, buildPublication, previousListings, publishedStamp, writePublication } from './publish.mjs';
+import { GRANT_ORDER, ROOT_ONLY_GRANTS, buildPack, buildPublication, previousListings, publishedStamp, writePublication } from './publish.mjs';
 import { RIGHTS, contentHash, parseRights, rightState, rightView } from './rights.mjs';
 import { RootPartners } from './roots.mjs';
 import { parseRouting } from './routing.mjs';
-import { RESERVED_IDS, domainAllowed, domainsOverlap, httpsUrl, multiLine, normalizeDomain, oneLine, validId, validName } from './validate.mjs';
+import { RESERVED_IDS, domainAllowed, domainsOverlap, httpsUrl, multiLine, oneLine, validId, validName } from './validate.mjs';
 
 const HOUR = 3600 * 1000;
 const PROOF_GRACE_MS = 7 * 24 * HOUR;
@@ -33,6 +35,14 @@ const hasCurrentProof = (proof, cutoff) => proof && (proof.at > cutoff || ['mode
 const parseJson = (text, fallback) => { try { return text ? JSON.parse(text) : fallback; } catch { return fallback; } };
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** A picture of the store that is a JPEG: only the blocks of a tab take one, everything else is PNG. */
+export const isJpeg = bytes => bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+
+// A picture of a tab's block: the widest the editor makes is 1920 px, and V2pn opens it whole.
+const BLOCK_SIDE = [16, 3200];
+const BLOCK_PICTURE = /^[a-z0-9][a-z0-9-]{0,39}\.(png|jpg)$/;
+const MAX_DRAFT = 128 * 1024;
 
 const TRANSLIT = {
   а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o',
@@ -143,6 +153,8 @@ export class Hub {
       page: `${this.config.origin}/p/${row.id}/`,
       share: { page: `${this.config.origin}/p/${row.id}/`, button: `${this.config.origin}/p/${row.id}/#sub=`,
         html: buttonHtml({ origin: this.config.origin, id: row.id }) },
+      // The provider's own tab: what the form says of it; the tab itself is the editor's (myTab).
+      tab: { live: Boolean(parseJson(row.look, {}).tab), draft: Boolean(row.tab_draft) },
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       publishedAt: row.published_at,
@@ -445,7 +457,7 @@ export class Hub {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new HubError('bad_request');
     const look = parseLook(input);
     const row = this.ownPartner(accountId);
-    // The form does not show the partner's own tab, so a save must not lose it.
+    // The form does not show the partner's own tab, so a save must not lose it; its links must suit the new domain too.
     const tab = row ? parseJson(row.look, {}).tab : null;
     if (tab) look.tab = tab;
     const { url, domain } = this.subscriptionOf(input.subscription === undefined && row ? row.subscription ?? '' : input.subscription);
@@ -492,6 +504,10 @@ export class Hub {
         current = this.partnerRow(newId);
         this.db.audit(actor, 'partner.create', newId, { domains, state });
       } else {
+        // The tab may have been published from the editor while the link was being checked.
+        const tabNow = parseJson(current.look, {}).tab;
+        if (tabNow) look.tab = tabNow;
+        else delete look.tab;
         // A partner waiting for its domain goes live once it is proved; a live or taken-down one keeps its state.
         const state = current.state === 'pending' && proved ? 'live' : current.state;
         this.db.run(`UPDATE partners SET name = ?, domains = ?, subscription = ?, look = ?, state = ?, updated_at = ?,
@@ -545,17 +561,22 @@ export class Hub {
     }
   }
 
-  /** Stores a PNG for one picture slot of the account's look; {sha256, width, height, size}. */
+  /** Stores a PNG for one picture slot of the account's look, or a PNG or JPEG for a block of its tab; {sha256, width, height, size}. */
   upload(accountId, slotKey, bytes) {
-    if (!PICTURES.includes(slotKey)) throw new HubError('invalid', { fields: { slot: 'Слот: logo, logoOnLight, mark или backdrop.' } });
+    if (!PICTURES.includes(slotKey) && slotKey !== 'tab') throw new HubError('invalid', { fields: { slot: 'Слот: logo, logoOnLight, mark, backdrop или tab.' } });
     if (!this.limiter.hit(`upload:${accountId}`, 60, HOUR)) throw new HubError('rate_limited');
     const slot = SLOT_OF[slotKey];
-    if (bytes.length < 33 || !bytes.subarray(0, 8).equals(PNG_SIGNATURE) || bytes.toString('ascii', 12, 16) !== 'IHDR') {
-      throw new HubError('invalid', { fields: { file: 'Нужен файл PNG.' } });
+    const png = bytes.length >= 33 && bytes.subarray(0, 8).equals(PNG_SIGNATURE) && bytes.toString('ascii', 12, 16) === 'IHDR';
+    if (!png && !(slotKey === 'tab' && isJpeg(bytes) && C.imageSize(bytes))) {
+      throw new HubError('invalid', { fields: { file: slotKey === 'tab' ? 'Нужен файл PNG или JPG.' : 'Нужен файл PNG.' } });
     }
     if (bytes.length > C.MAX_ASSET) throw new HubError('invalid', { fields: { file: 'Картинка больше 1 МБ. Сожмите её.' } });
     const [width, height] = C.imageSize(bytes);
-    if (!C.SLOTS[slot].fits(width, height)) {
+    if (slotKey === 'tab') {
+      if (Math.min(width, height) < BLOCK_SIDE[0] || Math.max(width, height) > BLOCK_SIDE[1]) {
+        throw new HubError('invalid', { fields: { file: `Картинка ${width}×${height}; нужна от ${BLOCK_SIDE[0]} до ${BLOCK_SIDE[1]} px по стороне.` }, detail: { width, height } });
+      }
+    } else if (!C.SLOTS[slot].fits(width, height)) {
       throw new HubError('invalid', { fields: { file: `Картинка ${width}×${height}; нужен ${C.SLOTS[slot].desc[0]}.` }, detail: { width, height } });
     }
     const hash = sha256(bytes);
@@ -563,7 +584,117 @@ export class Hub {
     this.db.run(`INSERT INTO uploads (account_id, sha256, slot, width, height, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (account_id, sha256) DO UPDATE SET slot = excluded.slot, created_at = excluded.created_at`,
     accountId, hash, slotKey, width, height, bytes.length, Date.now());
-    return { sha256: hash, slot: slotKey, width, height, size: bytes.length };
+    return { sha256: hash, slot: slotKey, width, height, size: bytes.length, type: png ? 'png' : 'jpg' };
+  }
+
+  // ---------------------------------------------------------------- the provider's own tab (the editor on the site)
+
+  /** The account's partner for the editor, its tab as published and as drafted, and what the blocks can show of it. */
+  myTab(accountId) {
+    const row = this.ownPartner(accountId);
+    if (!row) return { partner: null };
+    const look = parseJson(row.look, defaultLook(row.name));
+    const check = parseJson(row.check_json, null);
+    return {
+      partner: {
+        id: row.id, name: look.name || row.name, state: row.state, domains: parseJson(row.domains, []), brand: look.brand ?? [], mark: look.mark ?? null,
+        links: look.links ?? {}, subscription: row.subscription, page: `${this.config.origin}/p/${row.id}/`,
+        html: buttonHtml({ origin: this.config.origin, id: row.id }),
+      },
+      // Null when nothing has checked the subscription since the names are kept: the editor asks for a check then.
+      servers: check?.servers?.names ?? null,
+      published: look.tab ? { data: look.tab.data, pictures: look.tab.pictures, at: look.tab.at ?? row.published_at } : null,
+      draft: parseJson(row.tab_draft, null),
+      rev: row.tab_rev,
+      savedAt: row.tab_saved_at,
+      room: tabRoom(look),
+      // The weight of everything in the pack but the tab's own pictures, for the editor's "how much of 5 MB".
+      size: packPictures({ ...look, tab: { data: null, pictures: {} } }).reduce((n, p) => n + (this.pictureMap(accountId).get(p.sha)?.size ?? 0), 0),
+      pictures: [...this.pictureMap(accountId).values()].filter(p => p.slot === 'tab').map(p => ({ sha256: p.sha256, width: p.width, height: p.height, size: p.size })),
+    };
+  }
+
+  /** The partner whose tab <accountId> is editing, when <rev> is still the revision the editor has seen. */
+  tabRow(accountId, rev) {
+    const row = this.ownPartner(accountId);
+    if (!row) throw new HubError('state', { message: 'Сначала сохраните партнёра: название и ссылку на подписку.' });
+    if (!Number.isInteger(rev)) throw new HubError('bad_request');
+    if (rev !== row.tab_rev) throw new HubError('conflict', { message: 'Вкладку уже изменили в другом окне.', detail: { rev: row.tab_rev } });
+    return row;
+  }
+
+  /** PUT /api/partner/tab: keeps {data, pictures} as it is, finished or not; only the pictures its blocks show are kept with it. */
+  saveTabDraft(accountId, input) {
+    const row = this.tabRow(accountId, input?.rev);
+    const own = this.pictureMap(accountId);
+    let draft;
+    try {
+      const used = tabPictures(input.data);
+      if (!Array.isArray(input.data.pages)) throw new Error('no screens');
+      draft = { data: input.data, pictures: Object.fromEntries(used.filter(name => BLOCK_PICTURE.test(name) && own.has(input.pictures?.[name])).map(name => [name, input.pictures[name]])) };
+    } catch {
+      throw new HubError('bad_request');
+    }
+    const text = JSON.stringify(draft);
+    if (text.length > MAX_DRAFT) throw new HubError('too_large', { message: 'Во вкладке слишком много текста.' });
+    const at = nowIso();
+    this.db.run('UPDATE partners SET tab_draft = ?, tab_rev = tab_rev + 1, tab_saved_at = ? WHERE id = ?', text, at, row.id);
+    return { rev: row.tab_rev + 1, savedAt: at };
+  }
+
+  /**
+   * POST /api/partner/tab/publish: the draft becomes the partner's tab and goes out at once. It must pass V2pn's rules and
+   * fit a pack; the tab's number goes up by one, people with the tab see it in its menu.
+   */
+  publishTab(accountId, input, actor) {
+    const row = this.tabRow(accountId, input?.rev);
+    if (!this.limiter.hit(`tab:${accountId}`, 60, HOUR)) throw new HubError('rate_limited');
+    const look = parseJson(row.look, defaultLook(row.name));
+    const draft = parseJson(row.tab_draft, null);
+    if (!draft) throw new HubError('state', { message: 'Изменений нет: эта вкладка уже опубликована.' });
+    const domains = parseJson(row.domains, []);
+    const own = this.pictureMap(accountId);
+    const problems = tabProblems(draft.data, domains, name => own.has(draft.pictures[name]), tabRoom(look));
+    const refuse = (list, text) => { throw new HubError('look_invalid', { message: `Пока нельзя опубликовать. ${text}`, detail: { problems: list } }); };
+    if (problems.length) refuse(problems, sayProblem(problems[0], draft.data));
+    const version = String((Number.parseInt(look.tab?.data?.version, 10) || 0) + 1);
+    const used = tabPictures(draft.data);
+    const tab = { data: { ...draft.data, v: FORMAT, version }, pictures: Object.fromEntries(used.map(name => [name, draft.pictures[name]])), at: nowIso() };
+    look.tab = tab;
+    let size;
+    try {
+      const partner = this.publicationPartners().find(p => p.id === row.id) ?? { id: row.id, name: row.name, domains, until: row.until, approved: {} };
+      size = buildPack({ ...partner, look }, h => this.readUpload(h), today()).listing.pack.size;
+    } catch (e) {
+      log.warn('tab refused', { partner: row.id, error: String(e.message || e) });
+      const text = /5 MB/.test(e.message) ? 'Вкладка с картинками больше 5 МБ.' : /64 KB/.test(e.message) ? 'Во вкладке слишком много текста.' : `V2pn не примет эту вкладку: ${e.message}`;
+      refuse([{ page: null, block: null, field: 'tab', text }], text);
+    }
+    this.db.run('UPDATE partners SET look = ?, tab_draft = NULL, tab_rev = tab_rev + 1, tab_saved_at = ?, updated_at = ? WHERE id = ?', JSON.stringify(look), tab.at, tab.at, row.id);
+    this.db.audit(actor, 'partner.tab', row.id, { version, screens: tab.data.pages.length, size });
+    const result = this.publishSafely(actor);
+    return { ...this.myTab(accountId), size, version, live: Boolean(result?.partners.includes(row.id)) };
+  }
+
+  /** POST /api/partner/tab/revert: the draft goes, the editor is back at what is published (or at nothing). */
+  revertTab(accountId, input) {
+    const row = this.tabRow(accountId, input?.rev);
+    this.db.run('UPDATE partners SET tab_draft = NULL, tab_rev = tab_rev + 1, tab_saved_at = ? WHERE id = ?', nowIso(), row.id);
+    return this.myTab(accountId);
+  }
+
+  /** POST /api/partner/tab/remove: the partner goes out without a tab of its own; what it had stays as the draft. */
+  removeTab(accountId, input, actor) {
+    const row = this.tabRow(accountId, input?.rev);
+    const look = parseJson(row.look, defaultLook(row.name));
+    if (!look.tab) throw new HubError('state', { message: 'Вкладка не опубликована.' });
+    const draft = row.tab_draft ?? JSON.stringify({ data: look.tab.data, pictures: look.tab.pictures });
+    delete look.tab;
+    const now = nowIso();
+    this.db.run('UPDATE partners SET look = ?, tab_draft = ?, tab_rev = tab_rev + 1, tab_saved_at = ?, updated_at = ? WHERE id = ?', JSON.stringify(look), draft, now, now, row.id);
+    this.db.audit(actor, 'partner.tab.remove', row.id);
+    this.publishSafely(actor);
+    return this.myTab(accountId);
   }
 
   storeUpload(hash, bytes) {
@@ -696,6 +827,7 @@ export class Hub {
       expired: Boolean(row.until && row.until <= today()),
       complaints: row.complaints,
       layout: look.layout ?? 'v2pn',
+      tab: look.tab ? { screens: look.tab.data.pages.length, version: look.tab.data.version ?? null, at: look.tab.at ?? null } : null,
       brand: look.brand ?? [],
       pictures: { logo: look.logo ?? null, logoOnLight: look.logoOnLight ?? null, mark: look.mark ?? null },
       rights,
@@ -1077,8 +1209,8 @@ export class Hub {
       const problems = lookProblems(look, { pictures: this.pictureMap(accountId), domains });
       if (Object.keys(problems).length) throw new Error(`the look does not pass: ${JSON.stringify(problems)}`);
       if (existing) {
-        this.db.run(`UPDATE partners SET account_id = ?, name = ?, domains = ?, look = ?, state = 'live', down_reason = NULL, until = ?, updated_at = ?
-          WHERE id = ?`, accountId, name, JSON.stringify(domains), JSON.stringify(look), until, now, listing.id);
+        this.db.run(`UPDATE partners SET account_id = ?, name = ?, domains = ?, look = ?, state = 'live', down_reason = NULL, until = ?, updated_at = ?,
+          tab_draft = NULL, tab_rev = tab_rev + 1 WHERE id = ?`, accountId, name, JSON.stringify(domains), JSON.stringify(look), until, now, listing.id);
       } else {
         this.db.run(`INSERT INTO partners (id, account_id, name, domains, look, state, source, until, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, 'live', 'import', ?, ?, ?)`, listing.id, accountId, name, JSON.stringify(domains), JSON.stringify(look), until, now, now);
@@ -1168,10 +1300,12 @@ export class Hub {
   /** Pictures no look uses any more, a day after their upload, and files no account holds. */
   collectUploads() {
     const used = new Set();
-    for (const row of this.db.all('SELECT account_id, look FROM partners')) {
+    for (const row of this.db.all('SELECT account_id, look, tab_draft FROM partners')) {
       const look = parseJson(row.look, null);
       if (!look) continue;
-      for (const sha of [...PICTURES.map(key => look[key]), ...Object.values(look.tab?.pictures ?? {})]) if (sha) used.add(`${row.account_id}|${sha}`);
+      const draft = parseJson(row.tab_draft, null);
+      const shown = [...PICTURES.map(key => look[key]), ...Object.values(look.tab?.pictures ?? {}), ...Object.values(draft?.pictures ?? {})];
+      for (const sha of shown) if (sha) used.add(`${row.account_id}|${sha}`);
     }
     const dayAgo = Date.now() - 24 * HOUR;
     for (const u of this.db.all('SELECT account_id, sha256, created_at FROM uploads')) {

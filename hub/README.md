@@ -142,6 +142,17 @@ content it waits again, and the pack keeps what was approved before; a right no 
 an approved right takes it back. `transport` and `core` are never offered: V2pn takes them only from the index the owner
 signs with the root key.
 
+**A tab of its own** (`"tab"` in partner.json, made in the editor on the site, `/providers/tab/`). The draft is kept apart
+from what is published (`partners.tab_draft`, `{data, pictures}`): the editor saves it as it is made, finished or not
+(`PUT /api/partner/tab`, at most 128 KB), and nobody else gets it. Every write carries the revision the editor has seen and raises
+it, so a second window is told (`conflict`) instead of writing over the first. `POST …/publish` checks the draft and puts it into
+the look, at once like any save: `lib/tab-check.mjs` names every mistake by its place in the provider's words (the editor shows
+the same list, it bundles that file), `lib/tab.mjs` has the last word by the rules of V2pn's reader, and the pack is built once to
+see that it fits (64 KB of partner.json, 5 MB in all, 8 pictures with the mark and the logos). The tab's number (`version`) goes
+up by one. `…/revert` drops the draft, `…/remove` publishes the partner without a tab and keeps the work as the draft. Pictures of
+blocks are uploads of the slot `tab`: PNG or JPEG, 16–3200 px a side, 1 MB. Tabs wait for no moderator; there is no field in one that
+takes code, markup or an address to load anything from, and a moderator sees that a partner has one and can take the partner down.
+
 **Root partners.** The owner signs some partners on his computer with V2pn's root key (`tools/partner.cs publish`, the
 release asset `partner-index.json`). V2pn reads that index next to the hub's but goes by the hub's first
 (`V2pnPartnerIndex.Merge`), so a hub partner with a root partner's id, or on one of its domains, would push the root
@@ -188,7 +199,7 @@ two months if it stops (V2pn caps a hub-signed listing at published + 60 days as
 `index.html`, `page.js` (no inline script: works under `script-src 'self'`), the logos, the mark and the background; the
 page takes the site's window styles (`/assets/site/site.css`), V2pn's flags and map and its font from the site. With
 `#sub=<subscription>` in its address the page offers «Открыть в V2pn» (`v2pn://add?url=…&partner=<id>&name=…`); the
-part after `#` never reaches the server. A provider with a tab of its own (`"tab"` in partner.json; for now only `import-partner` brings one,
+part after `#` never reaches the server. A provider with a tab of its own (above; `import-partner` brings one too,
 and a save in the cabinet's form keeps it) gets a lighter page instead (`lib/tab-page.mjs`): two steps, download V2pn and open the tab,
 in the tab's colours, with its size; without `#sub=` its button is `v2pn://add?partner=<id>&name=…`, and on a phone it offers to
 send the link to oneself. `lib/tab.mjs` checks the tab by the rules of V2pn's reader (the cases both must agree on:
@@ -259,7 +270,7 @@ reason; a provider's account takes the provider's id as its login, any other acc
 nobody has a password until `hub.mjs reset-password` gives one; sessions end; applications, codes, links, the outbox and
 the look queue are gone. Version 3 added the update checks (`checks`). Version 4 added domain proof (`accounts.proof_token`,
 `proofs`), with the domains of every partner there as proved (`import` or `grandfathered`). Version 5 added the failed
-updates (`update_failures`).
+updates (`update_failures`), version 6 the retries of a failed proof, version 7 the draft of a tab with its revision (`partners.tab_*`).
 
 ## API
 
@@ -275,8 +286,12 @@ updates (`update_failures`).
 | `PUT /api/partner` | signed in | the form (below) → the same as GET, with `check` when the link was checked and `proofCheck` when the domain was |
 | `POST /api/partner/check` | signed in | `{subscription}` → `{check, domain, taken, proof}` |
 | `POST /api/partner/proof` | signed in | `{subscription?}` (the saved link without it) → the same as GET, with `proofCheck` and `taken` |
-| `POST /api/partner/upload?slot=logo\|logoOnLight\|mark\|backdrop` | signed in | the PNG (`Content-Type: image/png`) → `{picture: {sha256, width, height}}` |
-| `GET /api/partner/pictures/<sha256>` | signed in (own) | the PNG |
+| `POST /api/partner/upload?slot=logo\|logoOnLight\|mark\|backdrop\|tab` | signed in | the PNG (`Content-Type: image/png`; for `tab` a JPEG too) → `{picture: {sha256, width, height, size, type}}` |
+| `GET /api/partner/pictures/<sha256>` | signed in (own) | the picture |
+| `GET /api/partner/tab` | signed in | `{partner \| null, servers, published, draft, rev, savedAt, room, size, pictures}`: `published` and `draft` are `{data, pictures}` or null |
+| `PUT /api/partner/tab` | signed in, with a partner | `{rev, data, pictures}` → `{rev, savedAt}` |
+| `POST /api/partner/tab/publish` | signed in, with a partner | `{rev}` → the same as GET, with `version`, `size` and `live`; refused: `look_invalid` with `detail.problems` `[{page, block, field, text}]` |
+| `POST /api/partner/tab/revert`, `…/remove` | signed in, with a partner | `{rev}` → the same as GET |
 | `POST /api/partner/login-test` | signed in, with a partner | `{api?}` → `{test: {ok, lines}}` |
 | `POST /api/complaints` | anyone | `{partner, text?}` → `{ok}` |
 | `POST /api/report/update` | V2pn (no CSRF headers) | `{from, to, os, arch, stage, code}` → `204` (above) |

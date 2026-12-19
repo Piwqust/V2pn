@@ -11,6 +11,7 @@ import { SLOT_OF, actionProblem, linkAllowed, packObject, packPictures, themeOf 
 import { buildDownPage, buildPage } from './page.mjs';
 import { routingBytes } from './routing.mjs';
 import { MAX_MARK, MAX_TAB_ZIP, markName, readTab } from './tab.mjs';
+import { MAX_ASSETS } from './tab-check.mjs';
 import { buildTabPage } from './tab-page.mjs';
 import { domainAllowed, domainsOverlap } from './validate.mjs';
 import { makeZip, readZip } from './zip.mjs';
@@ -85,6 +86,7 @@ export function buildPack(partner, readUpload, today) {
   const { look } = partner;
   const approved = partner.approved || {};
   const pictures = packPictures(look).map(p => ({ ...p, content: readUpload(p.sha) }));
+  if (pictures.length > MAX_ASSETS) throw new Error(`${partner.id}: more than ${MAX_ASSETS} pictures, the mark and the logos with them`);
   for (const p of pictures) {
     if (!p.content) throw new Error(`${partner.id}: the picture ${p.key} is missing`);
     if (sha256(p.content) !== p.sha) throw new Error(`${partner.id}: the picture ${p.key} is damaged`);

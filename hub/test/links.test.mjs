@@ -6,7 +6,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { setQuiet } from '../lib/log.mjs';
 import { actionProblem, defaultLook, lookProblems } from '../lib/look.mjs';
-import { PUBLIC_SUFFIXES, linkAllowed, normalizeDomain, partnerLink, partnerSite } from '../lib/validate.mjs';
+import { normalizeDomain } from '../lib/domain.mjs';
+import { PUBLIC_SUFFIXES, linkAllowed, partnerLink, partnerSite } from '../lib/validate.mjs';
 import { readZip } from '../lib/zip.mjs';
 import { Client, proveDomain, register, serve, startHub, testNet } from './helpers.mjs';
 

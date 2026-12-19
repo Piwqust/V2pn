@@ -4,8 +4,11 @@ import { ipKey } from './ip.mjs';
 import { log } from './log.mjs';
 import { appVersion, resolveDownload } from './downloads.mjs';
 import { MAX_REPORT_BYTES, parseUpdateReport } from './reports.mjs';
+import { isJpeg } from './service.mjs';
 
 const JSON_LIMIT = 64 * 1024;
+// A tab with its names of pictures: partner.json itself is at most 64 KB, a draft may be past it for a moment.
+const TAB_LIMIT = 160 * 1024;
 const UPLOAD_LIMIT = 2 * 1024 * 1024;
 const HOUR = 3600 * 1000;
 // Reports of failed updates an hour from one network (an IPv4 address or an IPv6 /64).
@@ -91,7 +94,7 @@ function routes(hub) {
     return { ok: true, account: { login: account.login, role: account.role } };
   };
   const picture = (res, bytes) => {
-    res.writeHead(200, { ...BASE_HEADERS, 'content-type': 'image/png', 'content-length': bytes.length, 'content-security-policy': "default-src 'none'" });
+    res.writeHead(200, { ...BASE_HEADERS, 'content-type': isJpeg(bytes) ? 'image/jpeg' : 'image/png', 'content-length': bytes.length, 'content-security-policy': "default-src 'none'" });
     res.end(res.req.method === 'HEAD' ? undefined : bytes);
     return undefined;
   };
@@ -145,10 +148,16 @@ function routes(hub) {
     ['POST', /^\/api\/partner\/proof$/, async ({ req, session, actor }) => hub.proof(session.account.id, await readJson(req), actor), 'user'],
     ['POST', /^\/api\/partner\/upload$/, async ({ req, url, session }) => {
       const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-      if (type !== 'image/png') throw new HubError('invalid', { fields: { file: 'Нужен файл PNG (Content-Type: image/png).' } });
+      if (type !== 'image/png' && type !== 'image/jpeg') throw new HubError('invalid', { fields: { file: 'Нужен файл PNG (Content-Type: image/png).' } });
       return { picture: hub.upload(session.account.id, url.searchParams.get('slot'), await readBody(req, UPLOAD_LIMIT)) };
     }, 'user'],
     ['GET', /^\/api\/partner\/pictures\/([0-9a-f]{64})$/, ({ session, match, res }) => picture(res, hub.picture(session, match[1])), 'user'],
+    // The provider's own tab: the editor on the site keeps its draft here as it is made, and publishes it when asked.
+    ['GET', /^\/api\/partner\/tab$/, ({ session }) => hub.myTab(session.account.id), 'user'],
+    ['PUT', /^\/api\/partner\/tab$/, async ({ req, session }) => hub.saveTabDraft(session.account.id, await readJson(req, TAB_LIMIT)), 'user'],
+    ['POST', /^\/api\/partner\/tab\/publish$/, async ({ req, session, actor }) => hub.publishTab(session.account.id, await readJson(req), actor), 'user'],
+    ['POST', /^\/api\/partner\/tab\/revert$/, async ({ req, session }) => hub.revertTab(session.account.id, await readJson(req)), 'user'],
+    ['POST', /^\/api\/partner\/tab\/remove$/, async ({ req, session, actor }) => hub.removeTab(session.account.id, await readJson(req), actor), 'user'],
     ['POST', /^\/api\/partner\/login-test$/, async ({ req, session }) => ({ test: await hub.loginTest(session.account.id, await readJson(req)) }), 'user'],
 
     ['GET', /^\/api\/mod\/overview$/, () => hub.overview(), 'mod'],

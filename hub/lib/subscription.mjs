@@ -193,13 +193,26 @@ function hostPort(host, port) {
   return h && Number.isInteger(p) && p > 0 && p < 65536 ? { host: h.toLowerCase(), port: p } : null;
 }
 
+/** {name} of a server as its provider calls it, one line of up to 60 characters; nothing without one. */
+function named(text) {
+  const name = typeof text === 'string' ? clip(oneLine(clean(text)), 60) : null;
+  return name ? { name } : null;
+}
+
+/** What a share link has after "#": its server's name. */
+function linkName(line) {
+  const at = line.indexOf('#');
+  if (at < 0) return null;
+  try { return named(decodeURIComponent(line.slice(at + 1))); } catch { return named(line.slice(at + 1)); }
+}
+
 function linkServer(line, scheme) {
   try {
     if (scheme === 'vmess') {
       const json = fromBase64(line.slice('vmess://'.length).split('#')[0]);
       if (json) {
         const o = JSON.parse(json);
-        return hostPort(o.add, o.port);
+        return { ...hostPort(o.add, o.port), ...named(o.ps) };
       }
     }
     if (scheme === 'ss') {
@@ -239,7 +252,7 @@ function parseLinks(text) {
     if (!protocol) continue;
     // A line of https links is a list of subscriptions, not a server.
     if (scheme === 'https' || scheme === 'http') continue;
-    servers.push({ protocol, ...linkServer(line, scheme) });
+    servers.push({ protocol, ...linkName(line), ...linkServer(line, scheme) });
   }
   return servers;
 }
@@ -253,7 +266,7 @@ function xrayOutbounds(config) {
     const endpoint = ob.settings?.address ? hostPort(ob.settings.address, ob.settings.port)
       : vnext?.endpoint ? hostPort(String(vnext.endpoint).replace(/:\d+$/, ''), String(vnext.endpoint).split(':').pop())
         : vnext ? hostPort(vnext.address, vnext.port) : null;
-    out.push({ protocol: Object.hasOwn(XRAY_PROTOCOLS, proto) ? XRAY_PROTOCOLS[proto] : proto, ...endpoint });
+    out.push({ protocol: Object.hasOwn(XRAY_PROTOCOLS, proto) ? XRAY_PROTOCOLS[proto] : proto, ...endpoint, ...named(config.remarks) });
   }
   return out;
 }
@@ -264,7 +277,7 @@ function singboxOutbounds(config) {
     const type = String(ob?.type || '').toLowerCase();
     if (!type || SINGBOX_SKIP.has(type)) continue;
     const peer = Array.isArray(ob.peers) ? ob.peers[0] : null;
-    out.push({ protocol: Object.hasOwn(SINGBOX_PROTOCOLS, type) ? SINGBOX_PROTOCOLS[type] : type, ...(hostPort(ob.server ?? peer?.address, ob.server_port ?? peer?.port) || {}) });
+    out.push({ protocol: Object.hasOwn(SINGBOX_PROTOCOLS, type) ? SINGBOX_PROTOCOLS[type] : type, ...(hostPort(ob.server ?? peer?.address, ob.server_port ?? peer?.port) || {}), ...named(ob.tag) });
   }
   return out;
 }
@@ -318,7 +331,7 @@ function clashProxies(text) {
   const flush = () => {
     if (current?.type) {
       const t = current.type.toLowerCase();
-      servers.push({ protocol: Object.hasOwn(CLASH_PROTOCOLS, t) ? CLASH_PROTOCOLS[t] : t, ...(hostPort(current.server, current.port) || {}) });
+      servers.push({ protocol: Object.hasOwn(CLASH_PROTOCOLS, t) ? CLASH_PROTOCOLS[t] : t, ...(hostPort(current.server, current.port) || {}), ...named(current.name?.replace(/\\(["\\])/g, '$1')) });
     }
     current = null;
   };
@@ -357,7 +370,7 @@ function clashProxies(text) {
   return servers;
 }
 
-/** The servers of a subscription body: {format, servers: [{protocol, host?, port?}], meta: {header: value}}. */
+/** The servers of a subscription body: {format, servers: [{protocol, host?, port?, name?}], meta: {header: value}}. */
 export function parseBody(buf) {
   let text = buf.toString('utf8').replace(/^﻿/, '').trim();
   if (!text) return { format: 'empty', servers: [], meta: {} };

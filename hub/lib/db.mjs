@@ -323,6 +323,13 @@ const MIGRATIONS = [
   ALTER TABLE proofs ADD COLUMN failed_at TEXT;
   ALTER TABLE proofs ADD COLUMN checked_at TEXT;
   `,
+  // 7: the draft of the provider's own tab, {data, pictures} as in the look, null when it is what is published. Every write
+  // of the tab raises the revision, so two windows of the editor do not write over each other.
+  `
+  ALTER TABLE partners ADD COLUMN tab_draft TEXT;
+  ALTER TABLE partners ADD COLUMN tab_rev INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE partners ADD COLUMN tab_saved_at TEXT;
+  `,
 ];
 
 export class Db {

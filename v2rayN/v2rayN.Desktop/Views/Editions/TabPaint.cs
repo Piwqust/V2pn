@@ -16,7 +16,8 @@ internal sealed record TabFill(V2pnColor Ground, V2pnColor Ink, V2pnColor Accent
 
 /// <summary>
 /// A tab's colours, type and shape, ready to draw with. The provider picks five colours; what stands on them is
-/// worked out here, and text that would not read on its ground is moved in lightness until it does.
+/// worked out here, and text that would not read on its ground is moved in lightness until it does. The site's editor
+/// shows a provider the same picture (site/src/app/tab): what changes in how a tab is drawn changes there too.
 /// </summary>
 internal sealed class TabPaint
 {

@@ -158,7 +158,11 @@ Once published, «Мой партнёр» shows your address with a copy button 
 
 ## A tab with screens of its own
 
-A provider can have a tab with nothing of V2pn in it but the window's title bar: its own screens, menu, colours, words and buttons. It is described as data in the `tab` field of `partner.json` (the schema: `partner.schema.json`) and made of ready blocks: connection, servers, map, speed, usage, tariffs, devices, news, help and others. It cannot hold code, markup or an address to load anything from: V2pn and the server refuse the whole file and name the place of the mistake. For now a V2pn moderator publishes such a tab; the form does not have it.
+A provider can have a tab with nothing of V2pn in it but the window's title bar: its own screens, menu, colours, words and buttons. It is described as data in the `tab` field of `partner.json` (the schema: `partner.schema.json`) and made of ready blocks: connection, servers, map, speed, usage, tariffs, devices, news, help and others. It cannot hold code, markup or an address to load anything from: V2pn and the server refuse the whole file and name the place of the mistake.
+
+You make it yourself, without code: press «Собрать вкладку» (build a tab) in «Мой партнёр». The editor (in Russian) offers ready templates with your name and colour already in them and shows V2pn's window beside them as a person will see it: with your servers, in several sizes and in different moments, for example when the term is over. The draft saves itself and nobody else sees it. «Опубликовать» (publish) sends the tab out at once: new people install it with the button, and those who have it get the new version at V2pn's next start.
+
+Good to know: up to 6 screens with up to 16 blocks each, up to 8 pictures with the logos, 5 MB for the whole tab. Links lead only to your subscription's domain (and its subdomains) or to Telegram. Give a payment link and a reserve address: when the term is over the VPN does not work, and your site may not open.
 
 - **Installation.** The tab is installed separately, by the same button. The page `/p/<id>/` shows two steps: download V2pn, open the tab. V2pn checks the provider against its signed list, says how much will be downloaded, how many screens there are, what the tab can and cannot do, and downloads it only after the person agrees.
 - **No subscription.** The button works without `#sub=` too: the tab is installed empty, and the person signs in or pastes a link in it.

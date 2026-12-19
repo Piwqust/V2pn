@@ -51,6 +51,7 @@ Ownership tokens for the webmaster consoles are not committed: set `GOOGLE_SITE_
 | `/providers/cabinet/` | `…/cabinet/` + `src/app/cabinet.js` | «Мой партнёр»: the form beside V2pn's live window, the check of the link, publish, special rights, the share link, the password |
 | `/admin/` | `src/pages/admin/` + `src/app/admin.js` | moderation: rights waiting, partners, complaints, moderators, downloads, the audit log |
 | `/docs/`, `/<lang>/docs/<page>/` | `src/docs/<lang>/*.md` | the user documentation, in every language |
+| `/providers/tab/` | `…/tab/` + `src/app/tab/editor.js` | the editor of a provider's own tab beside the tab itself, drawn as V2pn draws it; `?partner=<id>` shows a partner's tab to a moderator, read-only |
 | `/providers/guide/`, `/providers/guide/en/` | `docs/partners/README.ru.md`, `README.md` | the provider guide, rendered from the repository's copy (edit it there) |
 | `/providers/guide/partner.schema.json` | `docs/partners/partner.schema.json` | copied at every build (`scripts/prepare.mjs`) |
 | `/404.html`, `/<lang>/404/` | `src/pages/404.astro`, `src/pages/[...lang]/404.astro` | the page Caddy shows for an unknown path, in the language of the path (see Caddy below) |
@@ -65,6 +66,9 @@ not part of the build). Stable paths other code relies on live there:
 - `static/assets/fonts/`: Inter Tight, Inter and JetBrains Mono (OFL), latin and cyrillic; the hub's pages load them.
 - `static/assets/v2pn/`: the flags and maps the window pictures use. `static/assets/partners/configra/`: Configra's
   pictures on the providers page.
+- `static/assets/tab/` is made before every build (`scripts/prepare.mjs`) from the app: its map, cities and flags.
+  `static/assets/fonts/tab/`: the fonts a tab may use (Geist, Geist Mono, Spectral; OFL), subset to Latin and Cyrillic
+  from `v2rayN.Desktop/Assets/Fonts`.
 - `static/assets/head.js`: the flags set before the first paint (a file: the CSP allows no inline script).
 
 The words of the marketing pages are in `src/i18n/`; facts that do not change with the language (the version, the
@@ -78,6 +82,7 @@ build time (the build fails if there is none).
 cd site
 npm install            # once
 npm run build          # dist/ ; then scripts/check-build.mjs fails the build on any inline script or foreign file
+node --test scripts/   # the tests of the cabinet's and the tab editor's scripts
 ```
 
 ## Work on it locally

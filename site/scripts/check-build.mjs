@@ -40,7 +40,7 @@ function checkPage(rel, html) {
   if (html.includes('astro-view-transitions-enabled')) {
     for (const [tag] of html.matchAll(/<a\b[^>]*>/gi)) {
       const href = attr(tag, 'href')?.[1] || '';
-      if (/^\/(providers\/(login|cabinet)\/|admin\/|p\/)|partner\.schema\.json$/.test(href) && !attr(tag, 'data-astro-reload')) {
+      if (/^\/(providers\/(login|cabinet|tab)\/|admin\/|p\/)|partner\.schema\.json$/.test(href) && !attr(tag, 'data-astro-reload')) {
         problems.push(`${rel}: a link the router would fetch, without data-astro-reload: ${href}`);
       }
     }

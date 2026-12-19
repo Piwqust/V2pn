@@ -152,6 +152,7 @@ function partnerItem(p) {
       : isNew(p) ? '<span class="badge badge--ok">новый</span>' : '',
     p.complaints ? `<span class="badge badge--warn">${p.complaints} ${plural(p.complaints, 'жалоба', 'жалобы', 'жалоб')}</span>` : '',
     p.pending.length ? `<a class="badge badge--info" href="#rights">ждут права: ${p.pending.length}</a>` : '',
+    p.tab ? `<a class="badge" href="/providers/tab/?partner=${esc(p.id)}">своя вкладка, экранов: ${Number(p.tab.screens)}</a>` : '',
     p.layout === 'stickers' ? '<span class="badge">наклейки</span>' : '',
     p.source === 'import' ? '<span class="badge">перенесён</span>' : '',
   ].join('');

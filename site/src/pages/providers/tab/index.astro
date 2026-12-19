@@ -1,0 +1,83 @@
+---
+// The editor of a provider's own tab (src/app/tab/editor.js): the whole window is its, without the site's header.
+import Head from '../../../components/Head.astro';
+import '../../../styles/tokens.css';
+import '../../../styles/base.css';
+import '../../../styles/tool.css';
+import '../../../styles/tabkit.css';
+import '../../../styles/tabeditor.css';
+---
+<!doctype html>
+<html lang="ru" data-ground="paper" class="tool te-page">
+  <head>
+    <Head title="Редактор вкладки" description="Редактор вкладки провайдера в V2pn: экраны, блоки, цвета, слова и ссылки без кода, с живым просмотром и публикацией." ground="paper" noindex />
+  </head>
+  <body>
+    <header class="te-top">
+      <a class="te-back" href="/providers/cabinet/"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>Мой партнёр</a>
+      <h1 id="te-title">Редактор вкладки</h1>
+      <span id="te-state" class="badge" hidden></span>
+      <span id="te-saved" class="te-saved" role="status"></span>
+      <div class="te-acts" id="te-acts" hidden>
+        <button type="button" class="te-ic" id="te-undo" aria-label="Отменить (Ctrl+Z)" title="Отменить (Ctrl+Z)"></button>
+        <button type="button" class="te-ic" id="te-redo" aria-label="Повторить (Ctrl+Shift+Z)" title="Повторить (Ctrl+Shift+Z)"></button>
+        <details class="te-more" id="te-more"><summary aria-label="Ещё">Ещё</summary>
+          <div>
+            <button type="button" data-more="template">Начать с другого шаблона</button>
+            <button type="button" data-more="revert">Вернуть опубликованную</button>
+            <button type="button" data-more="remove">Снять вкладку с публикации</button>
+          </div>
+        </details>
+        <button type="button" class="btn btn--sm" id="te-publish">Опубликовать</button>
+      </div>
+    </header>
+
+    <main id="main">
+      <noscript><p class="te-note">Редактор работает со включённым JavaScript. Включите его и обновите страницу.</p></noscript>
+      <div id="te-loading" class="te-center" aria-busy="true"><span class="spin" aria-hidden="true"></span><p>Загружаем вкладку</p></div>
+      <div id="te-error" class="te-center" hidden>
+        <h2 data-title>Не загрузилось</h2><p data-text></p>
+        <div class="row"><button class="btn btn--secondary" type="button" data-retry>Попробовать ещё раз</button><a class="btn" href="/providers/cabinet/" data-cabinet hidden>Открыть «Мой партнёр»</a></div>
+      </div>
+
+      <section id="te-start" class="te-start" hidden aria-labelledby="te-start-h">
+        <div class="te-start__head"><h2 id="te-start-h">С чего начать?</h2><p>Это ваша вкладка в V2pn, уже с вашим именем и цветом. Выберите похожую, дальше в ней меняется всё.</p></div>
+        <div class="te-cards" id="te-cards"></div>
+        <button type="button" class="btn btn--text" id="te-start-back" hidden>Вернуться к своей вкладке</button>
+      </section>
+
+      <div id="te" class="te" hidden>
+        <aside class="te-left" aria-label="Экраны и блоки">
+          <section><h2>Экраны</h2><div id="te-pages" class="te-pages"></div><button type="button" class="te-add" id="te-add-page">Добавить экран</button></section>
+          <section><h2 id="te-nav-h">Где меню</h2><div class="te-seg" id="te-nav" role="group" aria-labelledby="te-nav-h"></div></section>
+          <section><h2>Добавить блок</h2><div class="te-blocks" id="te-blocks"></div><p class="te-hint" id="te-full" hidden>На экране уже 16 блоков, больше нельзя.</p></section>
+        </aside>
+
+        <section class="te-mid" aria-label="Просмотр">
+          <div class="te-bar">
+            <div class="te-seg" id="te-mode" role="group" aria-label="Что делают нажатия"><button type="button" data-v="edit">Правка</button><button type="button" data-v="live">Проверка</button></div>
+            <div class="te-seg" id="te-phase" role="group" aria-label="Подключение"><button type="button" data-v="off">Выключено</button><button type="button" data-v="wait">Подключаемся</button><button type="button" data-v="on">Подключено</button></div>
+            <label class="te-pick"><span>Момент</span><select id="te-case"></select></label>
+            <label class="te-pick"><span>Окно</span><select id="te-size"></select></label>
+          </div>
+          <div class="te-stage" id="te-stage"><div class="te-fit" id="te-fit">
+            <div class="vw" id="te-window"><div class="vw__bar"><span class="vw__tabs"><span><svg viewBox="0 0 104 112" aria-hidden="true"><path d="M0,0 L32,0 L32,40 L72,0 L104,0 L104,32 L85.255,32 L64,53.255 L64,112 L32,112 L32,72 L0,40 Z"/></svg>V2pn</span><span class="on" id="te-bar-tab"></span></span><span class="vw__ctl" aria-hidden="true"><i></i><i></i><i></i></span></div><div id="te-tab"></div></div>
+            <div class="te-grip" id="te-grip" hidden></div>
+          </div></div>
+          <div class="te-checks" id="te-checks"></div>
+        </section>
+
+        <aside class="te-right" aria-label="Свойства">
+          <div class="te-tabs" id="te-tabs" role="tablist" aria-label="Свойства">
+            <button type="button" role="tab" data-v="block" id="te-t-block" aria-controls="te-panel">Блок</button>
+            <button type="button" role="tab" data-v="look" id="te-t-look" aria-controls="te-panel">Вид</button>
+            <button type="button" role="tab" data-v="links" id="te-t-links" aria-controls="te-panel">Ссылки</button>
+          </div>
+          <div class="te-panel" id="te-panel" role="tabpanel" tabindex="-1"></div>
+        </aside>
+      </div>
+      <input type="file" id="te-file" accept="image/png,image/jpeg,image/webp" hidden>
+    </main>
+    <script>import '../../../app/tab/editor.js';</script>
+  </body>
+</html>

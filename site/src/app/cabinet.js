@@ -123,6 +123,7 @@ function renderAll() {
   renderCheck();
   renderProof();
   renderState();
+  renderTab();
   renderShare();
   draw();
 }
@@ -144,6 +145,23 @@ function renderState() {
     : p.state === 'pending' ? (dirty() ? 'Есть изменения. Партнёр опубликуется, когда домен будет подтверждён.' : 'Партнёр сохранён и ждёт подтверждения домена.')
       : dirty() ? (p.state === 'down' ? 'Есть изменения. Партнёр снят, поэтому пользователи их не увидят, пока модератор его не вернёт.' : 'Есть изменения. Они уйдут пользователям сразу после «Сохранить».')
         : 'Изменений нет. Всё уже у пользователей.';
+}
+
+/** The provider's own tab lives in its editor (/providers/tab/); here is only where it stands. */
+function renderTab() {
+  const tab = partner()?.tab;
+  const badge = $('#tab-state');
+  badge.hidden = !tab || (!tab.live && !tab.draft);
+  badge.className = `badge ${tab?.live ? (tab.draft ? 'badge--warn' : 'badge--ok') : ''}`;
+  badge.textContent = tab?.live ? (tab.draft ? 'Есть неопубликованные правки' : 'Опубликована') : 'Черновик';
+  $('#tab-text').textContent = tab?.live
+    ? 'Люди видят в V2pn вашу вкладку. Фон и раскладка ниже остались для старых версий V2pn.'
+    : 'Соберите из блоков свою вкладку: экраны, цвета, тарифы, тексты. Кода нет, результат виден сразу. Без неё у людей обычный вид V2pn с вашим именем и цветами.';
+  const link = $('#tab-open');
+  link.textContent = tab?.live || tab?.draft ? 'Открыть редактор' : 'Собрать вкладку';
+  link.hidden = !tab;
+  $('#tab-wait').hidden = Boolean(tab);
+  $('#stage-cap').textContent = tab?.live ? 'Так видят в старых версиях V2pn' : 'Так увидят ваши пользователи';
 }
 
 function renderShare() {
@@ -680,7 +698,7 @@ const PROBLEM_LABEL = {
   name: 'Название', subscription: 'Ссылка на подписку', brand: 'Цвета', colours: 'Цвета', background: 'Фон', layout: 'Раскладка',
   logo: 'Широкий логотип', logoOnLight: 'Логотип для светлого фона', mark: 'Логотип', backdrop: 'Картинка фона',
   'links.cabinet': 'Оплата', 'links.support': 'Поддержка', rights: 'Особые права', 'rights.routing': 'Правила маршрутизации',
-  'rights.lock': 'Скрытые адреса', 'rights.actions': 'Свои кнопки', 'rights.account.api': 'Адрес API', 'rights.account.login': 'Вход по коду',
+  tab: 'Вкладка', 'rights.lock': 'Скрытые адреса', 'rights.actions': 'Свои кнопки', 'rights.account.api': 'Адрес API', 'rights.account.login': 'Вход по коду',
 };
 const FIELD_INPUT = {
   name: '#f-name', subscription: '#f-sub', 'links.cabinet': '#f-cabinet', 'links.support': '#f-support', 'rights.routing': '#f-routing', 'rights.account.api': '#f-api',

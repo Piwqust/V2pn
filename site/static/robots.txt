@@ -4,6 +4,7 @@ Allow: /
 Disallow: /admin/
 Disallow: /providers/cabinet/
 Disallow: /providers/login/
+Disallow: /providers/tab/
 # Download counters and redirects to GitHub, answered by the hub: nothing to index.
 Disallow: /r/
 Disallow: /releases/

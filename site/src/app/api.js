@@ -103,7 +103,7 @@ export const homeOf = account => (isMod(account) ? 'admin/' : 'providers/cabinet
 /** A path on this site to go back to after sign-in; anything else becomes null. */
 export function safeNext(value) {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return null;
-  return /^\/(providers\/cabinet\/|admin\/)/.test(value) ? value : null;
+  return /^\/(providers\/(cabinet|tab)\/|admin\/)/.test(value) ? value : null;
 }
 
 /** To the sign-in page, and back here afterwards. */

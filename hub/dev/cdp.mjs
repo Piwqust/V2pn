@@ -124,9 +124,23 @@ export async function launch() {
         await S('DOM.setFileInputFiles', { nodeId, files: [filePath] });
         await sleep(150);
       },
-      async key(key, code = key, keyCode = 0) {
-        await S('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode });
-        await S('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode });
+      /** <modifiers>: 1 Alt, 2 Ctrl, 4 Meta, 8 Shift. */
+      async key(key, code = key, keyCode = 0, modifiers = 0) {
+        await S('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, modifiers });
+        await S('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, modifiers });
+      },
+      /** Presses the mouse at the first of <points> ([x, y] on the screen), goes through the rest and lets go: one point is a click. */
+      async mouse(...points) {
+        const at = (type, [x, y], buttons) => S('Input.dispatchMouseEvent', { type, x, y, buttons, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 });
+        await at('mouseMoved', points[0], 0);
+        await at('mousePressed', points[0], 1);
+        let from = points[0];
+        for (const to of points.slice(1)) {
+          for (let i = 1; i <= 8; i++) { await at('mouseMoved', [from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8], 1); await sleep(16); }
+          from = to;
+        }
+        await at('mouseReleased', from, 0);
+        await sleep(120);
       },
       /** A screenshot of the whole page (full) or the screen, into <file>. */
       async shot(file, { full = true } = {}) {

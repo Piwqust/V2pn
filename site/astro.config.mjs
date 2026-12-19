@@ -6,7 +6,7 @@ import sitemap from '@astrojs/sitemap';
 import { guideLinks } from './src/content/guide-links.mjs';
 
 // Pages the sitemap leaves out: the provider tools and the 404 page of every language.
-const PRIVATE = [/^\/providers\/(login|cabinet)\//, /^\/admin\//, /\/404\/?$/];
+const PRIVATE = [/^\/providers\/(login|cabinet|tab)\//, /^\/admin\//, /\/404\/?$/];
 
 export default defineConfig({
   site: 'https://v2pn.angleford.co',

@@ -90,6 +90,13 @@ import Tool from '../../../layouts/Tool.astro';
         </div>
 
         <div class="field">
+          <div class="row"><span class="field__label">Своя вкладка</span><span id="tab-state" class="badge" hidden></span></div>
+          <span class="field__hint" id="tab-text"></span>
+          <div><a class="btn btn--secondary btn--sm" id="tab-open" href="/providers/tab/" data-astro-reload hidden>Собрать вкладку</a></div>
+          <span class="field__hint" id="tab-wait">Сначала опубликуйте партнёра: вкладке нужны имя, цвет и подписка.</span>
+        </div>
+
+        <div class="field">
           <span class="field__label" id="l-bg">Фон за кнопкой</span>
           <div class="seg seg--full" role="group" aria-labelledby="l-bg" data-key="background">
             <button type="button" data-v="none">Карта мира</button>
@@ -214,7 +221,7 @@ import Tool from '../../../layouts/Tool.astro';
 
       <aside class="stage" aria-label="Предпросмотр">
         <div class="stage__cap">
-          <span>Так увидят ваши пользователи</span>
+          <span id="stage-cap">Так увидят ваши пользователи</span>
           <div class="seg" role="group" aria-label="Тема окна" id="modes">
             <button type="button" data-mode="light" aria-pressed="true">Светлая</button>
             <button type="button" data-mode="dark" aria-pressed="false">Тёмная</button>

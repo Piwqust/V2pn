@@ -194,9 +194,10 @@ internal sealed class TabConnectBlock : TabBlock
         var words = Board.Tab.Words;
         var instead = Board.Instead;
         // Something is wrong with a connection that is on: V2pn's verdict, never the provider's "connected".
-        Set(_big, instead != null ? TabSay.Big(s)
+        var big = instead != null ? TabSay.Big(s)
             : s.State.Problem && s.Phase != TabPhase.Off && s.Verdict.IsNotEmpty() ? s.Verdict
-            : s.Phase switch { TabPhase.On => words.On, TabPhase.Wait => words.Wait, _ => words.Off });
+            : s.Phase switch { TabPhase.On => words.On, TabPhase.Wait => words.Wait, _ => words.Off };
+        Cipher(_big, big);
         _push.Label = instead is { } what ? TabSay.MainLabel(what, s, words)
             : s.Phase switch { TabPhase.On => words.Stop, TabPhase.Wait => words.Cancel, _ => words.Go };
         var quiet = instead == null && s.Phase == TabPhase.On && Spec.Look is not ("switch" or "round");
@@ -204,7 +205,7 @@ internal sealed class TabConnectBlock : TabBlock
 
         Set(_time, s.Phase == TabPhase.Off ? "0:00" : TabSay.Time(s.Since));
         // While something is wrong, or another server has the connection, V2pn does not know what sites see from here.
-        Set(_sees, s.State.LocalOnly ? "—" : Board.Works ? s.ExitIp ?? L.TabServerAddress : s.Phase == TabPhase.Off && !s.State.Elsewhere ? L.TabYourAddress : "—");
+        Cipher(_sees, s.State.LocalOnly ? "—" : Board.Works ? s.ExitIp ?? L.TabServerAddress : s.Phase == TabPhase.Off && !s.State.Elsewhere ? s.HomeIp ?? L.TabYourAddress : "—");
         Set(_ping, s.Server == null ? "—" : TabSay.Ping(s.Server.Delay));
         Set(_speed, s.Phase == TabPhase.Off ? "—" : Fmt.Speed(s.Down));
         if (_facts != null)
@@ -229,7 +230,7 @@ internal sealed class TabConnectBlock : TabBlock
 
         _dot.Fill = TabPaint.B(Board.Works ? Fill.Accent : s.State.Problem ? V2pnColor.Parse("#FF8C8C") : TabPaint.Mix(Fill.Ground, Fill.Ink, s.Phase == TabPhase.Wait ? 0.7 : 0.35));
         _glow.Background = Board.Works ? TabPaint.B(Fill.Accent, 0.25) : null;
-        var state = (instead == null ? s.Phase : TabPhase.Off, instead != null, _big.Text);
+        var state = (instead == null ? s.Phase : TabPhase.Off, instead != null, big);
         if (_state != state)
         {
             _state = state;

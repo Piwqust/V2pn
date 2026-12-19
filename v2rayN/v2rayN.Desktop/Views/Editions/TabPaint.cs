@@ -21,11 +21,12 @@ internal sealed record TabFill(V2pnColor Ground, V2pnColor Ink, V2pnColor Accent
 /// </summary>
 internal sealed class TabPaint
 {
-    public TabPaint(V2pnTabLook look)
+    /// <param name="colors">The look's own, or those it has for the time the VPN is off.</param>
+    public TabPaint(V2pnTabLook look, V2pnTabColors colors)
     {
-        (Bg, Card, Accent, Extra) = (V2pnColor.Parse(look.Bg), V2pnColor.Parse(look.Card), V2pnColor.Parse(look.Accent), V2pnColor.Parse(look.Extra));
+        (Bg, Card, Accent, Extra) = (V2pnColor.Parse(colors.Bg), V2pnColor.Parse(colors.Card), V2pnColor.Parse(colors.Accent), V2pnColor.Parse(colors.Extra));
         Dark = Bg.Luminance < 0.2;
-        var ink = V2pnColor.Parse(look.Ink);
+        var ink = V2pnColor.Parse(colors.Ink);
         Ink = V2pnThemePalette.Readable(ink, Card);
         // On the accent stands whichever of the provider's own darks and lights reads better there.
         V2pnColor On(V2pnColor ground) => V2pnThemePalette.Readable(Better(ground, Dark ? Bg : Ink, Dark ? Ink : Card), ground);
@@ -340,7 +341,7 @@ internal sealed class TabGrid : Panel
             return tiles;
         }
         // A drawing as tall as the whole window would push everything under it out of sight.
-        int Tall(int i) => Math.Max(tiles[i].W >= 8 && tiles[i].H == 1 ? 1 : 2, tiles[i].Block.Spec.Kind == V2pnTabKinds.Ascii ? Math.Min(4, tiles[i].H) : tiles[i].H);
+        int Tall(int i) => Math.Max(tiles[i].W >= 8 && tiles[i].H == 1 ? 1 : 2, tiles[i].Block.Spec.Kind == V2pnTabKinds.Ascii || tiles[i].Block.Spec.Look == "globe" ? Math.Min(4, tiles[i].H) : tiles[i].H);
         var sizes = tiles.Select((t, i) => (t.Block, W: Columns, H: Tall(i))).ToList();
         if (_across == 2)
         {

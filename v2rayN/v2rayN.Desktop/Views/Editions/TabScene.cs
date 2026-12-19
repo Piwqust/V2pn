@@ -22,14 +22,16 @@ public sealed class TabScene : EditionScene
     private readonly TabBoard _board;
     private readonly ITabActions _actions;
     private readonly V2pnTab _tab;
-    private readonly TabPaint _paint;
-    // Unseen until the first snapshot: "disconnected, no data" for a moment would be a lie.
-    private readonly DockPanel _frame = new() { Opacity = 0 };
-    private readonly Border _nav = new();
-    private readonly Border _strip = new() { IsVisible = false };
-    private readonly ScrollViewer _screen;
-    private readonly ContentControl _guest = new() { IsVisible = false, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+    // Everything from here to the pages is made again when the light goes on or off.
+    private DockPanel _frame = null!;
+    private Border _nav = null!;
+    private Border _strip = null!;
+    private ScrollViewer _screen = null!;
+    private ContentControl _guest = null!;
     private readonly Dictionary<string, TabGrid> _pages = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Page, string Block), object> _kept = [];
+    private readonly TabLight _light = new();
+    private readonly Panel _whole;
     private readonly List<(string Page, Border Ground, Control[] Parts, TextBlock Name, Border? Under)> _links = [];
     private string _page;
     private string _navMode = string.Empty;
@@ -42,14 +44,34 @@ public sealed class TabScene : EditionScene
     {
         (_tab, _actions) = (tab, tabActions);
         _board = new TabBoard(partner, tab, tabActions, Open);
-        _paint = _board.Paint;
+        _board.Leaving = Leave;
         _page = tab.Pages[0].Id;
         FontFamily = _paint.Text;
         FontSize = 14;
+        _whole = new Panel { Children = { _light } };
+        Content = _whole;
+        Compose();
+        // Unseen until the first snapshot: "disconnected, no data" for a moment would be a lie.
+        _frame.Opacity = 0;
+    }
+
+    private TabPaint _paint => _board.Paint;
+
+    /// <summary>The tab's ground has changed with the light.</summary>
+    public Action? Relit { get; init; }
+
+    /// <summary>The whole of the tab in the colours of now.</summary>
+    private void Compose()
+    {
         Foreground = TabPaint.B(_paint.Page);
         Background = TabPaint.B(_paint.Bg);
+        Styles.Clear();
         Scene.AddButtonStyles(this, _paint.Page.Hex);
-
+        _frame = new DockPanel { Background = TabPaint.B(_paint.Bg) };
+        (_nav, _strip) = (new Border(), new Border { IsVisible = false });
+        _guest = new ContentControl { IsVisible = false, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+        (_navMode, _stripShown, _isGuest) = (string.Empty, null, false);
+        _pages.Clear();
         _screen = TabParts.Scroll(new Panel());
         _screen.PropertyChanged += (_, e) =>
         {
@@ -62,9 +84,69 @@ public sealed class TabScene : EditionScene
         DockPanel.SetDock(_strip, Dock.Top);
         _frame.Children.Add(_nav);
         _frame.Children.Add(main);
-        Content = _frame;
-        BuildNav(tab.Nav);
+        _whole.Children.Insert(0, _frame);
+        BuildNav(_tab.Nav == "left" && Bounds.Width is > 0 and < Slim ? "rail" : _tab.Nav);
         ShowPage(enter: false);
+    }
+
+    /// <summary>
+    /// The VPN went on or off and the provider has other colours for it: the tab is made anew in them, and the light
+    /// spreads over the old one from the switch.
+    /// </summary>
+    private void Relight(bool lit)
+    {
+        _light.End();
+        foreach (var (page, grid) in _pages)
+        {
+            foreach (var block in grid.Children.OfType<TabBlock>())
+            {
+                if (block.Kept is { } kept)
+                {
+                    _kept[(page, block.Spec.Id)] = kept;
+                }
+            }
+        }
+        var (old, seen, at) = (_frame, _frame.Opacity > 0 && IsEffectivelyVisible && Common.Motion.Enabled, _screen.Offset);
+        var from = LightFrom();
+        _board.Lit = lit;
+        Compose();
+        _screen.Offset = at;
+        if (seen)
+        {
+            old.IsHitTestVisible = false;
+            // The old tab lies over the new one and gives way to it.
+            _light.Shine(old, from, _paint.Fill(V2pnTabTones.None), () => _whole.Children.Remove(old));
+        }
+        else
+        {
+            _frame.Opacity = old.Opacity;
+            _whole.Children.Remove(old);
+        }
+        Relit?.Invoke();
+    }
+
+    private Point LightFrom()
+    {
+        var blocks = _pages.TryGetValue(_page, out var grid) ? grid.Children.OfType<TabBlock>().ToList() : [];
+        if (blocks.OfType<TabLeverBlock>().Select(b => b.Light(this)).FirstOrDefault(p => p != null) is { } knob)
+        {
+            return knob;
+        }
+        var main = blocks.FirstOrDefault(b => b.Spec.Kind == V2pnTabKinds.Connect);
+        return main?.TranslatePoint(new Point(main.Bounds.Width / 2, main.Bounds.Height / 2), this) ?? new Point(Bounds.Width / 2, 0);
+    }
+
+    /// <summary>Opens the provider's chat; a drawing of this screen that can fly goes first.</summary>
+    private void Leave(Action open)
+    {
+        var flies = _pages.TryGetValue(_page, out var grid) ? grid.Children.OfType<TabAsciiBlock>().FirstOrDefault(b => b.Flies != null) : null;
+        if (flies?.Flies is not { } art || !Common.Motion.Enabled)
+        {
+            open();
+            return;
+        }
+        _light.Fly(art, _paint.Fill(V2pnTabTones.None));
+        DispatcherTimer.RunOnce(open, TimeSpan.FromMilliseconds(700));
     }
 
     /// <summary>The tab's own ground is dark: the title bar, menus and dialogs follow it.</summary>
@@ -95,6 +177,11 @@ public sealed class TabScene : EditionScene
     public void Update(TabSnapshot s)
     {
         _board.Take(s);
+        // While a connection comes up the light stays as it was: it is on only when the VPN really works.
+        if (_tab.Look.Off != null && (s.Phase != TabPhase.Wait || _board.Instead != null) && (_board.Works && _board.Instead == null) is var lit && lit != _board.Lit)
+        {
+            Relight(lit);
+        }
         // Asked for (the old link is dead), the sign-in goes once there is a subscription that works.
         _asked &= s.State.Sub is V2pnTabSub.LinkGone or V2pnTabSub.Guest;
         ShowStrip(s);
@@ -157,7 +244,12 @@ public sealed class TabScene : EditionScene
             {
                 try
                 {
-                    grid.Children.Add(Block(spec));
+                    var block = Block(spec);
+                    grid.Children.Add(block);
+                    if (_kept.Remove((_page, spec.Id), out var kept))
+                    {
+                        _remind.Add((block, kept));
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -171,6 +263,11 @@ public sealed class TabScene : EditionScene
         {
             block.Update(_board.Now);
         }
+        foreach (var (block, kept) in _remind)
+        {
+            block.Kept = kept;
+        }
+        _remind.Clear();
         SizePages();
         _screen.Content = grid;
         _screen.Offset = default;
@@ -180,12 +277,17 @@ public sealed class TabScene : EditionScene
         }
     }
 
+    private readonly List<(TabBlock Block, object Kept)> _remind = [];
+
     private TabBlock Block(V2pnTabBlock spec) => spec.Kind switch
     {
+        V2pnTabKinds.Connect when spec.Look == "lever" => new TabLeverBlock(_board, spec),
         V2pnTabKinds.Connect => new TabConnectBlock(_board, spec),
         V2pnTabKinds.Servers => new TabServersBlock(_board, spec),
+        V2pnTabKinds.Map when spec.Look == "globe" => new TabGlobeBlock(_board, spec),
         V2pnTabKinds.Map => new TabMapBlock(_board, spec),
         V2pnTabKinds.Route => new TabRouteBlock(_board, spec),
+        V2pnTabKinds.Speed when spec.Look == "board-ascii" => new TabBoardBlock(_board, spec),
         V2pnTabKinds.Speed => new TabSpeedBlock(_board, spec),
         V2pnTabKinds.Stat => new TabStatBlock(_board, spec),
         V2pnTabKinds.Usage => new TabUsageBlock(_board, spec),
@@ -202,6 +304,7 @@ public sealed class TabScene : EditionScene
         V2pnTabKinds.Button => new TabTapBlock(_board, spec),
         V2pnTabKinds.Picture => new TabPictureBlock(_board, spec),
         V2pnTabKinds.Ascii => new TabAsciiBlock(_board, spec),
+        V2pnTabKinds.Qr => new TabQrBlock(_board, spec),
         _ => throw new NotSupportedException(spec.Kind),
     };
 

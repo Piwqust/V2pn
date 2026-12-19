@@ -9,7 +9,7 @@ export const MAX_BLOCKS = 16;
 export const COLUMNS = 12;
 export const MAX_ROWS = 8;
 /** A drawing made of characters at most. */
-export const MAX_ART = [120, 60];
+export const MAX_ART = [160, 100];
 
 /** A tab with its pictures at most (V2pnPartnerTrust.MaxTabZipBytes): the size V2pn asks the person about. */
 export const MAX_TAB_ZIP = 5 * 1024 * 1024;
@@ -24,19 +24,24 @@ export const ICONS = ['home', 'globe', 'chart', 'card', 'help', 'users', 'game',
 export const TONES = ['card', 'ink', 'accent', 'extra', 'none'];
 export const TAPS = ['toggle', 'best', 'cabinet', 'pay', 'support'];
 export const KINDS = {
-  connect: ['panel', 'switch', 'round', 'line'],
-  servers: ['table', 'cards', 'list'],
-  map: [], route: [],
-  speed: ['speed', 'ping', 'speed-ascii', 'ping-ascii'],
+  connect: ['panel', 'switch', 'round', 'line', 'lever'],
+  servers: ['table', 'cards', 'list', 'race'],
+  map: ['map', 'globe'], route: [],
+  speed: ['speed', 'ping', 'speed-ascii', 'ping-ascii', 'board-ascii'],
   stat: ['left', 'days', 'ping', 'down', 'time'],
-  usage: [], plan: [], tariffs: [], devices: [], modes: [], news: [], diag: [], help: [], faq: [], options: [], text: [], button: [], picture: [],
-  ascii: ['state', 'always'],
+  usage: [], plan: [], tariffs: [], devices: [], modes: [], news: [], diag: ['list', 'chain'], help: [], faq: [], options: [], text: [], button: [], picture: [],
+  ascii: ['state', 'always', 'wires', 'fly'],
+  qr: [],
 };
+const SECOND_LOOKS = ['lever', 'race', 'globe', 'chain', 'speed-ascii', 'ping-ascii', 'board-ascii'];
 
 /** What came with the second format: a tab that has any of it says "v": 2, so that an older V2pn leaves it out instead of refusing the tab. */
-export const isSecond = block => block.kind === 'ascii' || String(block.look ?? '').endsWith('-ascii') || block.art != null || block.lit != null;
+export const isSecond = block => ['ascii', 'qr'].includes(block.kind) || SECOND_LOOKS.includes(block.look) || block.art != null || block.lit != null
+  // A map and a check had no looks in the first format.
+  || (['map', 'diag'].includes(block.kind) && block.look != null);
+const SECOND_FIELDS = ['off', 'cipher'];
 /** The format <tab> has to name. */
-export const formatOf = tab => ((tab?.pages ?? []).some(p => (p.blocks ?? []).some(isSecond)) ? 2 : 1);
+export const formatOf = tab => (SECOND_FIELDS.some(f => tab?.look?.[f] != null) || (tab?.pages ?? []).some(p => (p.blocks ?? []).some(isSecond)) ? 2 : 1);
 
 const ID = /^[a-z0-9-]{1,20}$/;
 const VERSION = /^[0-9A-Za-z][0-9A-Za-z.-]{0,11}$/;
@@ -88,16 +93,15 @@ export function readTab(tab, domains, isPicture) {
   oneOf(tab.nav, NAVS, 'tab.nav');
 
   const look = object(tab.look, 'tab.look');
-  keys(look, ['colors', 'text', 'head', 'radius', 'gap', 'lines'], 'tab.look');
-  const colors = object(look.colors, 'tab.look.colors');
-  const names = ['bg', 'card', 'ink', 'accent', 'extra'];
-  keys(colors, names, 'tab.look.colors');
-  for (const name of names) if (typeof colors[name] !== 'string' || !COLOUR.test(colors[name])) fail(`tab.look.colors.${name} is not a #RRGGBB colour`);
+  keys(look, ['colors', 'off', 'text', 'head', 'radius', 'gap', 'lines', 'cipher'], 'tab.look');
+  if ((tab.v ?? 1) < 2) for (const f of SECOND_FIELDS) if (look[f] != null) fail(`tab.look.${f} is of the second format: tab.v has to be 2`);
+  readColors(look.colors, 'tab.look.colors');
+  if (look.off != null) readColors(look.off, 'tab.look.off');
   oneOf(look.text, FONTS, 'tab.look.text');
   oneOf(look.head, FONTS, 'tab.look.head');
   int(look.radius, 0, 40, 'tab.look.radius');
   int(look.gap, 0, 24, 'tab.look.gap');
-  if (look.lines != null && typeof look.lines !== 'boolean') fail('tab.look.lines is not true or false');
+  for (const f of ['lines', 'cipher']) if (look[f] != null && typeof look[f] !== 'boolean') fail(`tab.look.${f} is not true or false`);
 
   const said = object(tab.words, 'tab.words');
   const states = ['off', 'wait', 'on', 'go', 'cancel', 'stop'];
@@ -132,7 +136,13 @@ export function readTab(tab, domains, isPicture) {
     if (!words(page.name, 16, `${at}.name`)) fail(`${at}.name is empty`);
     oneOf(page.icon, ICONS, `${at}.icon`);
   });
-  return { screens: tab.pages.length, accent: colors.accent.toUpperCase() };
+  return { screens: tab.pages.length, accent: look.colors.accent.toUpperCase() };
+}
+
+function readColors(value, at) {
+  const colors = object(value, at), names = ['bg', 'card', 'ink', 'accent', 'extra'];
+  keys(colors, names, at);
+  for (const name of names) if (typeof colors[name] !== 'string' || !COLOUR.test(colors[name])) fail(`${at}.${name} is not a #RRGGBB colour`);
 }
 
 function readBlock(block, before, isPicture, format, at) {

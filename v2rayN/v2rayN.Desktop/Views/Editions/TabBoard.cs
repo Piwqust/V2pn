@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using v2rayN.Desktop.Common;
@@ -14,7 +15,13 @@ internal sealed class TabBoard(V2pnPartner partner, V2pnTab tab, ITabActions act
 
     public V2pnTab Tab { get; } = tab;
 
-    public TabPaint Paint { get; } = new(tab.Look);
+    private readonly TabPaint _on = new(tab.Look, tab.Look.Colors);
+    private readonly TabPaint _off = new(tab.Look, tab.Look.Off ?? tab.Look.Colors);
+
+    /// <summary>The light is on: the tab has the colours it has with the VPN (tab.look.off).</summary>
+    public bool Lit { get; set; } = tab.Look.Off == null;
+
+    public TabPaint Paint => Lit ? _on : _off;
 
     public ITabActions Actions { get; } = actions;
 
@@ -30,6 +37,12 @@ internal sealed class TabBoard(V2pnPartner partner, V2pnTab tab, ITabActions act
     public string? Task { get; set; }
 
     public int Tariff { get; set; }
+
+    /// <summary>The servers are racing now: who answers first is connected to.</summary>
+    public TabRace? Race { get; private set; }
+
+    /// <summary>Before the provider's chat opens: a drawing of the screen may fly off first.</summary>
+    public Action<Action>? Leaving { get; set; }
 
     /// <summary>One sample a second while the tab is up, so a screen opened later has its graph already.</summary>
     public List<double> Speeds { get; } = [.. Enumerable.Repeat(0d, Seconds)];
@@ -94,6 +107,68 @@ internal sealed class TabBoard(V2pnPartner partner, V2pnTab tab, ITabActions act
         }
     }
 
+    /// <summary>Tests the provider's best server in each country side by side and connects to the one that answers first.</summary>
+    public async void StartRace(Action changed)
+    {
+        if (Instead is { } instead)
+        {
+            Actions.Do(instead);
+            return;
+        }
+        var lanes = TabRace.Pick(Now.Servers);
+        if (Race != null || lanes.Count == 0)
+        {
+            return;
+        }
+        var race = Race = new TabRace(lanes);
+        changed();
+        try
+        {
+            await Actions.RaceAsync([.. lanes.Select(v => v.IndexId)], (id, delay) =>
+            {
+                race.Heard(id, delay);
+                changed();
+            }, id =>
+            {
+                race.First = id;
+                changed();
+            });
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("V2pn tab race", ex);
+        }
+        Race = null;
+        changed();
+    }
+
+    private readonly Dictionary<string, string?> _said = new(StringComparer.Ordinal);
+
+    /// <summary>Words that change as a cipher does, where the provider asked for it.</summary>
+    /// <param name="place">Where they stand: a tile made again in other colours goes on from the words the old one had there.</param>
+    public void Cipher(TextBlock block, string? words, string place)
+    {
+        if (Tab.Look.Cipher && !TabCipher.Knows(block) && _said.TryGetValue(place, out var was))
+        {
+            block.Text = was;
+        }
+        _said[place] = words;
+        TabCipher.Set(block, words, Tab.Look.Cipher);
+    }
+
+    /// <summary>Opens the provider's chat, after whatever leaves the screen before it.</summary>
+    public void Chat(Action open)
+    {
+        if (Leaving != null)
+        {
+            Leaving(open);
+        }
+        else
+        {
+            open();
+        }
+    }
+
     /// <summary>Never a second payment while one is open.</summary>
     public void Pay() => Actions.Do(V2pnTabRules.Payment(Now.State) ?? V2pnTabRules.Renew(Now.State) ?? V2pnTabDo.Check);
 
@@ -106,6 +181,51 @@ internal sealed class TabBoard(V2pnPartner partner, V2pnTab tab, ITabActions act
         {
             open(page.Id);
         }
+    }
+}
+
+/// <summary>A test of the servers side by side, as a race: the answers are the real ones, as they come in.</summary>
+internal sealed class TabRace(IReadOnlyList<TabServer> lanes)
+{
+    private const int Most = 10;
+
+    private readonly Dictionary<string, (int Delay, double At, double From)> _answers = new(StringComparer.Ordinal);
+    private readonly double _since = Seconds;
+
+    private static double Seconds => Environment.TickCount64 / 1000d;
+
+    public IReadOnlyList<TabServer> Lanes { get; } = lanes;
+
+    /// <summary>The one that won; null while they run.</summary>
+    public string? First { get; set; }
+
+    /// <summary>
+    /// One server of each country, the quickest known first; those that did not answer last time only where nothing else
+    /// is left. A pool is of no one country, so it races only against other pools.
+    /// </summary>
+    public static List<TabServer> Pick(IReadOnlyList<TabServer> servers)
+    {
+        static int Order(TabServer v) => v.Delay > 0 ? v.Delay : v.Delay == 0 ? 100_000 : 200_000;
+        var single = servers.Where(v => v.Pool == null || v.Code is not (null or "EU")).ToList();
+        return [.. (single.Count > 1 ? single : servers).OrderBy(Order).DistinctBy(v => v.Code ?? v.Key).Take(Most)];
+    }
+
+    /// <summary>The answer in ms; below 0 for none, 0 while it is awaited.</summary>
+    public int Answer(string indexId) => _answers.TryGetValue(indexId, out var answer) ? answer.Delay : 0;
+
+    public void Heard(string indexId, int delay) => _answers.TryAdd(indexId, (delay == 0 ? -1 : delay, Seconds, Ran(indexId)));
+
+    /// <summary>How far it has run, 0 to 1. Who has not answered yet comes ever nearer to the end and never reaches it.</summary>
+    public double Ran(string indexId)
+    {
+        if (_answers.TryGetValue(indexId, out var answer))
+        {
+            var k = Math.Clamp((Seconds - answer.At) / 0.25, 0, 1);
+            return answer.Delay > 0 ? answer.From + ((1 - answer.From) * k) : answer.From * (1 - k);
+        }
+        // Each at a pace of its own, or they would run as one.
+        var pace = 1.6 + (Math.Abs(string.GetHashCode(indexId, StringComparison.Ordinal)) % 100 / 60d);
+        return 0.9 * (1 - Math.Exp(-(Seconds - _since) / pace));
     }
 }
 
@@ -145,6 +265,17 @@ internal abstract class TabBlock : Border
     public virtual void Update(TabSnapshot s)
     {
     }
+
+    /// <summary>What the person did here (a search, an open answer), for the same tile made again in other colours.</summary>
+    public virtual object? Kept
+    {
+        get => null;
+        set { }
+    }
+
+    /// <summary>Words that change as a cipher does, where the provider asked for it.</summary>
+    protected void Cipher(TextBlock block, string? words, [CallerArgumentExpression(nameof(block))] string place = "") =>
+        Board.Cipher(block, words, $"{RuntimeHelpers.GetHashCode(Spec)} {place}");
 
     /// <summary>Sets what depends on the tile's size; called before it is measured with a new one.</summary>
     protected virtual void Fit(double width, double height)

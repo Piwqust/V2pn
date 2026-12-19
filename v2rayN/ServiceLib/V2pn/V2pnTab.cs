@@ -23,15 +23,16 @@ public static class V2pnTabKinds
     public const string Button = "button";
     public const string Picture = "picture";
     public const string Ascii = "ascii";
+    public const string Qr = "qr";
 
     /// <summary>Each kind with its looks, the usual one first; a kind without looks has none to choose.</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Looks = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
     {
-        [Connect] = ["panel", "switch", "round", "line"],
-        [Servers] = ["table", "cards", "list"],
-        [Map] = [],
+        [Connect] = ["panel", "switch", "round", "line", "lever"],
+        [Servers] = ["table", "cards", "list", "race"],
+        [Map] = ["map", "globe"],
         [Route] = [],
-        [Speed] = ["speed", "ping", "speed-ascii", "ping-ascii"],
+        [Speed] = ["speed", "ping", "speed-ascii", "ping-ascii", "board-ascii"],
         [Stat] = ["left", "days", "ping", "down", "time"],
         [Usage] = [],
         [Plan] = [],
@@ -39,18 +40,22 @@ public static class V2pnTabKinds
         [Devices] = [],
         [Modes] = [],
         [News] = [],
-        [Diag] = [],
+        [Diag] = ["list", "chain"],
         [Help] = [],
         [Faq] = [],
         [Options] = [],
         [Text] = [],
         [Button] = [],
         [Picture] = [],
-        [Ascii] = ["state", "always"],
+        [Ascii] = ["state", "always", "wires", "fly"],
+        [Qr] = [],
     };
 
+    private static readonly IReadOnlyList<string> SecondLooks = ["lever", "race", "globe", "chain", "speed-ascii", "ping-ascii", "board-ascii"];
+
     /// <summary>What came with the second format: a tab that has any of it says "v": 2, so that an older V2pn leaves it out instead of refusing the tab.</summary>
-    public static bool IsSecond(string kind, string? look) => kind == Ascii || (look?.EndsWith("-ascii", StringComparison.Ordinal) ?? false);
+    /// <param name="look">As the tab names it: a map and a check had no looks in the first format, so any look of theirs is of the second.</param>
+    public static bool IsSecond(string kind, string? look) => kind is Ascii or Qr || (look != null && (kind is Map or Diag || SecondLooks.Contains(look)));
 }
 
 /// <summary>What a tile stands on: the card, the ink, the accent, the second colour, or nothing.</summary>
@@ -105,8 +110,18 @@ public sealed record V2pnTabBlock(string Id, string Kind, string? Look, string T
 
 public sealed record V2pnTabPage(string Id, string Name, string Icon, IReadOnlyList<V2pnTabBlock> Blocks);
 
-/// <summary>The tab's colours ("#RRGGBB"), type and shape.</summary>
-public sealed record V2pnTabLook(string Bg, string Card, string Ink, string Accent, string Extra, string Text, string Head, int Radius, int Gap, bool Lines);
+/// <summary>The five colours of a tab, "#RRGGBB".</summary>
+public sealed record V2pnTabColors(string Bg, string Card, string Ink, string Accent, string Extra);
+
+/// <summary>The tab's colours, type and shape.</summary>
+public sealed record V2pnTabLook(V2pnTabColors Colors, string Text, string Head, int Radius, int Gap, bool Lines)
+{
+    /// <summary>The colours while the VPN is off: the light goes on with the connection. Null where one set serves both.</summary>
+    public V2pnTabColors? Off { get; init; }
+
+    /// <summary>The words for the connection and the address change as if a cipher were being broken.</summary>
+    public bool Cipher { get; init; }
+}
 
 /// <summary>The provider's words for the connection, e.g. "Подключено" and "Отключиться".</summary>
 public sealed record V2pnTabWords(string Off, string Wait, string On, string Go, string Cancel, string Stop);
@@ -150,8 +165,8 @@ public static class V2pnTabReader
     public const int MaxBlocks = 16;
     public const int Columns = 12;
     public const int MaxRows = 8;
-    public const int MaxArtColumns = 120;
-    public const int MaxArtRows = 60;
+    public const int MaxArtColumns = 160;
+    public const int MaxArtRows = 100;
     private const int MaxItems = 24;
 
     public static readonly IReadOnlyList<string> Navs = ["left", "top", "bottom"];
@@ -221,10 +236,11 @@ public static class V2pnTabReader
             }
 
             var look = Object(root["look"], "tab.look");
-            Keys(look, ["colors", "text", "head", "radius", "gap", "lines"], "tab.look");
-            var colors = Object(look["colors"], "tab.look.colors");
-            Keys(colors, ["bg", "card", "ink", "accent", "extra"], "tab.look.colors");
-            string Colour(string name) => V2pnColor.TryParse(Text(colors[name]))?.Hex ?? throw new Mistake($"tab.look.colors.{name} is not a #RRGGBB colour");
+            Keys(look, ["colors", "off", "text", "head", "radius", "gap", "lines", "cipher"], "tab.look");
+            foreach (var field in new[] { "off", "cipher" }.Where(f => _format < 2 && look[f] != null))
+            {
+                throw new Mistake($"tab.look.{field} is of the second format: tab.v has to be 2");
+            }
 
             var words = Object(root["words"], "tab.words");
             Keys(words, ["off", "wait", "on", "go", "cancel", "stop"], "tab.words");
@@ -232,9 +248,13 @@ public static class V2pnTabReader
 
             var tab = new V2pnTab(
                 OneOf(root["nav"], Navs, "tab.nav", "left"),
-                new V2pnTabLook(Colour("bg"), Colour("card"), Colour("ink"), Colour("accent"), Colour("extra"),
+                new V2pnTabLook(Colors(look["colors"], "tab.look.colors"),
                     OneOf(look["text"], Fonts, "tab.look.text", Fonts[0]), OneOf(look["head"], Fonts, "tab.look.head", Fonts[0]),
-                    Int(look["radius"], 0, 40, "tab.look.radius"), Int(look["gap"], 0, 24, "tab.look.gap"), Flag(look["lines"], "tab.look.lines")),
+                    Int(look["radius"], 0, 40, "tab.look.radius"), Int(look["gap"], 0, 24, "tab.look.gap"), Flag(look["lines"], "tab.look.lines"))
+                {
+                    Off = look["off"] == null ? null : Colors(look["off"], "tab.look.off"),
+                    Cipher = Flag(look["cipher"], "tab.look.cipher"),
+                },
                 new V2pnTabWords(Word("off"), Word("wait"), Word("on"), Word("go"), Word("cancel"), Word("stop")),
                 Links(root["links"]),
                 Pages(root["pages"]));
@@ -244,6 +264,14 @@ public static class V2pnTabReader
                 Version = version,
                 Key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(node.ToJsonString())))[..16],
             };
+        }
+
+        private V2pnTabColors Colors(JsonNode? node, string at)
+        {
+            var colors = Object(node, at);
+            Keys(colors, ["bg", "card", "ink", "accent", "extra"], at);
+            string Colour(string name) => V2pnColor.TryParse(Text(colors[name]))?.Hex ?? throw new Mistake($"{at}.{name} is not a #RRGGBB colour");
+            return new V2pnTabColors(Colour("bg"), Colour("card"), Colour("ink"), Colour("accent"), Colour("extra"));
         }
 
         private V2pnTabLinks Links(JsonNode? node)
@@ -331,7 +359,7 @@ public static class V2pnTabReader
                 throw new Mistake($"{at}.src \"{Clip(src ?? "")}\" is not a picture of the pack");
             }
             var look = looks.Count == 0 ? (block["look"] == null || _newer ? null : throw new Mistake($"{at}.look: {kind} has no looks")) : OneOf(block["look"], looks, $"{at}.look", looks[0]);
-            if (_format < 2 && (V2pnTabKinds.IsSecond(kind, look) || block["art"] != null || block["lit"] != null))
+            if (_format < 2 && (V2pnTabKinds.IsSecond(kind, block["look"] == null ? null : look) || block["art"] != null || block["lit"] != null))
             {
                 throw new Mistake($"{at} is of the second format: tab.v has to be 2");
             }

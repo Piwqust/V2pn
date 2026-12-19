@@ -3,7 +3,8 @@ using Avalonia.Layout;
 namespace v2rayN.Desktop.Views.EditionLooks;
 
 /// <summary>
-/// The provider's servers: a table, cards or a plain list, with a search and the filters that make sense for them.
+/// The provider's servers: a table, cards or a plain list, with a search and the filters that make sense for them; "race" is
+/// the plain list with a button that tests them side by side and shows it.
 /// A row stays the same control while its numbers change, so a ping test moves nothing under the pointer.
 /// </summary>
 internal sealed class TabServersBlock : TabBlock
@@ -52,7 +53,14 @@ internal sealed class TabServersBlock : TabBlock
         {
             top.Children.Add(title);
         }
-        if (_look != "list")
+        if (_look == "race")
+        {
+            var find = Push(L.TabRaceStart, () => Board.StartRace(ShowRace), 46, 15);
+            find.View.Margin = new Thickness(0, 0, 0, 8);
+            top.Children.Add(find.View);
+            _find = find.View;
+        }
+        if (_look is not ("list" or "race"))
         {
             _search = Search();
             var field = new Border
@@ -89,7 +97,85 @@ internal sealed class TabServersBlock : TabBlock
             _none.Margin = new Thickness(Reach, _none.Margin.Top, Reach, _none.Margin.Bottom);
             ClipToBounds = !Fill.Bare;
         }
-        Child = Column(top, null, scroll);
+        _usual = Column(top, null, scroll);
+        Child = _usual;
+    }
+
+    private readonly Control _usual;
+    private readonly Control? _find;
+
+    // ---- the race ----
+
+    private readonly Dictionary<string, (Control Row, TabLane Lane, TextBlock Name, TextBlock Says, Border Ground)> _lanes = new(StringComparer.Ordinal);
+    private TabRace? _race;
+    private StackPanel? _track;
+
+    /// <summary>The rows become lanes while the servers race, and rows again after it.</summary>
+    private void ShowRace()
+    {
+        if (Board.Race is not { } race)
+        {
+            _race = null;
+            Child = _usual;
+            return;
+        }
+        if (_race != race)
+        {
+            _race = race;
+            _lanes.Clear();
+            _track = new StackPanel();
+            foreach (var server in race.Lanes)
+            {
+                var (name, says, lane) = (Say(server.City, weight: FontWeight.Medium), Say(null, muted: true), new TabLane(Fill, race, server.IndexId));
+                says.FontFeatures = TabParts.Tabular;
+                says.HorizontalAlignment = HorizontalAlignment.Right;
+                var flag = TabParts.Flag(server.Code);
+                var row = new Grid { ColumnDefinitions = new("24,*,*"), ColumnSpacing = 12, Children = { flag, name, lane, says } };
+                foreach (var (cell, column) in new (Control, int)[] { (name, 1), (lane, 2), (says, 2) })
+                {
+                    Grid.SetColumn(cell, column);
+                }
+                var ground = new Border { Height = 44, Padding = new Thickness(Reach, 0), CornerRadius = Corner(10), Child = row };
+                _lanes[server.IndexId] = (ground, lane, name, says, ground);
+            }
+            var lanes = TabParts.Scroll(_track);
+            lanes.Margin = new Thickness(-Reach, 0);
+            Child = Column(Top(L.TabRaceTitle), null, lanes);
+        }
+        foreach (var (id, (_, lane, name, says, ground)) in _lanes)
+        {
+            var (answer, won) = (race.Answer(id), race.First == id);
+            var fill = won ? Lit : Fill;
+            Set(says, answer == 0 ? null : TabSay.Ping(answer));
+            lane.IsVisible = answer == 0;
+            (name.Foreground, says.Foreground) = (TabPaint.B(fill.Ink), TabPaint.B(answer > 0 ? fill.Ink : fill.Muted));
+            ground.Background = won ? TabPaint.B(fill.Ground) : Brushes.Transparent;
+        }
+        // Who has answered goes up, in the order of the answers.
+        var order = race.Lanes.OrderBy(v => race.Answer(v.IndexId) switch { > 0 and var ms => ms, 0 => 1_000_000, _ => 2_000_000 }).Select(v => _lanes[v.IndexId].Row).ToList();
+        if (!order.SequenceEqual(_track!.Children))
+        {
+            _track.Children.Clear();
+            _track.Children.AddRange(order);
+        }
+    }
+
+    public override object? Kept
+    {
+        get => (_filter, _search?.Text, _all);
+        set
+        {
+            if (value is (string filter, var text, bool all))
+            {
+                (_filter, _all) = (filter, all);
+                if (_search != null && text is string find)
+                {
+                    _search.Text = find;
+                }
+                PaintChips();
+                Refill();
+            }
+        }
     }
 
     /// <summary>How far the ground of a row goes past its words: on a tile into its own margin, without one into the gap between the tiles.</summary>
@@ -142,7 +228,15 @@ internal sealed class TabServersBlock : TabBlock
 
     public override void Update(TabSnapshot s)
     {
+        if (_look == "race" && (Board.Race != null || _race != null))
+        {
+            ShowRace();
+        }
         var dim = Board.Instead != null;
+        if (_find != null)
+        {
+            (_find.IsEnabled, _find.Opacity) = (!dim, dim ? 0.5 : 1);
+        }
         if (_servers != null && _dim == dim && _servers.SequenceEqual(s.Servers, SameServer.Instance))
         {
             return;
@@ -172,7 +266,7 @@ internal sealed class TabServersBlock : TabBlock
     /// <summary>All, the favourites, and the first two purposes the provider named.</summary>
     private void Chips()
     {
-        if (_look == "list")
+        if (_look is "list" or "race")
         {
             return;
         }
@@ -276,7 +370,7 @@ internal sealed class TabServersBlock : TabBlock
         {
             if (!_made.TryGetValue(server.Key, out var row))
             {
-                _made[server.Key] = row = _look switch { "cards" => new Card(this), "list" => new Plain(this), _ => new TableRow(this) };
+                _made[server.Key] = row = _look switch { "cards" => new Card(this), "list" or "race" => new Plain(this), _ => new TableRow(this) };
                 row.Columns(Widths(), _loads && !_narrow, _uses && !_narrow, _narrow);
             }
             row.Id = server.IndexId;
@@ -550,6 +644,27 @@ internal sealed class TabServersBlock : TabBlock
             (_city.Foreground, _ping.Foreground) = (TabPaint.B(f.Ink), TabPaint.B(f.Muted));
             Avalonia.Automation.AutomationProperties.SetName(_press, $"{v.City}, {TabSay.Ping(v.Delay)}");
         }
+    }
+}
+
+/// <summary>One lane of the race: an arrow that runs while the answer is awaited.</summary>
+internal sealed class TabLane(TabFill fill, TabRace race, string id) : SignControl(fill)
+{
+    private const double High = 12;
+
+    protected override int Pace => race.Answer(id) == 0 ? 60 : 0;
+
+    protected override Size MeasureOverride(Size availableSize) => new(0, High);
+
+    public override void Render(DrawingContext context)
+    {
+        Sheet.Size((int)(Bounds.Width / (High * TabSigns.Wide)), 1);
+        var at = (int)(race.Ran(id) * (Sheet.Cols - 1));
+        for (var x = 0; x <= at; x++)
+        {
+            Sheet.Put(x, 0, x == at ? '>' : '=', x > at - 4 ? SignSheet.Lamp : SignSheet.Quiet);
+        }
+        Sheet.Draw(context, new Point(0, (Bounds.Height - High) / 2), High, Tones);
     }
 }
 

@@ -419,13 +419,61 @@ internal sealed class TabDiagBlock : TabBlock
             list.Children.Add(row);
         }
         _push = Push(L.TabCheck, Run);
-        _push.View.Margin = new Thickness(0, 10, 0, 0);
-        Child = Column(Top(spec.Title), _push.View, TabParts.Scroll(list));
+        _list = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 10, 0, 0) };
+        Child = _usual = Column(Top(spec.Title), _list, TabParts.Scroll(list));
+        _list.Content = _push.View;
+        if (spec.Look == "chain")
+        {
+            Chain(spec.Title ?? L.TabChainTitle);
+        }
         Show();
+    }
+
+    private readonly Control _usual;
+    private readonly ContentControl _list;
+
+    // ---- the same checks as a chain ----
+
+    private readonly List<(TextBlock Name, TextBlock Says)> _steps = [];
+    private TabChain? _chain;
+    private Control? _whole;
+    private ContentControl? _button;
+    private TextBlock? _verdict;
+
+    private void Chain(string title)
+    {
+        _chain = new TabChain(Fill);
+        _verdict = Say(L.TabChainHint, muted: true);
+        _button = new ContentControl { VerticalAlignment = VerticalAlignment.Center };
+        var head = new Grid { ColumnDefinitions = new("Auto,*,Auto"), ColumnSpacing = 18, Margin = new Thickness(0, 0, 0, 8), Children = { Head(title, 20), _verdict, _button } };
+        Grid.SetColumn(_verdict, 1);
+        Grid.SetColumn(_button, 2);
+        var foot = new Grid { ColumnDefinitions = new("*,*,*,*,*"), Margin = new Thickness(0, 6, 0, 0) };
+        foreach (var (station, i) in L.TabChain.Select((s, i) => (s, i)))
+        {
+            var (name, says) = (Say(station.Name, weight: FontWeight.SemiBold), Say(" ", 13, muted: true));
+            name.HorizontalAlignment = says.HorizontalAlignment = HorizontalAlignment.Center;
+            var cell = new StackPanel { Children = { name, says } };
+            Grid.SetColumn(cell, i);
+            foot.Children.Add(cell);
+            _steps.Add((name, says));
+        }
+        _whole = Column(head, foot, _chain);
     }
 
     protected override void Fit(double width, double height)
     {
+        // Five things on a wire need a wide tile; in a narrow one the same checks are a list.
+        if (_whole != null)
+        {
+            var chain = width >= 620 && height >= 170;
+            if (chain != ReferenceEquals(Child, _whole))
+            {
+                (_list.Content, _button!.Content) = (null, null);
+                (chain ? _button : _list).Content = _push.View;
+                Child = chain ? _whole : _usual;
+            }
+        }
         foreach (var row in _rows)
         {
             row.Row.MinHeight = Math.Clamp(height * 0.115, 34, 58);
@@ -448,7 +496,14 @@ internal sealed class TabDiagBlock : TabBlock
             Show();
             if (helps is { } what)
             {
-                Board.Actions.Do(what);
+                if (what == V2pnTabDo.Support)
+                {
+                    Board.Chat(() => Board.Actions.Do(what));
+                }
+                else
+                {
+                    Board.Actions.Do(what);
+                }
                 return;
             }
         }
@@ -456,11 +511,10 @@ internal sealed class TabDiagBlock : TabBlock
         Show();
         try
         {
-            _failed = await Board.Actions.DiagnoseAsync(i =>
-            {
-                _passed = i + 1;
-                Show();
-            });
+            var walk = Task.CompletedTask;
+            var failed = await Board.Actions.DiagnoseAsync(i => walk = PassAsync(walk, i + 1));
+            await walk;
+            _failed = failed;
         }
         catch (Exception ex)
         {
@@ -471,6 +525,18 @@ internal sealed class TabDiagBlock : TabBlock
         {
             _running = false;
             Show();
+        }
+    }
+
+    /// <summary>The answers may come all at once; the chain shows them one after another, at the pace of its current.</summary>
+    private async Task PassAsync(Task before, int passed)
+    {
+        await before;
+        _passed = passed;
+        Show();
+        if (_chain is { IsEffectivelyVisible: true } && Common.Motion.Enabled)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(TabChain.Reaches));
         }
     }
 
@@ -493,6 +559,32 @@ internal sealed class TabDiagBlock : TabBlock
                 : Board.Now.State.Problem ? Board.Now.ProblemFix ?? L.TabCheckAgain
                 : Board.Now.State.HasSupport ? L.TabWrite : L.TabCheckAgain
             : _passed >= _rows.Count ? L.TabDiagFine : L.TabCheck;
+        if (_chain == null)
+        {
+            return;
+        }
+        _chain.Show(_passed, _failed, _running);
+        var stations = L.TabChain;
+        Cipher(_verdict!, _failed is { } broken ? stations[broken].Trouble : _running ? null : _passed >= stations.Length ? L.TabChainFine : L.TabChainHint);
+        foreach (var ((name, says), i) in _steps.Select((s, i) => (s, i)))
+        {
+            var behind = _failed is { } at && i > at;
+            name.Foreground = TabPaint.B(behind ? Fill.Muted : Fill.Ink);
+            Cipher(says, _failed == i ? stations[i].Wrong : behind ? L.TabChainLeft : i < _passed ? stations[i].Fine : _running && i == _passed ? L.TabChainNow : " ", $"says {i}");
+        }
+    }
+
+    public override object? Kept
+    {
+        get => _running ? null : (_passed, _failed);
+        set
+        {
+            if (value is (int passed, var failed))
+            {
+                (_passed, _failed) = (passed, failed as int?);
+                Show();
+            }
+        }
     }
 }
 
@@ -522,7 +614,7 @@ internal sealed class TabHelpBlock : TabBlock
         var ways = new List<Control>();
         if (s.State.HasSupport)
         {
-            ways.Add(Way("chat", L.TabChat, L.TabChatText, () => Board.Actions.Do(V2pnTabDo.Support)));
+            ways.Add(Way("chat", L.TabChat, L.TabChatText, () => Board.Chat(() => Board.Actions.Do(V2pnTabDo.Support))));
         }
         if (mail != null)
         {
@@ -599,6 +691,18 @@ internal sealed class TabFaqBlock : TabBlock
             list.Children.Add(answer);
         }
         Child = Column(Top(spec.Title), null, TabParts.Scroll(list));
+    }
+
+    public override object? Kept
+    {
+        get => _open;
+        set
+        {
+            if (value is >= 0)
+            {
+                Open((int)value);
+            }
+        }
     }
 
     private void Open(int i)
@@ -757,10 +861,10 @@ internal sealed class TabTapBlock : TabBlock
                 Board.Pay();
                 break;
             case V2pnTabTaps.Support when Board.Instead != null || Board.Now.State.Problem:
-                Board.Actions.Do(V2pnTabDo.Support);
+                Board.Chat(() => Board.Actions.Do(V2pnTabDo.Support));
                 break;
             case V2pnTabTaps.Support:
-                Board.Actions.OpenChat();
+                Board.Chat(Board.Actions.OpenChat);
                 break;
             default:
                 Board.Actions.Do(V2pnTabDo.Cabinet);

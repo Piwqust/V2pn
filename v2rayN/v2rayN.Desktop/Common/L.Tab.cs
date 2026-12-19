@@ -138,6 +138,28 @@ public static partial class L
     public static string TabDiagSub => T("The subscription works", "Подписка действует");
     public static string TabDiagNames => T("Site addresses are found", "Адреса сайтов находятся");
     public static string TabDiagSites => T("Sites open through the VPN", "Сайты открываются через VPN");
+    public static string TabLeverHint => T("Pull the handle up", "Потяните рубильник вверх");
+    public static string TabRaceStart => T("Find the fastest", "Найти самый быстрый");
+    public static string TabRaceTitle => T("Who answers first", "Кто ответит первым");
+    public static string TabNoServersIn => T("{0}, no servers", "{0}, серверов нет");
+    public static string TabQrTitle => T("Connect a phone", "Подключить телефон");
+    public static string TabQrShow => T("Show the QR code", "Показать QR-код");
+    public static string TabQrHide => T("Hide", "Спрятать");
+    public static string TabChainTitle => T("Sites do not open?", "Сайты не открываются?");
+    public static string TabChainHint => T("V2pn walks the whole way and shows where it breaks.", "V2pn пройдёт весь путь и покажет, где обрыв.");
+    public static string TabChainFine => T("All is well.", "Всё в порядке.");
+    public static string TabChainNow => T("looking", "смотрим");
+    public static string TabChainLeft => T("not reached", "не дошли");
+
+    /// <summary>The stations of the way to a site: the name, what it says when it is fine and when it is not, and the trouble in one sentence.</summary>
+    public static (string Name, string Fine, string Wrong, string Trouble)[] TabChain =>
+    [
+        (T("Internet", "Интернет"), T("is there", "есть"), T("is gone", "пропал"), T("The computer has no internet.", "На компьютере нет интернета.")),
+        (T("Subscription", "Подписка"), T("works", "действует"), T("does not work", "не действует"), T("The subscription does not work.", "Подписка не действует.")),
+        (T("Server", "Сервер"), T("answers", "отвечает"), T("is silent", "не отвечает"), T("The servers do not answer.", "Серверы не отвечают.")),
+        (T("Addresses", "Адреса сайтов"), T("are found", "находятся"), T("are not found", "не находятся"), T("Site addresses are not found.", "Адреса сайтов не находятся.")),
+        (T("Sites", "Сайты"), T("open", "открываются"), T("do not open", "не открываются"), T("Sites do not open through the VPN.", "Сайты не открываются через VPN.")),
+    ];
     public static string TabBack => T("Back", "Назад");
     public static string TabPicking => T("Looking for the fastest server", "Ищем самый быстрый сервер");
     public static string TabNoneThere => T("{0} has no such server now", "У «{0}» сейчас нет такого сервера");

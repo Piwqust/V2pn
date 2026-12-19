@@ -416,7 +416,7 @@ public static class V2pnPartnerPublisher
                     notes.Add($"{picture} is larger than {V2pnPartnerTrust.MaxMarkBytes / 1024} KB: until the tab is downloaded V2pn shows a letter in its place");
                 }
             }
-            listing = listing with { Tab = new V2pnPartnerTabInfo(tab.Pages.Count, tab.Look.Accent, mark) };
+            listing = listing with { Tab = new V2pnPartnerTabInfo(tab.Pages.Count, tab.Look.Colors.Accent, mark) };
         }
         notes.AddRange(slotNotes.Select(n => $"picture not shown: {n}"));
         notes.AddRange(pack.Notes);

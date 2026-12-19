@@ -119,7 +119,7 @@ public partial class MainWindow : ITabActions
         try
         {
             var page = _tabKept is { } before && before.Of == partner.Id ? before.Scene.Page : null;
-            var scene = new TabScene(partner, tab, this, this);
+            var scene = new TabScene(partner, tab, this, this) { Relit = FollowScene };
             if (page != null)
             {
                 scene.Open(page);
@@ -277,6 +277,11 @@ public partial class MainWindow : ITabActions
         var now = DateTimeOffset.Now;
         var servers = await TabServersNowAsync(partner);
         var server = servers.FirstOrDefault(s => s.Selected);
+        if (server != null && _mapExitIndexId == server.IndexId && _mapExit is { Latitude: { } exitLat, Longitude: { } exitLon })
+        {
+            // "My IP", asked through this very server, says where it really is.
+            server = server with { Place = new MapPlace(exitLat, exitLon, server.City, _mapExit.CountryCode?.ToUpperInvariant()) };
+        }
         var info = TabInfo(server?.IndexId);
         var (_, verdict) = V2pnConnectionVerdict.Of(Snapshot());
         var on = CurrentState() != ProtectionState.Unprotected;
@@ -345,6 +350,7 @@ public partial class MainWindow : ITabActions
                 ? new MapPlace(lat, lon, _mapDirect.City ?? _mapDirect.Country, _mapDirect.CountryCode?.ToUpperInvariant())
                 : _tabHome.Value,
             ExitIp = mine && check?.Ip.IsNotEmpty() == true ? check.Ip : null,
+            HomeIp = NonEmpty(_mapDirect?.Ip),
             Down = live.Down,
             Up = live.Up,
             Since = live.Since,
@@ -659,6 +665,69 @@ public partial class MainWindow : ITabActions
             return;
         }
         await ConnectToAsync(best);
+    }
+
+    async Task ITabActions.RaceAsync(IReadOnlyList<string> indexIds, Action<string, int> answered, Action<string> won)
+    {
+        await RunInTabAsync("race", async (partner, _) =>
+        {
+            if (_tabPicking != null || ViewModel?.ProfilesViewModel is not { } profiles)
+            {
+                return;
+            }
+            var ids = indexIds.ToHashSet(StringComparer.Ordinal);
+            using var picking = new CancellationTokenSource();
+            _tabPicking = picking;
+            PushTabNow();
+            void Heard(string id, int delay)
+            {
+                if (ids.Contains(id))
+                {
+                    answered(id, delay);
+                }
+            }
+            profiles.Pinged += Heard;
+            string? best = null;
+            try
+            {
+                var (all, models) = await PartnerServersAsync(partner);
+                best = V2pnPartnerChoice.Fastest(await MeasureAsync(partner, all.Where(c => ids.Contains(c.Id)).ToList(), models).WaitAsync(picking.Token))?.Server.Id;
+                if (best != null)
+                {
+                    // A moment to see who it was.
+                    won(best);
+                    await Task.Delay(900, picking.Token);
+                }
+            }
+            catch (OperationCanceledException) when (picking.IsCancellationRequested)
+            {
+                return;
+            }
+            finally
+            {
+                profiles.Pinged -= Heard;
+                _tabPicking = null;
+            }
+            if (best == null)
+            {
+                ShowToast(ToastKind.Warning, string.Format(L.ActionNoAnswer, partner.Name));
+                return;
+            }
+            await ConnectToAsync(best);
+        });
+    }
+
+    async Task<bool[,]?> ITabActions.QrAsync()
+    {
+        if (Editions.Look is not { Pack.Tab: not null } partner)
+        {
+            return null;
+        }
+        await ReadTabServersAsync(partner);
+        // The subscription of the server in use, else the provider's first one.
+        var mine = _tabServers.FirstOrDefault(s => s.Shown.IndexId == _config.IndexId).Model?.Subid;
+        var url = (_tabSubs.FirstOrDefault(s => s.Id == mine) ?? _tabSubs.FirstOrDefault())?.Url;
+        return V2pnSubs.IsHttpLink(url) ? await Task.Run(() => QRCodeUtils.Squares(url)) : null;
     }
 
     void ITabActions.Favorite(string indexId, bool on) => _ = RunInTabAsync("favorite", async (_, _) =>

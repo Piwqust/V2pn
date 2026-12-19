@@ -69,7 +69,7 @@ public partial class MainWindow : IEditionActions
         }
         // The partner's screens are drawn at night, a tab of its own on the ground it chose: the title bar, menus and
         // dialogs go dark or light with it.
-        RequestedThemeVariant = _scene == null ? null : _scene is TabScene { IsDark: false } ? ThemeVariant.Light : ThemeVariant.Dark;
+        FollowScene();
         RefreshSceneVisibility();
         PushSceneSnapshot();
 
@@ -89,6 +89,9 @@ public partial class MainWindow : IEditionActions
             _sceneTimer?.Stop();
         }
     }
+
+    private void FollowScene() =>
+        RequestedThemeVariant = _scene == null ? null : _scene is TabScene { IsDark: false } ? ThemeVariant.Light : ThemeVariant.Dark;
 
     /// <summary>A screen that fails to build leaves V2pn's own layout in place, not a broken window.</summary>
     private EditionScene? BuildScene(string layout, V2pnPartner partner)

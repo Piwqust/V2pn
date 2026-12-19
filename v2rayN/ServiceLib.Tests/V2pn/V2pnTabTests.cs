@@ -40,7 +40,7 @@ public class V2pnTabTests
 
         await problem.Should().BeEqualTo(string.Empty);
         await tab.Nav.Should().BeEqualTo("left");
-        await tab.Look.Accent.Should().BeEqualTo("#2F4DFF");
+        await tab.Look.Colors.Accent.Should().BeEqualTo("#2F4DFF");
         await tab.Words.Go.Should().BeEqualTo("Подключиться");
         await tab.Links.Pay.Should().BeEqualTo("https://kontur.example/pay");
         await tab.Pages[0].Blocks[0].Tone.Should().BeEqualTo(V2pnTabTones.Ink);

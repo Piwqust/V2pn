@@ -63,6 +63,9 @@ public sealed record TabSnapshot
     /// <summary>The address sites see, when V2pn has asked for it.</summary>
     public string? ExitIp { get; init; }
 
+    /// <summary>The person's own address, when they have looked it up.</summary>
+    public string? HomeIp { get; init; }
+
     public double Down { get; init; }
 
     public double Up { get; init; }
@@ -98,6 +101,12 @@ public interface ITabActions
     void Connect(string indexId);
 
     void ConnectBest();
+
+    /// <summary>Tests these servers side by side and connects to the quickest, telling each answer (ms, below 0 for none) and who won.</summary>
+    Task RaceAsync(IReadOnlyList<string> indexIds, Action<string, int> answered, Action<string> won);
+
+    /// <summary>The person's own link of this provider as a QR code, row by row; null when there is none.</summary>
+    Task<bool[,]?> QrAsync();
 
     /// <summary>The fastest server in a country ("nl") or for a purpose ("games").</summary>
     void ConnectIn(string place);

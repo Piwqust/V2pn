@@ -94,7 +94,10 @@ test('a v1 database: providers stay partners with their look and their tier-2 pa
       const index = JSON.parse(fs.readFileSync(path.join(dir, 'partner-index.json')));
       assert.deepEqual(index.partners.map(p => [p.id, p.grants.join()]), [['configra', 'edition,account'], ['orphan', 'edition']]);
       const zip = readZip(fs.readFileSync(path.join(dir, 'partner-configra.zip')));
-      assert.equal(zip.get('partner.json').toString(), fs.readFileSync(new URL('partner.json', configra), 'utf8').replace(/\r\n/g, '\n'));
+      // The first version knew no tabs: the rest of Configra's pack is as it stands in the repository.
+      const { tab, ...before } = JSON.parse(fs.readFileSync(new URL('partner.json', configra), 'utf8'));
+      assert.ok(tab);
+      assert.equal(zip.get('partner.json').toString(), `${JSON.stringify(before, null, 2)}\n`);
       assert.match(fs.readFileSync(path.join(config.publicDir, 'p', 'kestrel', 'index.html'), 'utf8'), /снят модератором/);
 
       // Restored, Kestrel goes out with its buttons and lock.

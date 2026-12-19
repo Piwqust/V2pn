@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "published": "2026-12-19T05:03:50Z",
+  "published": "2026-12-19T06:32:22Z",
   "partners": [
     {
       "id": "configra",
@@ -16,8 +16,17 @@
       "until": "2027-02-17",
       "pack": {
         "file": "partner-configra.zip",
-        "size": 31440,
-        "sha256": "7ceb031ffe2473595b65ac4690462934275c9a07f596f22f39ad876184309d35"
+        "size": 36991,
+        "sha256": "ff4fe54362eac4a656762729a033621af97a85f66e5543a285fa0b45af6d0a7e"
+      },
+      "tab": {
+        "screens": 3,
+        "accent": "#FF7A2F",
+        "mark": {
+          "file": "mark-configra.png",
+          "size": 9163,
+          "sha256": "4580dbcde9ed14927fffe0553f43dbd6089d201734d89d575b2f991b21273723"
+        }
       }
     },
     {

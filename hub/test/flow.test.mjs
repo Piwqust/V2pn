@@ -438,9 +438,12 @@ test("import-partner takes partners/configra as a live partner with Configra's l
     assert.deepEqual({ ...entry, pack: undefined }, {
       id: 'configra', name: 'Configra', domains: ['angleford.co', '*.angleford.co'], grants: ['edition', 'account'],
       until: rollingUntil(new Date().toISOString().slice(0, 10)), pack: undefined,
+      tab: { screens: 3, accent: '#FF7A2F', mark: { file: 'mark-configra.png', size: entry.tab.mark.size, sha256: entry.tab.mark.sha256 } },
     });
     const zip = readZip(fs.readFileSync(path.join(pub.dir, entry.pack.file)));
     const folder = new URL('../../partners/configra/', import.meta.url);
+    // What V2pn shows before it downloads the tab lies beside the pack.
+    assert.deepEqual(fs.readFileSync(path.join(pub.dir, entry.tab.mark.file)), fs.readFileSync(new URL('mark.png', folder)));
     // The pack is Configra's own: the same partner.json (line ends aside) and the same pictures.
     assert.equal(zip.get('partner.json').toString(), fs.readFileSync(new URL('partner.json', folder), 'utf8').replace(/\r\n/g, '\n'));
     for (const f of ['logo-dark.png', 'logo-light.png', 'mark.png']) assert.deepEqual(zip.get(f), fs.readFileSync(new URL(f, folder)));
@@ -450,8 +453,8 @@ test("import-partner takes partners/configra as a live partner with Configra's l
     assert.equal(env.hub.db.get("SELECT a.login FROM partners p JOIN accounts a ON a.id = p.account_id WHERE p.id = 'configra'").login, 'configra-team');
     assert.equal(env.hub.db.get("SELECT password FROM accounts WHERE login = 'configra-team'").password, null, 'no password until a reset');
     const configraPage = fs.readFileSync(path.join(env.config.publicDir, 'p', 'configra', 'index.html'), 'utf8');
-    assert.match(configraPage, /Configra на компьютере/);
-    assert.match(configraPage, /irm https:\/\/github\.com\/Piwqust\/V2pn\/releases\/latest\/download\/install\.ps1 \| iex/);
+    assert.match(configraPage, /v2pn:\/\/add\?partner=configra/, 'the page of a tab opens it in V2pn');
+    assert.match(configraPage, /href="\/r\/windows-x64"/);
 
     // Its provider signs in after a reset and edits it like any other; its domains stay while the link is on them.
     const password = env.hub.auth.resetPassword(env.hub.db.get("SELECT id FROM accounts WHERE login = 'configra-team'").id);

@@ -12,7 +12,13 @@ const repoFile = rel => fs.readFileSync(new URL(`../../${rel}`, import.meta.url)
 test("a partner page's install commands name GitHub's release files of the hub's repository", async () => {
   const env = await startHub({ env: { HUB_GITHUB_REPO: 'someone/V2pn-fork' } });
   try {
-    env.hub.importPartner(configraFolder);
+    // The commands are on the page of a partner without a tab of its own; the page of one with a tab has two buttons.
+    const folder = path.join(env.root, 'configra');
+    fs.cpSync(configraFolder, folder, { recursive: true });
+    const { tab, ...plain } = JSON.parse(fs.readFileSync(path.join(folder, 'partner.json'), 'utf8'));
+    assert.ok(tab);
+    fs.writeFileSync(path.join(folder, 'partner.json'), JSON.stringify(plain));
+    env.hub.importPartner(folder);
     env.hub.publish('test');
     const page = fs.readFileSync(path.join(env.config.publicDir, 'p', 'configra', 'index.html'), 'utf8');
     assert.ok(page.includes('<code>irm https://github.com/someone/V2pn-fork/releases/latest/download/install.ps1 | iex</code>'));

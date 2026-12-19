@@ -22,7 +22,7 @@ Your VPN provider can have a tab of its own in V2pn: its screens, its servers an
 
 - The button is on the provider's site, in its bot or on its page on v2pn.angleford.co. V2pn asks first: how much there is to download, how many screens, what the tab can do and what it cannot. Nothing is downloaded before you agree.
 - A tab is a description of screens, at most 5 MB with its pictures. It has no code in it, and its links lead only to the provider's own site or to Telegram.
-- V2pn's signed list says whose button it is. A button that names one provider and carries a subscription from another site is refused.
+- V2pn's signed list says whose button it is. A button that names one provider and carries a subscription from another site is refused. A subscription address without encryption (http) is pointed out before you agree.
 - Right-click the tab for its version, a newer one or deleting it. The subscription can stay: it moves to V2pn's own list. A newer version that comes while the tab is open waits for the next start, so nothing moves under your hands.
 
 ### Your plan

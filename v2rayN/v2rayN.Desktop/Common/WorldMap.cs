@@ -160,7 +160,7 @@ public static class CountryResolver
         ["singapore"] = "SG", ["сингапур"] = "SG", ["tokyo"] = "JP", ["токио"] = "JP", ["osaka"] = "JP",
         ["hong kong"] = "HK", ["гонконг"] = "HK", ["seoul"] = "KR", ["сеул"] = "KR", ["korea"] = "KR", ["корея"] = "KR",
         ["vienna"] = "AT", ["вена"] = "AT", ["zurich"] = "CH", ["цюрих"] = "CH", ["prague"] = "CZ", ["прага"] = "CZ",
-        ["moscow"] = "RU", ["москва"] = "RU", ["russia"] = "RU", ["россия"] = "RU", ["spb"] = "RU", ["петербург"] = "RU",
+        ["moscow"] = "RU", ["москва"] = "RU", ["russia"] = "RU", ["россия"] = "RU", ["российская федерация"] = "RU", ["spb"] = "RU", ["петербург"] = "RU",
         ["toronto"] = "CA", ["торонто"] = "CA", ["sydney"] = "AU", ["сидней"] = "AU", ["madrid"] = "ES", ["мадрид"] = "ES",
         ["milan"] = "IT", ["милан"] = "IT", ["rome"] = "IT", ["рим"] = "IT", ["bucharest"] = "RO", ["бухарест"] = "RO",
         ["sofia"] = "BG", ["софия"] = "BG", ["kyiv"] = "UA", ["киев"] = "UA", ["tbilisi"] = "GE", ["тбилиси"] = "GE",

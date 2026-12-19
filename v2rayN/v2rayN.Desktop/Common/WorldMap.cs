@@ -100,6 +100,14 @@ public sealed class WorldMap
         return new Point((Width / 2) + (scale * lon * Math.PI / 180), y - top);
     }
 
+    /// <summary>The longitude and latitude of a point of the map: <see cref="Project"/> the other way round.</summary>
+    public (double Lon, double Lat) Unproject(Point at)
+    {
+        var scale = Width / (2 * Math.PI);
+        var top = -scale * Math.Log(Math.Tan((Math.PI / 4) + (TopLatitude * Math.PI / 360)));
+        return ((at.X - (Width / 2)) / scale * 180 / Math.PI, ((2 * Math.Atan(Math.Exp(-(at.Y + top) / scale))) - (Math.PI / 2)) * 180 / Math.PI);
+    }
+
     /// <summary>Where a country's dot stands: a representative city for the few countries whose middle misleads.</summary>
     public Point? Anchor(string? code)
     {

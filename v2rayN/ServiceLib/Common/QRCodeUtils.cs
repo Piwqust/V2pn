@@ -50,6 +50,35 @@ public class QRCodeUtils
         return null;
     }
 
+    /// <summary>V2pn: the squares of a code, row by row, without the quiet zone round it; null for a text too long for one.</summary>
+    public static bool[,]? Squares(string? text)
+    {
+        if (text.IsNullOrEmpty())
+        {
+            return null;
+        }
+        using QRCodeGenerator generator = new();
+        try
+        {
+            using var data = generator.CreateQrCode(text, QRCodeGenerator.ECCLevel.M);
+            const int Quiet = 4;
+            var side = data.ModuleMatrix.Count - (2 * Quiet);
+            var squares = new bool[side, side];
+            for (var y = 0; y < side; y++)
+            {
+                for (var x = 0; x < side; x++)
+                {
+                    squares[y, x] = data.ModuleMatrix[y + Quiet][x + Quiet];
+                }
+            }
+            return squares;
+        }
+        catch (DataTooLongException)
+        {
+            return null;
+        }
+    }
+
     public static string? ParseBarcode(string? fileName)
     {
         if (fileName == null || !File.Exists(fileName))

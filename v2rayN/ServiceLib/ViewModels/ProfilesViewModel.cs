@@ -26,6 +26,9 @@ public partial class ProfilesViewModel : MyReactiveObject
     /// <summary>Raised when a ping run finishes or is stopped.</summary>
     public EventChannel<RxVoid> PingTestFinished { get; } = new();
 
+    /// <summary>V2pn: a server of a ping run has answered (ms) or has not (0 and below); on the window's thread.</summary>
+    public event Action<string, int>? Pinged;
+
     /// <summary>V2pn: the last ping run was stopped before it tested every server.</summary>
     public bool LastPingStopped { get; private set; }
 
@@ -343,6 +346,7 @@ public partial class ProfilesViewModel : MyReactiveObject
         if (result.Delay.IsNotEmpty() && result.Delay != ResUI.Speedtesting && _pingPending.Remove(result.IndexId))
         {
             PingDone = PingTotal - _pingPending.Count;
+            Pinged?.Invoke(result.IndexId, result.Delay.ToInt());
         }
         var favorite = FavoriteItems.FirstOrDefault(it => it.IndexId == result.IndexId);
         if (favorite != null && result.Delay.IsNotEmpty())

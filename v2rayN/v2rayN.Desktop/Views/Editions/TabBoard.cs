@@ -226,7 +226,7 @@ internal sealed class TabRace(IReadOnlyList<TabServer> lanes)
             return answer.Delay > 0 ? answer.From + ((1 - answer.From) * k) : answer.From * (1 - k);
         }
         // Each at a pace of its own, or they would run as one.
-        var pace = 1.6 + (Math.Abs(string.GetHashCode(indexId, StringComparison.Ordinal)) % 100 / 60d);
+        var pace = 1.6 + ((string.GetHashCode(indexId, StringComparison.Ordinal) & int.MaxValue) % 100 / 60d);
         return 0.9 * (1 - Math.Exp(-(Seconds - _since) / pace));
     }
 }

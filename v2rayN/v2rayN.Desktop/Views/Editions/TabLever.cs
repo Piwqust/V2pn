@@ -311,6 +311,8 @@ internal sealed class TabLever : SignControl
         if (held.Moved)
         {
             WasPulled = true;
+            // The press of this very pull comes before this; the next one, by a key too, is a press.
+            Dispatcher.UIThread.Post(() => WasPulled = false);
             if (letGo)
             {
                 Follow(_at > 0);

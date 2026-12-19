@@ -23,6 +23,7 @@ internal sealed class TabQrBlock : TabBlock
         _push = Push(L.TabQrShow, Press);
         _push.View.Margin = new Thickness(0, 12, 0, 0);
         _hide.Tick += (_, _) => Open(null);
+        _code.Away += () => Open(null);
         Child = Column(Top(spec.Title ?? L.TabQrTitle), _push.View, _code);
     }
 
@@ -41,7 +42,12 @@ internal sealed class TabQrBlock : TabBlock
     {
         try
         {
-            Open(_open ? null : await Board.Actions.QrAsync());
+            var code = _open ? null : await Board.Actions.QrAsync();
+            // The screen may be gone by the time the code is made.
+            if (code == null || TopLevel.GetTopLevel(this) != null)
+            {
+                Open(code);
+            }
         }
         catch (Exception ex)
         {
@@ -66,6 +72,7 @@ internal sealed class TabQrBlock : TabBlock
     {
         base.OnDetachedFromVisualTree(e);
         Open(null);
+        _code.Drop();
     }
 }
 
@@ -98,7 +105,27 @@ internal sealed class TabQr : SignControl
         Renew();
     }
 
-    protected override int Pace => _share > 0 && _share < 1 || (_code != null && _share < 1) ? 33 : _code == null && Active ? 420 : 0;
+    /// <summary>Nobody sees it any more: the window is minimised or in the tray.</summary>
+    public event Action? Away;
+
+    /// <summary>Nothing is left of the code, without a fade: it must not be there when the screen comes back.</summary>
+    public void Drop()
+    {
+        (_code, _last, _share) = (null, null, 0);
+        Renew();
+    }
+
+    protected override void OnUnseen()
+    {
+        if (_code != null || _last != null)
+        {
+            Away?.Invoke();
+            Drop();
+        }
+    }
+
+    // The way to the code and back from it goes on in a window nobody works in too: hiding is not for beauty.
+    protected override int Pace => (_code != null ? _share < 1 : _share > 0) ? 33 : _code == null && Active ? 420 : 0;
 
     protected override void Step()
     {

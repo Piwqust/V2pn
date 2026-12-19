@@ -145,6 +145,7 @@ public static partial class L
     public static string TabQrTitle => T("Connect a phone", "Подключить телефон");
     public static string TabQrShow => T("Show the QR code", "Показать QR-код");
     public static string TabQrHide => T("Hide", "Спрятать");
+    public static string TabQrNone => T("This subscription cannot be shown as a code", "Эту подписку нельзя показать кодом");
     public static string TabChainTitle => T("Sites do not open?", "Сайты не открываются?");
     public static string TabChainHint => T("V2pn walks the whole way and shows where it breaks.", "V2pn пройдёт весь путь и покажет, где обрыв.");
     public static string TabChainFine => T("All is well.", "Всё в порядке.");

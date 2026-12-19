@@ -169,6 +169,7 @@ public partial class MainWindow : ITabActions
     /// <summary>The tab is deleted: installed again, it starts from its first screen and reads everything anew.</summary>
     private void ForgetTab(string partnerId)
     {
+        _tabPicking?.Cancel();
         if (_tabKept?.Of == partnerId)
         {
             _tabKept = null;
@@ -503,6 +504,7 @@ public partial class MainWindow : ITabActions
         switch (what)
         {
             case V2pnTabDo.Connect:
+                _tabPicking?.Cancel();
                 if (payment?.State == V2pnTabPayment.Arrived)
                 {
                     payment.Stop();
@@ -620,7 +622,22 @@ public partial class MainWindow : ITabActions
         PushTabNow();
     }
 
-    void ITabActions.Connect(string indexId) => _ = RunInTabAsync("connect", (_, _) => ConnectToAsync(indexId));
+    void ITabActions.Connect(string indexId)
+    {
+        // A server chosen by hand is the choice, not the one a test still running would find.
+        _tabPicking?.Cancel();
+        _ = RunInTabAsync("connect", (_, _) => ConnectToAsync(indexId));
+    }
+
+    /// <summary>
+    /// Whether the person has done nothing about the connection since: a test of servers takes seconds, and what it finds
+    /// must not turn the VPN on after they turned it off, or leave the server they chose meanwhile.
+    /// </summary>
+    private Func<bool> Untouched()
+    {
+        var (asked, server) = (V2pnConnectionService.Instance.Requests, _config.IndexId);
+        return () => asked == V2pnConnectionService.Instance.Requests && server == _config.IndexId && !_quitStarted;
+    }
 
     void ITabActions.ConnectBest() => _ = RunInTabAsync("best", (partner, _) => ConnectFastestAsync(partner, _ => true));
 
@@ -641,6 +658,7 @@ public partial class MainWindow : ITabActions
             return;
         }
         using var picking = new CancellationTokenSource();
+        var untouched = Untouched();
         _tabPicking = picking;
         PushTabNow();
         string? best = null;
@@ -664,7 +682,10 @@ public partial class MainWindow : ITabActions
             ShowToast(ToastKind.Warning, string.Format(L.ActionNoAnswer, partner.Name));
             return;
         }
-        await ConnectToAsync(best);
+        if (untouched())
+        {
+            await ConnectToAsync(best);
+        }
     }
 
     async Task ITabActions.RaceAsync(IReadOnlyList<string> indexIds, Action<string, int> answered, Action<string> won)
@@ -677,6 +698,7 @@ public partial class MainWindow : ITabActions
             }
             var ids = indexIds.ToHashSet(StringComparer.Ordinal);
             using var picking = new CancellationTokenSource();
+            var untouched = Untouched();
             _tabPicking = picking;
             PushTabNow();
             void Heard(string id, int delay)
@@ -692,7 +714,7 @@ public partial class MainWindow : ITabActions
             {
                 var (all, models) = await PartnerServersAsync(partner);
                 best = V2pnPartnerChoice.Fastest(await MeasureAsync(partner, all.Where(c => ids.Contains(c.Id)).ToList(), models).WaitAsync(picking.Token))?.Server.Id;
-                if (best != null)
+                if (best != null && untouched())
                 {
                     // A moment to see who it was.
                     won(best);
@@ -713,7 +735,10 @@ public partial class MainWindow : ITabActions
                 ShowToast(ToastKind.Warning, string.Format(L.ActionNoAnswer, partner.Name));
                 return;
             }
-            await ConnectToAsync(best);
+            if (untouched())
+            {
+                await ConnectToAsync(best);
+            }
         });
     }
 
@@ -726,8 +751,20 @@ public partial class MainWindow : ITabActions
         await ReadTabServersAsync(partner);
         // The subscription of the server in use, else the provider's first one.
         var mine = _tabServers.FirstOrDefault(s => s.Shown.IndexId == _config.IndexId).Model?.Subid;
-        var url = (_tabSubs.FirstOrDefault(s => s.Id == mine) ?? _tabSubs.FirstOrDefault())?.Url;
-        return V2pnSubs.IsHttpLink(url) ? await Task.Run(() => QRCodeUtils.Squares(url)) : null;
+        var sub = _tabSubs.FirstOrDefault(s => s.Id == mine) ?? _tabSubs.FirstOrDefault();
+        // The code is the link: a provider that keeps its link from being passed on keeps it from here too.
+        var locked = await V2pnLocks.Instance.ForSubAsync(sub?.Id);
+        if (locked.Any)
+        {
+            NoticeManager.Instance.Enqueue(string.Format(ResUI.V2pnLockedSub, locked.PartnerName));
+            return null;
+        }
+        var code = V2pnSubs.IsHttpLink(sub?.Url) ? await Task.Run(() => QRCodeUtils.Squares(sub.Url)) : null;
+        if (code == null)
+        {
+            ShowToast(ToastKind.Warning, L.TabQrNone);
+        }
+        return code;
     }
 
     void ITabActions.Favorite(string indexId, bool on) => _ = RunInTabAsync("favorite", async (_, _) =>

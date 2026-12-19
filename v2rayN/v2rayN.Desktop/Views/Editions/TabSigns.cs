@@ -180,6 +180,11 @@ internal abstract class SignControl : Control, ICustomHitTest
     {
     }
 
+    /// <summary>The window was minimised or went to the tray.</summary>
+    protected virtual void OnUnseen()
+    {
+    }
+
     /// <summary>How long what moves for beauty alone goes on after the person last touched the window.</summary>
     private const double Patience = 60;
 
@@ -242,6 +247,10 @@ internal abstract class SignControl : Control, ICustomHitTest
     {
         if (e.Property == WindowBase.IsActiveProperty || e.Property == Window.WindowStateProperty || e.Property == IsVisibleProperty)
         {
+            if (_window is not { IsVisible: true, WindowState: not WindowState.Minimized })
+            {
+                OnUnseen();
+            }
             Window_Touched(sender, null);
         }
     }

@@ -274,8 +274,11 @@ internal sealed class TabGlobe : SignControl
 
     private static double Turn(double degrees) => ((((degrees + 180) % 360) + 360) % 360) - 180;
 
+    /// <summary>How far the line to the server goes: the whole way only when the VPN works.</summary>
+    private double Reach => _phase == TabPhase.On ? 1 : 0.55;
+
     protected override int Pace => _earth == null || Bounds.Width <= 0 ? 0
-        : _board.Race != null || Flying || Free || (Target != null && _way < 1) ? 33
+        : _board.Race != null || Flying || Free || (Target != null && _way < Reach) ? 33
         // Beauty alone, a slow turn or the traffic on its way, stops while the person works in another window.
         : Active ? Target != null ? 100 : 120
         : 0;
@@ -321,7 +324,7 @@ internal sealed class TabGlobe : SignControl
                 _lat += Free ? 0 : (24 - _lat) * (1 - Math.Exp(-dt * 1.2));
             }
         }
-        _way = Target == null ? 0 : Math.Min(_phase == TabPhase.On ? 1 : 0.55, _way + (dt * 1.3));
+        _way = Target == null ? 0 : Math.Min(Reach, _way + (dt * 1.3));
     }
 
     // ---- the ball ----

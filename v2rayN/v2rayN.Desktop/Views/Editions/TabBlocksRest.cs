@@ -399,13 +399,25 @@ internal sealed class TabDiagBlock : TabBlock
 {
     private readonly List<(Border Row, Border Mark, TabIcon Ok, TabIcon No, TextBlock Text)> _rows = [];
     private readonly TabPush _push;
-    private int _passed = -1;
-    private int? _failed;
-    private bool _running;
+    private Check _check;
+
+    /// <summary>One run of the checks. Colours that change with the VPN make the tile anew in the middle of it: the run goes on and shows in the new tile.</summary>
+    private sealed class Check
+    {
+        public int Passed { get; set; } = -1;
+        public int? Failed { get; set; }
+        public bool Running { get; set; }
+        public required TabDiagBlock Tile { get; set; }
+    }
+
+    private int _passed { get => _check.Passed; set => _check.Passed = value; }
+    private int? _failed { get => _check.Failed; set => _check.Failed = value; }
+    private bool _running { get => _check.Running; set => _check.Running = value; }
 
     public TabDiagBlock(TabBoard board, V2pnTabBlock spec)
         : base(board, spec)
     {
+        _check = new Check { Tile = this };
         var list = new StackPanel();
         foreach (var name in new[] { L.TabDiagInternet, L.TabDiagSub, L.TabDiagServers, L.TabDiagNames, L.TabDiagSites })
         {
@@ -509,32 +521,33 @@ internal sealed class TabDiagBlock : TabBlock
         }
         (_running, _passed, _failed) = (true, 0, null);
         Show();
+        var check = _check;
         try
         {
             var walk = Task.CompletedTask;
-            var failed = await Board.Actions.DiagnoseAsync(i => walk = PassAsync(walk, i + 1));
+            var failed = await Board.Actions.DiagnoseAsync(i => walk = PassAsync(check, walk, i + 1));
             await walk;
-            _failed = failed;
+            check.Failed = failed;
         }
         catch (Exception ex)
         {
             Logging.SaveLog("V2pn tab diagnosis", ex);
-            _passed = -1;
+            check.Passed = -1;
         }
         finally
         {
-            _running = false;
-            Show();
+            check.Running = false;
+            check.Tile.Show();
         }
     }
 
     /// <summary>The answers may come all at once; the chain shows them one after another, at the pace of its current.</summary>
-    private async Task PassAsync(Task before, int passed)
+    private static async Task PassAsync(Check check, Task before, int passed)
     {
         await before;
-        _passed = passed;
-        Show();
-        if (_chain is { IsEffectivelyVisible: true } && Common.Motion.Enabled)
+        check.Passed = passed;
+        check.Tile.Show();
+        if (check.Tile._chain is { IsEffectivelyVisible: true } && Common.Motion.Enabled)
         {
             await Task.Delay(TimeSpan.FromSeconds(TabChain.Reaches));
         }
@@ -576,12 +589,12 @@ internal sealed class TabDiagBlock : TabBlock
 
     public override object? Kept
     {
-        get => _running ? null : (_passed, _failed);
+        get => _check;
         set
         {
-            if (value is (int passed, var failed))
+            if (value is Check check)
             {
-                (_passed, _failed) = (passed, failed as int?);
+                (_check, check.Tile) = (check, this);
                 Show();
             }
         }

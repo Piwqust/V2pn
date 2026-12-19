@@ -35,7 +35,7 @@
       "required": ["look", "words", "pages"],
       "additionalProperties": false,
       "properties": {
-        "v": { "description": "The format; V2pn leaves out what a newer one has and it does not know. 2 (V2pn after 1.9.0) adds the blocks ascii and qr, the looks lever, race, speed-ascii, ping-ascii and board-ascii, any look of map and diag, and look.off and look.cipher; a tab that uses one of them has to say 2. V2pn 1.9.0 shows such a tab without the new blocks and with the usual looks.", "enum": [1, 2] },
+        "v": { "description": "The format; V2pn leaves out what a newer one has and it does not know. 2 (V2pn 1.10.0) adds the blocks ascii and qr, the looks lever, race, speed-ascii, ping-ascii and board-ascii, any look of map and diag, and look.off and look.cipher; a tab that uses one of them has to say 2. V2pn 1.9.0 shows such a tab without the new blocks and with the usual looks.", "enum": [1, 2] },
         "version": { "description": "The provider's own version, shown in the tab's menu.", "type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z.-]{0,11}$" },
         "nav": { "description": "Where the menu of the screens is.", "enum": ["left", "top", "bottom"], "default": "left" },
         "look": {

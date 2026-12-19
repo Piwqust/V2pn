@@ -77,23 +77,22 @@ internal sealed class TabServersBlock : TabBlock
         }
         if (_look == "table")
         {
-            _head = new Grid { Height = 32, Margin = new Thickness(12, 0) };
+            _head = new Grid { Height = 32 };
             top.Children.Add(_head);
         }
         var list = new StackPanel { Children = { _rows, _none, _more } };
         var scroll = TabParts.Scroll(list);
-        // The rows' own rounded ends reach 12 px past the words, as their letters line up with the title.
+        // The rows' own rounded ends reach past the words, as their letters line up with the title.
         if (_look != "cards")
         {
-            top.Margin = new Thickness(0);
-            scroll.Margin = Fill.Bare ? default : new Thickness(-12, 0);
-        }
-        if (_head != null && !Fill.Bare)
-        {
-            _head.Margin = default;
+            scroll.Margin = new Thickness(-Reach, 0);
+            ClipToBounds = !Fill.Bare;
         }
         Child = Column(top, null, scroll);
     }
+
+    /// <summary>How far the ground of a row goes past its words: on a tile into its own margin, without one into the gap between the tiles.</summary>
+    private double Reach => Fill.Bare ? Math.Min(12, Math.Floor(Paint.Gap * 0.6)) : 12;
 
     private readonly Grid? _bar;
 
@@ -393,7 +392,7 @@ internal sealed class TabServersBlock : TabBlock
             {
                 Grid.SetColumn(cell, column);
             }
-            _grid = new Grid { Margin = new Thickness(of.Fill.Bare ? 0 : 12, 0), IsHitTestVisible = false, Children = { place, ping, _loadCell, _use } };
+            _grid = new Grid { Margin = new Thickness(of.Reach, 0), IsHitTestVisible = false, Children = { place, ping, _loadCell, _use } };
             _ground = new Border { Height = 47, CornerRadius = of.Corner(10), Child = _grid };
             var press = of.Press(_ground, () => of.Board.Choose(Id), null, 10);
             _starOff = new TabIcon("star", 17, TabPaint.Mix(of.Fill.Ground, of.Fill.Ink, 0.4));
@@ -406,10 +405,10 @@ internal sealed class TabServersBlock : TabBlock
                 () => of.Board.Actions.Favorite(Id, _shown?.Favorite != true), L.TabFavorites, 16);
             _star.Width = _star.Height = 32;
             _star.HorizontalAlignment = HorizontalAlignment.Right;
-            _star.Margin = new Thickness(0, 0, of.Fill.Bare ? 0 : 12, 0);
+            _star.Margin = new Thickness(0, 0, of.Reach, 0);
             _line = of.Line();
             _line.VerticalAlignment = VerticalAlignment.Top;
-            _line.Margin = new Thickness(of.Fill.Bare ? 0 : 12, 0);
+            _line.Margin = new Thickness(of.Reach, 0);
             _line.IsHitTestVisible = false;
             Choose = press;
             View = new Panel { Children = { press, _line, _star } };
@@ -530,11 +529,11 @@ internal sealed class TabServersBlock : TabBlock
             _ping = of.Say(null, muted: true);
             _ping.FontFeatures = TabParts.Tabular;
             DockPanel.SetDock(_ping, Dock.Right);
-            _ground = new Border { Height = 48, Padding = new Thickness(of.Fill.Bare ? 0 : 12, 0), CornerRadius = of.Corner(10), Child = new DockPanel { Children = { _flag, _ping, _city } } };
+            _ground = new Border { Height = 48, Padding = new Thickness(of.Reach, 0), CornerRadius = of.Corner(10), Child = new DockPanel { Children = { _flag, _ping, _city } } };
             _press = of.Press(_ground, () => of.Board.Choose(Id), null, 10);
             _line = of.Line();
             _line.VerticalAlignment = VerticalAlignment.Top;
-            _line.Margin = new Thickness(of.Fill.Bare ? 0 : 12, 0);
+            _line.Margin = new Thickness(of.Reach, 0);
             View = new Panel { Children = { _press, _line } };
         }
 

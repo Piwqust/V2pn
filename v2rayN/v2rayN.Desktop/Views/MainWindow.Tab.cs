@@ -703,6 +703,12 @@ public partial class MainWindow : ITabActions
         ExternalLink.Mail(address);
     });
 
+    void ITabActions.OpenChat() => _ = RunInTabAsync("chat", async (partner, tab) =>
+    {
+        var server = (await TabServersNowAsync(partner)).FirstOrDefault(s => s.Selected);
+        OpenPartnerLink(partner, SupportLink(partner, tab, TabInfo(server?.IndexId)));
+    });
+
     async Task<int?> ITabActions.DiagnoseAsync(Action<int> passed)
     {
         if (Editions.Look is not { Pack.Tab: not null } partner)

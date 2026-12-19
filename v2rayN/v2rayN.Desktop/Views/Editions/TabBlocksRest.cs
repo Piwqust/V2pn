@@ -756,8 +756,11 @@ internal sealed class TabTapBlock : TabBlock
             case V2pnTabTaps.Pay:
                 Board.Pay();
                 break;
-            case V2pnTabTaps.Support:
+            case V2pnTabTaps.Support when Board.Instead != null || Board.Now.State.Problem:
                 Board.Actions.Do(V2pnTabDo.Support);
+                break;
+            case V2pnTabTaps.Support:
+                Board.Actions.OpenChat();
                 break;
             default:
                 Board.Actions.Do(V2pnTabDo.Cabinet);
@@ -765,7 +768,7 @@ internal sealed class TabTapBlock : TabBlock
         }
     }
 
-    protected override void Fit(double width, double height) => _text.FontSize = Math.Clamp(width * 0.07, 18, 28);
+    protected override void Fit(double width, double height) => _text.FontSize = Math.Clamp(Math.Min(width * 0.07, height * 0.3), 18, 28);
 
     public override void Update(TabSnapshot s)
     {

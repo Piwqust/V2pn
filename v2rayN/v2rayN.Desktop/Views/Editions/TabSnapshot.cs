@@ -108,6 +108,9 @@ public interface ITabActions
 
     void Mail(string address);
 
+    /// <summary>The provider's chat and nothing else: for a tile in the provider's own words, where nobody asked to report a fault.</summary>
+    void OpenChat();
+
     /// <summary>Goes through the checks (the computer's internet, the subscription, the servers, names, sites), telling each as it passes; the number of the one that failed, or null.</summary>
     Task<int?> DiagnoseAsync(Action<int> passed);
 

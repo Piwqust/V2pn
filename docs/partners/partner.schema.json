@@ -35,7 +35,7 @@
       "required": ["look", "words", "pages"],
       "additionalProperties": false,
       "properties": {
-        "v": { "description": "The format; V2pn leaves out what a newer one has and it does not know.", "const": 1 },
+        "v": { "description": "The format; V2pn leaves out what a newer one has and it does not know. 2 (V2pn after 1.9.0) adds the block ascii and the looks speed-ascii and ping-ascii; a tab that uses them has to say 2.", "enum": [1, 2] },
         "version": { "description": "The provider's own version, shown in the tab's menu.", "type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z.-]{0,11}$" },
         "nav": { "description": "Where the menu of the screens is.", "enum": ["left", "top", "bottom"], "default": "left" },
         "look": {
@@ -288,8 +288,8 @@
       "additionalProperties": false,
       "properties": {
         "id": { "description": "Its own on the screen.", "type": "string", "pattern": "^[a-z0-9-]{1,20}$" },
-        "kind": { "enum": ["connect", "servers", "map", "route", "speed", "stat", "usage", "plan", "tariffs", "devices", "modes", "news", "diag", "help", "faq", "options", "text", "button", "picture"] },
-        "look": { "description": "connect: panel, switch, round, line; servers: table, cards, list; speed: speed, ping; stat: left, days, ping, down, time. The others have none.", "type": "string" },
+        "kind": { "enum": ["connect", "servers", "map", "route", "speed", "stat", "usage", "plan", "tariffs", "devices", "modes", "news", "diag", "help", "faq", "options", "text", "button", "picture", "ascii"] },
+        "look": { "description": "connect: panel, switch, round, line; servers: table, cards, list; speed: speed, ping, speed-ascii, ping-ascii; stat: left, days, ping, down, time; ascii: state (its lamps light up with the VPN), always. The others have none.", "type": "string" },
         "tone": { "enum": ["card", "ink", "accent", "extra", "none"], "default": "card" },
         "w": { "description": "Columns of twelve.", "type": "integer", "minimum": 2, "maximum": 12 },
         "h": { "type": "integer", "minimum": 1, "maximum": 8 },
@@ -299,7 +299,9 @@
         "button": { "type": "string", "maxLength": 24 },
         "note": { "type": "string", "maxLength": 40 },
         "tap": { "description": "What its button does.", "enum": ["toggle", "best", "cabinet", "pay", "support"], "default": "cabinet" },
-        "src": { "description": "A picture of the pack, by its name in assets.", "type": "string" }
+        "src": { "description": "A picture of the pack, by its name in assets.", "type": "string" },
+        "art": { "description": "ascii: the drawing, lines of printable ASCII characters, at most 120 in a line and 60 lines. V2pn sets it in Geist Mono and fits it into the tile.", "type": "string", "maxLength": 7320 },
+        "lit": { "description": "ascii: its lamps, the same lines with 1 under a character that takes the accent colour, 0 or a space under the others.", "type": "string", "maxLength": 7320 }
       }
     },
     "colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },

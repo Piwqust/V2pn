@@ -2,6 +2,20 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## Unreleased
+
+### Providers' tabs
+
+- A provider's tab may have drawings made of ordinary characters (ASCII art), as sharp in a small window as in a large one. Their coloured places light up when the VPN comes on. The graphs of speed and ping have the same look. A provider makes such a drawing from a picture of its own in the editor.
+- A provider's long list of numbered servers ("AUTO · 1/54", "AUTO · 2/54" and so on) is one row, with how many of them answer. V2pn picks the one that answers fastest.
+- In a small window the screens' menu no longer pushes its last screen out.
+- A tab of a provider that says nothing about your plan's end or traffic no longer says there is some left.
+- A provider's button to its bot opens the bot and leaves your clipboard alone.
+
+### Also
+
+- Russia is called "Россия" in Russian, as the other countries are named.
+
 ## 1.9.0
 
 Your VPN provider can have a tab of its own in V2pn: its screens, its servers and your plan with it, installed by one button on its site. V2pn's own tab stays exactly as it was.

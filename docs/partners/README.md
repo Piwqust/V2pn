@@ -164,6 +164,7 @@ You make it yourself, without code: press «Собрать вкладку» (bui
 
 Good to know: up to 6 screens with up to 16 blocks each, up to 8 pictures with the logos, 5 MB for the whole tab. Links lead only to your subscription's domain (and its subdomains) or to Telegram. Give a payment link and a reserve address: when the term is over the VPN does not work, and your site may not open.
 
+- **ASCII drawings.** The block "ASCII-рисунок" draws a picture with ordinary characters: type it, or make it from a picture of your own in the editor. Its coloured places light up when the VPN is on. The graphs of speed and ping have an ASCII look too. It takes a V2pn newer than 1.9.0: in 1.9.0 the tab opens without the drawings and with the ordinary graph.
 - **Installation.** The tab is installed separately, by the same button. The page `/p/<id>/` shows two steps: download V2pn, open the tab. V2pn checks the provider against its signed list, says how much will be downloaded, how many screens there are, what the tab can and cannot do, and downloads it only after the person agrees.
 - **No subscription.** The button works without `#sub=` too: the tab is installed empty, and the person signs in or pastes a link in it.
 - **Someone else's subscription.** If the subscription is not on your domains, V2pn does not install the tab under your name.

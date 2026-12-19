@@ -28,9 +28,25 @@ function wordAt(text, word) {
   return -1;
 }
 
-/** The servers of a subscription by their names, as V2pn shows them: [{id, city, country, code, at, ms}]; a sample when there are none. */
+// A pool: "AUTO · 1/54" … "54/54" is one row in V2pn (TabServerList.cs). The hub sends one name of each.
+const POOL = /^(.+?)\s*[·•|]\s*\d{1,3}\s*\/\s*(\d{1,3})\s*$/;
+
+/** The names with a pool as one: [{raw, pool}], pool is how many servers it has or 0. */
+function rows(names) {
+  const seen = new Set(), list = [];
+  for (const name of names) {
+    const [, base, total] = POOL.exec(name) ?? [];
+    const pool = Number(total) >= 3 ? Number(total) : 0;
+    if (pool && seen.has(`${pool} ${base}`)) continue;
+    seen.add(`${pool} ${base}`);
+    list.push({ raw: pool ? base : name, pool });
+  }
+  return list;
+}
+
+/** The servers of a subscription by their names, as V2pn shows them: [{id, city, country, code, at, ms, pool}]; a sample when there are none. */
 export function serversOf(names, world) {
-  const list = (names?.length ? names : SAMPLE).slice(0, 40).map((raw, i) => {
+  const list = rows(names?.length ? names : SAMPLE).slice(0, 40).map(({ raw, pool }, i) => {
     const text = raw.toLowerCase();
     const flag = FLAG.exec(raw)?.[0];
     const cities = world.cities.filter((c) => c[4].some((alias) => wordAt(text, alias) >= 0));
@@ -48,14 +64,14 @@ export function serversOf(names, world) {
       }
     }
     const shown = city ? city[3] : land?.ru ?? own;
-    return { id: `s${i}`, city: shown, country: city ? land?.ru ?? null : land && rest && rest !== own ? rest : null, own: rest || own, code: land ? code : null, at: city ? [city[1], city[2]] : land?.at ?? null };
+    return { pool, id: `s${i}`, city: shown, country: city ? land?.ru ?? null : land && rest && rest !== own ? rest : null, own: rest || own, code: land ? code : null, at: city ? [city[1], city[2]] : land?.at ?? null };
   });
   const seen = new Map();
   for (const s of list) seen.set(`${s.city}/${s.country}`, (seen.get(`${s.city}/${s.country}`) ?? 0) + 1);
   // The farther, the longer: made up, the same on every visit.
   const home = HOME(world);
   return list.map((s, i) => ({
-    ...s, country: seen.get(`${s.city}/${s.country}`) > 1 && s.own !== s.city ? s.own : s.country,
+    ...s, country: [seen.get(`${s.city}/${s.country}`) > 1 && s.own !== s.city ? s.own : s.country === s.city ? null : s.country, s.pool ? `${s.pool} ${many(s.pool, 'сервер', 'сервера', 'серверов')}` : null].filter(Boolean).join(', ') || null,
     ms: Math.round(16 + (s.at ? Math.hypot(s.at[0] - home[0], s.at[1] - home[1]) / 6 : 40) + ((i * 37) % 11)),
   }));
 }

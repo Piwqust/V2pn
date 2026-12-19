@@ -229,4 +229,7 @@ test('a provider\'s servers by their names: the flag, the city, the country in w
   assert.deepEqual(list.map((s) => [s.city, s.code]), [['Франкфурт', 'DE'], ['Нидерланды', 'NL'], ['Хельсинки', 'FI'], ['Нидерланды', 'NL'], ['VLESS WS', null], ['США', 'US'], ['Быстрый', null]]);
   assert.ok(list[0].at && !list[4].at);
   assert.ok(serversOf(null, world).length >= 6);
+  // A pool is one row, whether the hub sent one name of it or all.
+  const pools = serversOf([1, 2, 3, 4].map((n) => `🌍 Авто · ${n}/54`).concat('Резерв · 1/3', 'Пара · 1/2', 'Пара · 2/2', '🇩🇪 Germany - Hysteria 1/GBIT'), world);
+  assert.deepEqual(pools.map((s) => [s.city, s.country, s.pool]), [['Авто', '54 сервера', 54], ['Резерв', '3 сервера', 3], ['Пара · 1/2', null, 0], ['Пара · 2/2', null, 0], ['Германия', 'Hysteria 1/GBIT', 0]]);
 });

@@ -212,7 +212,7 @@ function servers(c) {
     const rows = shown.map((v, i) => {
       const line = i > 0 && !on(v) && !on(shown[i - 1]) ? ' ln' : '';
       if (look === 'list') return `<button type="button" class="pv-row plain${on(v)}${line}" data-do="server:${v.id}">${flag(v.code)}<span class="nm">${esc(v.city)}</span><span class="m tn">${v.ms} мс</span></button>`;
-      return `<div class="pv-row${on(v)}${line}"><button type="button" class="hit" data-do="server:${v.id}" aria-label="${esc(v.city)}, ${v.ms} мс"></button><span class="pl">${flag(v.code)}<b>${esc(v.city)}</b>${narrow || !v.country || v.country === v.city ? '' : `<span class="m">${esc(v.country)}</span>`}</span><span class="pv-ms">${ms(v)}</span><button type="button" class="pv-star${s.fav.has(v.id) ? ' on' : ''}" data-do="fav:${v.id}" aria-label="В избранное">${icon('star', 17)}</button></div>`;
+      return `<div class="pv-row${on(v)}${line}"><button type="button" class="hit" data-do="server:${v.id}" aria-label="${esc(v.city)}, ${v.ms} мс"></button><span class="pl">${flag(v.code)}<b>${esc(v.city)}</b>${narrow || !v.country || v.country === v.city ? '' : `<span class="m">${esc(v.country)}</span>`}</span><span class="pv-ms">${ms(v)}</span>${v.pool ? '' : `<button type="button" class="pv-star${s.fav.has(v.id) ? ' on' : ''}" data-do="fav:${v.id}" aria-label="В избранное">${icon('star', 17)}</button>`}</div>`;
     }).join('');
     const head = look === 'table' ? '<div class="pv-th m"><span>Сервер</span><span>Отклик</span></div>' : '';
     return `<div class="pv-col" style="padding:${c.pad}px">${top(c)}${tools}${narrow ? head.replace('pv-th', 'pv-th narrow') : head}<div class="pv-body scroll pv-rows${c.f.bare ? ' bare' : ''}${narrow ? ' narrow' : ''}${dim}">${rows || none}</div></div>`;

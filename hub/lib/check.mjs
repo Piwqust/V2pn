@@ -14,6 +14,27 @@ export function plural(n, one, few, many) {
 
 const MAX_NAMES = 40;
 
+/**
+ * The servers' names for the tab editor, one for a pool: "AUTO · 1/54" … "54/54" is one row in V2pn (TabServerList.cs),
+ * and fifty-four of them would leave no room for the countries after them.
+ */
+export function editorNames(servers) {
+  const pools = new Set();
+  const names = [];
+  for (const { name, protocol } of servers) {
+    if (!name || !SUPPORTED.has(protocol)) continue;
+    const pool = /^(.+?)\s*[·•|]\s*\d{1,3}\s*\/\s*(\d{1,3})\s*$/.exec(name);
+    if (pool && Number(pool[2]) >= 3) {
+      const key = `${pool[2]} ${pool[1]}`;
+      if (pools.has(key)) continue;
+      pools.add(key);
+    }
+    names.push(name);
+    if (names.length === MAX_NAMES) break;
+  }
+  return names;
+}
+
 const seconds = ms => `${(ms / 1000).toFixed(1).replace('.', ',')} с`;
 
 function gb(bytes) {
@@ -73,8 +94,7 @@ export async function checkSubscription(url, { userAgent, net = {}, tcp = true }
   result.headers = headers;
   const summary = summarize(body.servers);
   // The names are for the tab editor, which shows the provider's own servers beside the blocks.
-  const names = body.servers.filter(s => s.name && SUPPORTED.has(s.protocol)).slice(0, MAX_NAMES).map(s => s.name);
-  result.servers = { format: body.format, ...summary, names };
+  result.servers = { format: body.format, ...summary, names: editorNames(body.servers) };
 
   if (summary.total === 0) {
     add('servers', 'fail', 'Серверов не нашлось', 'В ответе нет ссылок на серверы, конфига Xray, sing-box или Clash. Проверьте, что ссылка отдаёт подписку, а не страницу.', { format: body.format });

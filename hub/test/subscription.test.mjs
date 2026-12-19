@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkSubscription, plural } from '../lib/check.mjs';
+import { checkSubscription, editorNames, plural } from '../lib/check.mjs';
 import { decodeText, parseBody, parseUserInfo, readHeaders, summarize } from '../lib/subscription.mjs';
 import { fixture, serve, testNet } from './helpers.mjs';
 
@@ -60,6 +60,14 @@ test('Clash reads quoted flow fields and bounds work on long malformed lines', (
   }
   const plain = "proxies:\n  - {name: Bob's VPN, type: vless, server: sample.test, port: 443}";
   assert.deepEqual(parseBody(Buffer.from(plain)).servers, [{ protocol: 'vless', host: 'sample.test', port: 443, name: "Bob's VPN" }]);
+});
+
+test('a numbered pool goes to the tab editor as one name, and leaves room for the countries', () => {
+  const server = name => ({ protocol: 'vless', name });
+  const pool = Array.from({ length: 54 }, (_, i) => server(`AUTO · ${i + 1}/54`));
+  const rest = ['Пара · 1/2', 'Пара · 2/2', 'Germany - Hysteria 1/GBIT', 'Турция'];
+  assert.deepEqual(editorNames([...pool, ...rest.map(server), { protocol: 'nope', name: 'x' }, { protocol: 'vless' }]), ['AUTO · 1/54', ...rest]);
+  assert.equal(editorNames(Array.from({ length: 99 }, (_, i) => server(`s${i}`))).length, 40);
 });
 
 test('unrecognized protocol names never resolve to inherited object properties', () => {

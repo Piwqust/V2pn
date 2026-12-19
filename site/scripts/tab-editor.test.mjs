@@ -13,6 +13,7 @@ import { acrossOf, boxes, place } from '../src/app/tab/layout.js';
 import { PAGE_ICONS, Steps, addPage, cell, complete, fromTemplate, newBlock, readRows, review, setLook, shift, sized, tidy, weight, writeRows } from '../src/app/tab/model.js';
 import { contrast, paintOf } from '../src/app/tab/paint.js';
 import { CASES, instead, notice, serversOf, stateOf } from '../src/app/tab/sample.js';
+import { Saver } from '../src/app/tab/saver.js';
 import { TEMPLATES } from '../src/app/tab/templates.js';
 
 const site = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -49,6 +50,74 @@ test('every template is a tab V2pn takes, in the provider\'s own colours and wit
     for (const page of tab.pages) for (const b of page.blocks) { const [w, h] = leastOf(b); assert.ok(b.w >= w && b.h >= h, `${t.id}/${page.id}/${b.id} ${lookOf(b)}`); }
   });
   assert.deepEqual(fromTemplate(TEMPLATES[0].tab, {}).links, {});
+});
+
+const pause = (ms) => new Promise((go) => { setTimeout(go, ms); });
+
+/** A hub with one tab and a page that types into it: every request takes <ms> and needs the revision the hub has. */
+function desk({ ms = 20, delay = 5 } = {}) {
+  const hub = { rev: 0, draft: null, published: null }, page = { rev: 0, text: '', clashes: 0 };
+  const ask = async (rev, act) => {
+    await pause(ms);
+    if (rev !== hub.rev) throw Object.assign(new Error('conflict'), { code: 'conflict' });
+    act();
+    return { rev: ++hub.rev };
+  };
+  const saver = new Saver({
+    delay, retry: 10,
+    send: async () => { const { text } = page; page.rev = (await ask(page.rev, () => { hub.draft = text; })).rev; },
+    failed: (e) => { if (e.code === 'conflict') page.clashes++; return e.code === 'conflict'; },
+  });
+  const type = (text) => { page.text = text; saver.later(); };
+  const publish = async () => {
+    assert.ok(await saver.now());
+    await saver.alone(async () => { page.rev = (await ask(page.rev, () => { hub.published = hub.draft; hub.draft = null; })).rev; });
+  };
+  return { hub, page, saver, type, publish };
+}
+
+test('what is typed while the tab is being published is saved after it, without a conflict with itself', async () => {
+  for (const ms of [5, 60]) {
+    const { hub, page, saver, type, publish } = desk({ ms });
+    type('one');
+    const out = publish();
+    await pause(ms * 1.5);
+    type('two');
+    await out;
+    assert.equal(hub.published, 'one');
+    await pause(ms * 2 + 60);
+    assert.deepEqual([hub.draft, page.clashes, saver.dirty, saver.stuck], ['two', 0, false, false], `answers in ${ms} ms`);
+  }
+});
+
+test('a press of "publish" while a save is under way and another one waits sends the newest text', async () => {
+  const { hub, page, type, publish } = desk({ ms: 40 });
+  type('one');
+  await pause(15);
+  type('two');
+  await pause(10);
+  await publish();
+  assert.deepEqual([hub.published, hub.draft, page.clashes], ['two', null, 0]);
+});
+
+test('a save that failed is tried again; a conflict stops until the person decides; going back leaves nothing to send', async () => {
+  const { hub, saver, type } = desk({ ms: 1 });
+  const { send } = saver;
+  let down = 2;
+  saver.send = () => (down-- > 0 ? Promise.reject(new Error('offline')) : send());
+  type('kept');
+  assert.equal(await saver.now(), false);
+  assert.ok(saver.dirty && !saver.stuck);
+  await pause(80);
+  assert.deepEqual([hub.draft, saver.dirty], ['kept', false]);
+  hub.rev = 9;
+  type('mine');
+  assert.equal(await saver.now(), false);
+  assert.ok(saver.dirty && saver.stuck);
+  saver.clean();
+  saver.stuck = false;
+  await pause(30);
+  assert.deepEqual([hub.draft, await saver.now()], ['kept', true]);
 });
 
 test('text reads on every ground, whatever five colours are picked', () => {

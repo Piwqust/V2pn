@@ -13,6 +13,7 @@ import { mix, paintOf } from './paint.js';
 import { nameFor, prepare } from './pictures.js';
 import { Player, isDark, makeMoment } from './player.js';
 import { CASES, instead, renew } from './sample.js';
+import { Saver } from './saver.js';
 import { TEMPLATES } from './templates.js';
 
 const ROOT = '/';
@@ -47,7 +48,7 @@ function change(edit, { key = null, panel = true, slide = false } = {}) {
   S.steps.mark(snapshot(), key);
   edit();
   if (slide) S.player.slides = true;
-  saver.later();
+  changed();
   draw({ panel });
 }
 
@@ -55,7 +56,7 @@ function restore(text) {
   if (!text) return;
   Object.assign(S, JSON.parse(text));
   S.player.slides = true;
-  saver.later();
+  changed();
   draw();
 }
 
@@ -301,48 +302,31 @@ function go(p) {
 
 // ---------------------------------------------------------------- saving, publishing
 
-const saver = {
-  timer: 0, busy: null, dirty: false, stuck: false,
-  later() {
-    if (S.readonly) return;
-    this.dirty = true;
-    S.info.draft ??= {};
-    say('Сохраняем…');
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.now(), 700);
+const saver = new Saver({
+  async send() {
+    const res = await api.put('/api/partner/tab', { rev: S.info.rev, ...tidy(S) });
+    S.info.rev = res.rev;
+    say(saver.dirty ? 'Сохраняем…' : 'Черновик сохранён');
   },
-  /** Sends the draft; one request at a time, the last state wins. Resolves to whether everything is on the hub. */
-  async now() {
-    clearTimeout(this.timer);
-    if (this.busy) { await this.busy; }
-    if (!this.dirty || this.stuck) return !this.dirty;
-    this.dirty = false;
-    this.busy = (async () => {
-      try {
-        const res = await api.put('/api/partner/tab', { rev: S.info.rev, ...tidy(S) });
-        S.info.rev = res.rev;
-        say(this.dirty ? 'Сохраняем…' : 'Черновик сохранён');
-        return true;
-      } catch (e) {
-        this.dirty = true;
-        if (e.code === 'conflict') { this.stuck = true; void conflict(e.detail?.rev); return false; }
-        if (e.code === 'unauthorized') {
-          say('Вход закончился', true);
-          this.stuck = true;
-          toast('Вход закончился. Войдите снова, правки сохранятся.');
-          setTimeout(() => { this.dirty = !keep(); toSignIn(ROOT); }, 2500);
-          return false;
-        }
-        say(e.code === 'offline' || e.code === 'timeout' || e.code === 'unavailable' ? 'Нет связи, сохраним позже' : e.message, true);
-        this.timer = setTimeout(() => this.now(), 5000);
-        return false;
-      }
-    })();
-    const ok = await this.busy;
-    this.busy = null;
-    return ok;
+  failed(e) {
+    if (e.code === 'conflict') { void conflict(e.detail?.rev); return true; }
+    if (e.code === 'unauthorized') {
+      say('Вход закончился', true);
+      toast('Вход закончился. Войдите снова, правки сохранятся.');
+      setTimeout(() => { saver.dirty = !keep(); toSignIn(ROOT); }, 2500);
+      return true;
+    }
+    say(e.code === 'offline' || e.code === 'timeout' || e.code === 'unavailable' ? 'Нет связи, сохраним позже' : e.message, true);
+    return false;
   },
-};
+});
+/** The tab on the page is no longer the one on the hub. */
+function changed() {
+  if (S.readonly) return;
+  S.info.draft ??= {};
+  say('Сохраняем…');
+  saver.later();
+}
 function keep() {
   try { sessionStorage.setItem(KEPT, JSON.stringify({ id: S.info.partner.id, rev: S.info.rev, ...tidy(S) })); return true; } catch { return false; }
 }
@@ -380,11 +364,17 @@ function drawTop() {
   $('[data-more="remove"]').disabled = !live;
 }
 
+/** The hub's answer to a request that moved the revision. What was typed while it was on its way is a new draft, saved after it. */
 function took(answer, message) {
   S.info = answer;
   for (const p of answer.pictures) S.sizes.set(p.sha256, p.size);
-  Object.assign(saver, { dirty: false, stuck: false });
-  say(message);
+  saver.stuck = false;
+  if (saver.dirty) changed(); else say(message);
+}
+/** The tab was changed in another window while this one asked for something. */
+function elsewhere(e) {
+  saver.stuck = true;
+  void conflict(e.detail?.rev);
 }
 
 async function publish() {
@@ -397,11 +387,13 @@ async function publish() {
   await busy($('#te-publish'), async () => {
     if (!(await saver.now())) { if (!saver.stuck) toast('Черновик ещё не сохранился. Проверьте связь и нажмите снова.'); return; }
     try {
-      const res = await api.post('/api/partner/tab/publish', { rev: S.info.rev }, { timeout: 45000 });
-      took(res, 'Опубликовано');
-      published(res);
+      published(await saver.alone(async () => {
+        const res = await api.post('/api/partner/tab/publish', { rev: S.info.rev }, { timeout: 45000 });
+        took(res, 'Опубликовано');
+        return res;
+      }));
     } catch (e) {
-      if (e.code === 'conflict') { void conflict(e.detail?.rev); return; }
+      if (e.code === 'conflict') { elsewhere(e); return; }
       const first = e.detail?.problems?.[0];
       if (first && first.field !== 'tab') go(first);
       toast(e.message);
@@ -436,13 +428,19 @@ async function more(what) {
   if (!(await confirmStep(ask))) return;
   await saver.now();
   try {
-    const res = await api.post(`/api/partner/tab/${what}`, { rev: S.info.rev });
-    took(res, what === 'revert' ? 'Как опубликовано' : 'Вкладка снята');
+    const res = await saver.alone(async () => {
+      const answer = await api.post(`/api/partner/tab/${what}`, { rev: S.info.rev });
+      // Going back drops every change, the ones made meanwhile too.
+      if (what === 'revert') saver.clean();
+      took(answer, what === 'revert' ? 'Как опубликовано' : 'Вкладка снята');
+      return answer;
+    });
+    if (saver.dirty) { draw(); return; }
     S.steps = new Steps();
     const now = res.draft ?? res.published;
     if (now) take(now); else showStart(false);
   } catch (e) {
-    if (e.code === 'conflict') void conflict(e.detail?.rev); else toast(e.message);
+    if (e.code === 'conflict') elsewhere(e); else toast(e.message);
   }
 }
 
@@ -559,7 +557,7 @@ function wirePointer() {
     if (!drag) return;
     const { on } = drag;
     drag = null;
-    if (on) { saver.later(); draw(); }
+    if (on) { changed(); draw(); }
   };
   for (const el of [host, grip]) { el.addEventListener('pointermove', move); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); }
   S.player.screen.addEventListener('scroll', placeGrip, { passive: true });
@@ -745,7 +743,7 @@ function take(now, { picked = false } = {}) {
   $('#te-cards').innerHTML = '';
   $('#te-cards').was = null;
   fitWindow();
-  if (picked) saver.later();
+  if (picked) changed();
   draw();
 }
 

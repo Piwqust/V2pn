@@ -10,11 +10,12 @@ Serves at http://127.0.0.1:<port>/:
                    hide-url: 1). --tls-server adds "🇺🇸 Нью-Йорк (TLS)", a VLESS link with TLS to us.kestrel.example
                    that does not answer: its generated config shows the partner's transport (transport.json fragment),
                    which V2pn puts on TLS and REALITY servers only.
-  /state?days=&total=&used=&mode=
+  /state?days=&total=&used=&mode=&slow=&index=
                    changes what the next answers of /sub say, for a provider's tab (partner.json "tab"): days to the end
                    (0 ended yesterday, "none" never ends), total and used in GB (total 0: no limit), mode ok, empty (no
                    servers), gone (404), limit (too many devices), refused (x-hwid not taken), silent (no headers) or
-                   down (503). Without anything it goes back to the start.
+                   down (503). slow: the packs go out at that many KB/s, so a tab's download can be watched; index=down:
+                   the releases page answers nothing. Without anything it goes back to the start.
   /cabinet, /pay   pages that only say so.
   /releases/latest/download/<file>
                    a releases page with what tools/partner.cs publish wrote into --published: partner-index.json, its
@@ -74,7 +75,7 @@ CARDS = {
 # The servers of a pack that names none.
 CITIES = ["🇩🇪 Франкфурт", "🇳🇱 Амстердам", "🇫🇮 Хельсинки", "🇸🇪 Стокгольм", "🇵🇱 Варшава", "🇺🇸 Нью-Йорк"]
 
-START = {"days": "40", "total": "100", "used": "29", "mode": "ok"}
+START = {"days": "40", "total": "100", "used": "29", "mode": "ok", "slow": "0", "index": "ok"}
 
 
 def server_names(pack_folder):
@@ -134,13 +135,28 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/releases/latest/download/"):
             name = os.path.basename(path)
             file = os.path.join(self.published, name)
+            if self.state["index"] == "down":
+                self.send_response(503)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return None
             if name and os.path.isfile(file):
                 with open(file, "rb") as f:
                     data = f.read()
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
-                self.wfile.write(data)
+                # A pack over a slow line: the download's progress is there to be seen.
+                pace = float(self.state["slow"]) * 1024 if name.endswith(".zip") else 0
+                step = int(pace / 10) if pace else len(data)
+                try:
+                    for at in range(0, len(data), max(step, 1)):
+                        self.wfile.write(data[at:at + max(step, 1)])
+                        self.wfile.flush()
+                        if pace:
+                            time.sleep(0.1)
+                except (BrokenPipeError, ConnectionError):
+                    pass
                 return None
         self.send_response(404)
         self.end_headers()

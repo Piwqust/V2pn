@@ -5,6 +5,7 @@
   "brand": {"accent": "#2F4DFF", "mark": "mark.png"},
   "tab": {
     "v": 1,
+    "version": "1.0",
     "nav": "left",
     "look": {
       "colors": {"bg": "#E6E9EC", "card": "#FFFFFF", "ink": "#12161A", "accent": "#2F4DFF", "extra": "#C9D3FF"},

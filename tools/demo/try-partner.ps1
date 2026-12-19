@@ -20,6 +20,7 @@
   tools/demo/try-partner.ps1 -Lock      # the same with closed settings
   tools/demo/try-partner.ps1 -NoBuild   # restart quickly with the last build
   tools/demo/try-partner.ps1 -Pack themes/kontur   # a provider with a tab of its own (partner.json "tab")
+  tools/demo/try-partner.ps1 -Pack themes/kontur -Install   # the same tab, installed by the provider's button
   tools/demo/try-partner.ps1 -Stop      # close the test V2pn and the pretend provider
   tools/demo/try-partner.ps1 -SignIn    # a fresh test V2pn without the link: sign in with Kestrel by code instead
   tools/demo/try-partner.ps1 -SignIn -Background -LoginNever   # off screen with the debug window, the code never confirmed
@@ -35,6 +36,9 @@ param(
     # A fresh test copy (the walkthrough opens) and no v2pn://add link: Kestrel is added by 'Sign in with a provider',
     # which the pretend provider confirms after a few polls of login/poll.
     [switch]$SignIn,
+    # The way a person really gets a provider's own tab: a fresh test copy that came from nobody, and the link of the
+    # provider's button (v2pn://add?partner=<id>&url=...), so V2pn asks, downloads and opens the tab.
+    [switch]$Install,
     # login/poll never says "done", for pictures of the code.
     [switch]$LoginNever,
     # Off screen with the debug window (V2PN_DEBUG=1), for scripted checks with UI Automation and tools/shot.ps1.
@@ -159,17 +163,23 @@ Write-Host '5/5 opening the test V2pn'
 if ($SignIn) {
     & $sandbox -From (Join-Path $Dir 'build') -Dest $app -CoresFrom (Split-Path $liveBin) -Port $SocksPort -Partner $id | Out-Null
 }
+elseif ($Install) {
+    & $sandbox -From (Join-Path $Dir 'build') -Dest $app -CoresFrom (Split-Path $liveBin) -Port $SocksPort | Out-Null
+}
 else {
     & $sandbox -From (Join-Path $Dir 'build') -Dest $app -CoresFrom (Split-Path $liveBin) -KeepData -Port $SocksPort -Partner $id | Out-Null
 }
 $launch = @{ Dest = $app; Launch = $true }
 if (-not $Background) { $launch.Visible = $true }
-if (-not $SignIn) { $launch.AppArgs = "v2pn://add?url=http%3A%2F%2F127.0.0.1%3A$Port%2Fsub&name=$([uri]::EscapeDataString($name))" }
+if (-not $SignIn) { $launch.AppArgs = "v2pn://add?url=http%3A%2F%2F127.0.0.1%3A$Port%2Fsub&name=$([uri]::EscapeDataString($name))$(if ($Install) { "&partner=$id" })" }
 if ($Background) { $env:V2PN_DEBUG = '1' }
 try { & $sandbox @launch | Out-Null } finally { if ($Background) { Remove-Item Env:V2PN_DEBUG } }
 Write-Host ''
 if ($SignIn) {
     Write-Host "Test V2pn is $(if ($Background) { 'running off screen' } else { 'open' }) (folder $app). Sign in with ${name}: the walkthrough's 'I have a subscription from a provider', or + then 'Sign in with a provider'."
+}
+elseif ($Install) {
+    Write-Host "Test V2pn is $(if ($Background) { 'running off screen' } else { 'open' }) (folder $app) and asks about the tab of $name."
 }
 else {
     Write-Host "Test V2pn is open (folder $app). Add the $name subscription it offers."

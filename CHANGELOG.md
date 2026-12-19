@@ -2,6 +2,44 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## 1.9.0
+
+Your VPN provider can have a tab of its own in V2pn: its screens, its servers and your plan with it, installed by one button on its site. V2pn's own tab stays exactly as it was.
+
+<p align="center"><img src="docs/images/changelog/1.9.0-hero.png" width="800" alt="V2pn 1.9.0: three providers' tabs, each with screens and colours of its own"></p>
+
+### A provider's own tab
+
+<p align="center"><img src="docs/images/changelog/1.9.0-tabs.png" width="800" alt="Three made-up providers: one with a map and graphs, one with a list of cities in cards, one dark, for games"></p>
+
+- A provider that works with V2pn can have a tab in the title bar with everything inside made by it: the screens and the menu, the colours and the words, its servers, what is left of the plan, answers and a way to write to it.
+- V2pn still does the connecting, and its title bar says the true state over every tab, whatever the tab calls it.
+- A provider's subscription lives in its tab. The tab **V2pn** keeps your other subscriptions, the countries and the map, and nothing in it has changed. If you have no such provider, you will not notice this version.
+
+### Installed by one button
+
+<p align="center"><img src="docs/images/changelog/1.9.0-install.png" width="800" alt="The question before installing: 180 KB, five screens, what the tab can and cannot do"></p>
+
+- The button is on the provider's site, in its bot or on its page on v2pn.angleford.co. V2pn asks first: how much there is to download, how many screens, what the tab can do and what it cannot. Nothing is downloaded before you agree.
+- A tab is a description of screens, at most 5 MB with its pictures. It has no code in it, and its links lead only to the provider's own site or to Telegram.
+- V2pn's signed list says whose button it is. A button that names one provider and carries a subscription from another site is refused.
+- Right-click the tab for its version, a newer one or deleting it. The subscription can stay: it moves to V2pn's own list. A newer version that comes while the tab is open waits for the next start, so nothing moves under your hands.
+
+### Your plan
+
+<p align="center"><img src="docs/images/changelog/1.9.0-plan.png" width="800" alt="Usage by day and what is left; a plan that ended, with the prices and a button to the payment"></p>
+
+- The tab shows the days and the traffic left, and the usage by day, counted on this computer.
+- When the plan has ended or the traffic is out, the tab says so and leads to the provider's payment page in your browser. Back from it, V2pn asks the provider whether the payment came and goes on by itself. V2pn never sees your card.
+
+### For providers
+
+<p align="center"><img src="docs/images/changelog/1.9.0-editor.png" width="800" alt="The editor: screens and blocks on the left, V2pn's window in the middle, the settings of a block on the right"></p>
+
+- The tab is made in an editor on [v2pn.angleford.co/providers](https://v2pn.angleford.co/providers/), without code: four starting points, blocks moved and stretched by hand, colours, words, plans, pictures and links, and V2pn's window beside them in every state a person may see. The editor is in Russian for now.
+- It is published at once, and the people who have the tab get the new version by themselves. The button for your own site is one plain link. The [guide](https://github.com/Piwqust/V2pn/blob/v2pn/docs/partners/README.md) has the details.
+- V2pn 1.8.1 and older go on showing your colours and logo, and cannot install the tab.
+
 ## 1.8.1
 
 Updates on a Mac work again. A Mac that could not install a new version used to close V2pn and leave it closed; now the update goes through, and from this version on it no longer depends on how the next version is built.

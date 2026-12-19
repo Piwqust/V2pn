@@ -197,7 +197,7 @@ If there is no **Open Anyway**, run `xattr -cr /Applications/V2pn.app` in Termin
 At the first start V2pn asks for the language (English or Russian) and walks you through these steps. If your provider's bot or site has a **Connect in V2pn** button, press it instead: V2pn adds the subscription itself.
 
 > [!TIP]
-> **For providers.** A provider who works with V2pn gets a tab of their own in the title bar, with their mark, colours, plan and only their servers. One form, no keys, no hosting, no separate build: [v2pn.angleford.co/providers](https://v2pn.angleford.co/providers/) · [the guide](docs/partners/README.md).
+> **For providers.** A provider who works with V2pn gets a tab of their own in the title bar, with screens they put together in an editor, without code: their look, plan, help and only their servers. People install it by one button. No keys, no hosting, no separate build: [v2pn.angleford.co/providers](https://v2pn.angleford.co/providers/) · [the guide](docs/partners/README.md).
 
 **From the terminal and AI assistants.** `v2pnctl` comes with V2pn, and the Windows installer, `install.ps1`, winget and Homebrew put it on the PATH: `v2pnctl status`, `v2pnctl servers`, `v2pnctl use Frankfurt`, `v2pnctl connect`, `v2pnctl route all`, `v2pnctl --help` for the rest. `v2pnctl mcp` is an MCP server for Claude Code, Claude Desktop, Cursor and the like: `claude mcp add v2pn -- v2pnctl mcp`. It is off until you turn it on in Settings → General → “Control from the command line and AI”, as read only or with control; V2pn shows every change it makes and never gives out links, addresses or keys.
 

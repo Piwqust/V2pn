@@ -26,7 +26,7 @@ export async function GET() {
     '',
     '## For VPN providers',
     '',
-    `- [For providers](${url(localePath('en', '/providers/'))}): your subscription in V2pn with a tab of your own (logo, colours, plan, a button for your bot).`,
+    `- [For providers](${url(localePath('en', '/providers/'))}): your subscription in V2pn with a tab of your own (screens, colours, plans and buttons made in an editor without code, installed by one button on your site or in your bot).`,
     `- [Provider guide](${url('/providers/guide/en/')}): the subscription headers V2pn reads, the form, sign-in by code, special rights.`,
     '',
     '## Other languages',

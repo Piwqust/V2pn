@@ -5,7 +5,9 @@ import Arrow from '../components/Arrow.astro';
 import { breadcrumbs, faqPage } from '../data/seo';
 import { t, localePath, type Lang } from '../i18n';
 import { providersRu, providersEn } from '../i18n/providers';
-import accent from '../assets/shots/configra-accent-light.webp';
+import tabEn from '../assets/shots/provider-tab.webp';
+import tabRu from '../assets/shots/ru/provider-tab.webp';
+import editor from '../assets/shots/tab-editor.webp';
 import scene from '../assets/shots/configra-scene-dark.webp';
 
 interface Props { lang: Lang }
@@ -31,7 +33,7 @@ const jsonLd = [
   faqPage(p.faq),
 ];
 ---
-<Base title={p.title} description={p.description} lang={lang} jsonLd={jsonLd} imageAlt={p.altLight}>
+<Base title={p.title} description={p.description} lang={lang} jsonLd={jsonLd}>
   <section class="pv-hero" aria-labelledby="pv-h">
     <div class="wrap grid">
       <div class="pv-hero__text">
@@ -45,7 +47,7 @@ const jsonLd = [
         {p.toolsNote && <p class="t-xs muted">{p.toolsNote}</p>}
       </div>
       <figure class="shot pv-hero__shot" data-reveal="branch" data-intro data-delay="0.2">
-        <Picture src={accent} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280]} sizes="(max-width: 767px) 92vw, 50vw" alt={p.altLight} />
+        <Picture src={lang === 'ru' ? tabRu : tabEn} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280, 1920]} sizes="(max-width: 767px) 92vw, 50vw" alt={p.altTab} />
         <figcaption>{p.heroCaption}</figcaption>
       </figure>
     </div>
@@ -64,6 +66,21 @@ const jsonLd = [
           </li>
         ))}
       </ol>
+    </div>
+  </section>
+
+  <section class="section maker" aria-labelledby="maker-h">
+    <div class="wrap grid">
+      <div class="maker__text">
+        <h2 id="maker-h" class="t-l" data-split="lines">{p.editorTitle}</h2>
+        <p class="muted measure" data-reveal="up">{p.editorText}</p>
+      </div>
+      <figure class="shot maker__shot" data-reveal="clip">
+        <Picture src={editor} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280, 1600]} sizes="(max-width: 767px) 92vw, 90vw" alt={p.editorAlt} loading="lazy" />
+      </figure>
+      <ul class="maker__points" role="list">
+        {p.editorPoints.map((x, i) => <li data-reveal="up" data-delay={String(i * 0.06)}><h3 class="t-m">{x.t}</h3><p class="muted t-s">{x.d}</p></li>)}
+      </ul>
     </div>
   </section>
 
@@ -157,6 +174,11 @@ const jsonLd = [
   .levels__what { font-size: var(--t-s); font-weight: 600; }
   .levels__what::before { content: ''; display: inline-block; width: 0.45rem; height: 0.45rem; margin-right: 0.5rem; background: var(--signal); vertical-align: 0.15em; }
 
+  .maker__text { grid-column: 1 / span 7; display: grid; gap: 1.25rem; align-content: start; }
+  .maker__shot { grid-column: 1 / -1; margin-top: calc(var(--u) * 6); }
+  .maker__points { grid-column: 1 / -1; list-style: none; padding: 0; margin-top: calc(var(--u) * 6); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem var(--col-gap); }
+  .maker__points li { border-top: 2px solid var(--c-fg); padding-top: 1rem; display: grid; gap: 0.5rem; align-content: start; }
+
   .hash__text { grid-column: 1 / span 6; display: grid; gap: 1.25rem; align-content: start; }
   .url { grid-column: 1 / -1; margin-top: calc(var(--u) * 6); }
   .url__line { display: flex; flex-wrap: wrap; font-size: clamp(0.95rem, 0.5rem + 1.25vw, 1.6rem); line-height: 1; border: 1px solid var(--c-line); }
@@ -204,12 +226,14 @@ const jsonLd = [
     .levels__row { grid-template-columns: 2.5rem 1fr; }
     .levels__what, .levels__row p { grid-column: 2; }
     .people { grid-template-columns: 1fr; }
+    .maker__points { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 767px) {
-    .pv-hero__text, .pv-hero__shot, .levels__list, .hash__text, .panel__text, .panel__code, .way__list, .way__act, .scene__shot, .scene__text, .faq__list { grid-column: 1 / -1; }
+    .pv-hero__text, .pv-hero__shot, .levels__list, .maker__text, .hash__text, .panel__text, .panel__code, .way__list, .way__act, .scene__shot, .scene__text, .faq__list { grid-column: 1 / -1; }
     .pv-hero__shot { margin-right: calc(-1 * var(--margin)); }
     .levels__list, .way__list, .faq__list { margin-top: 1.5rem; }
     .panel__code { margin-top: 2rem; }
+    .maker__points { grid-template-columns: 1fr; }
     .scene__text { margin-top: 2rem; }
     .faq__list { grid-template-columns: 1fr; }
     .url__line { font-size: 0.875rem; }

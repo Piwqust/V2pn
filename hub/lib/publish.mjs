@@ -13,7 +13,7 @@ import { routingBytes } from './routing.mjs';
 import { MAX_MARK, MAX_TAB_ZIP, markName, readTab } from './tab.mjs';
 import { MAX_ASSETS } from './tab-check.mjs';
 import { buildTabPage } from './tab-page.mjs';
-import { domainAllowed, domainsOverlap } from './validate.mjs';
+import { domainAllowed, domainsOverlap, hasHalf } from './validate.mjs';
 import { makeZip, readZip } from './zip.mjs';
 import { publicKeyOf, signature, verify } from './keys.mjs';
 
@@ -121,6 +121,8 @@ export function buildPack(partner, readUpload, today) {
   }
   pack.assets = files.map(f => ({ name: f.name, size: f.content.length, sha256: sha256(f.content) }))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  // V2pn up to 1.8.1 would refuse the index of every partner for one such name.
+  if (hasHalf(pack) || hasHalf(look.name || partner.name)) throw new Error(`${partner.id}: half of a character in its text`);
   const packBytes = dotnetJson(pack);
   if (packBytes.length > MAX_PACK_BYTES) throw new Error(`${partner.id}: partner.json is larger than 64 KB`);
   const zip = makeZip([{ name: 'partner.json', content: packBytes }, ...files]);

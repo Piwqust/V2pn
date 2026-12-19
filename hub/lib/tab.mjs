@@ -1,7 +1,7 @@
 // A provider's own tab, partner.json "tab": the whole inside of its tab in V2pn as data (blocks, colours, words, links).
 // The rules are V2pn's reader's (ServiceLib/V2pn/V2pnTab.cs, V2pnTabReader), line for line and with its messages: what
 // passes here is what V2pn shows. There is no field that takes code, markup or an address to load anything from.
-import { COLOUR, TELEGRAM_HOSTS, linkAllowed } from './validate.mjs';
+import { COLOUR, HALF, TELEGRAM_HOSTS, linkAllowed } from './validate.mjs';
 
 export const FORMAT = 1;
 export const MAX_PAGES = 6;
@@ -50,7 +50,7 @@ const oneOf = (v, allowed, at) => {
 };
 const words = (v, max, at) => {
   if (v == null) return '';
-  if (typeof v !== 'string' || v.replace(/\r\n/g, '\n').length > max) fail(`${at} is not a text of up to ${max} characters`);
+  if (typeof v !== 'string' || HALF.test(v) || v.replace(/\r\n/g, '\n').length > max) fail(`${at} is not a text of up to ${max} characters`);
   if (NOT_TEXT.test(v.replace(/\r\n/g, '\n'))) fail(`${at} has characters that are not text`);
   return v.trim();
 };

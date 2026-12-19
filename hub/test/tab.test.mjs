@@ -55,7 +55,7 @@ test('an imported provider with a tab: the pack, the index, the mark beside the 
     assert.deepEqual([...zip.keys()].sort(), ['hero.png', 'mark.png', 'partner.json']);
     const pack = JSON.parse(zip.get('partner.json'));
     assert.deepEqual(pack.tab, JSON.parse(fs.readFileSync(path.join(folder, 'partner.json'))).tab);
-    assert.equal(pack.theme, undefined);
+    assert.deepEqual(pack.theme, { palette: { brand: ['#2F4DFF'] } }, 'V2pn 1.8.1 and older go on dressing their window');
     const page = fs.readFileSync(path.join(env.config.publicDir, 'p', 'kontur', 'index.html'), 'utf8');
     assert.match(page, /Два шага, и «Контур» на этом компьютере/);
     assert.ok(!page.includes('window.css'), 'the light page, not the one with V2pn\'s window');

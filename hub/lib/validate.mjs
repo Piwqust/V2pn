@@ -14,6 +14,19 @@ export const RESERVED_IDS = new Set([
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
+/**
+ * Half of a character: a surrogate without its pair, what is left of an emoji cut in the middle (with "u" the class
+ * finds only those). .NET throws on reading such a string, and V2pn up to 1.8.1 then refuses the whole partner index.
+ */
+export const HALF = /[\ud800-\udfff]/u;
+
+/** Whether a string anywhere in <value> (any JSON), or a field's name, has half of a character. */
+export function hasHalf(value) {
+  if (typeof value === 'string') return HALF.test(value);
+  if (Array.isArray(value)) return value.some(hasHalf);
+  return Boolean(value) && typeof value === 'object' && Object.entries(value).some(([key, v]) => HALF.test(key) || hasHalf(v));
+}
+
 export function validId(id) {
   return typeof id === 'string' && PARTNER_ID.test(id);
 }
@@ -22,7 +35,7 @@ export function validId(id) {
 export function validName(name) {
   if (typeof name !== 'string') return null;
   const text = name.trim();
-  if (text.length === 0 || text.length > 40 || CONTROL.test(text)) return null;
+  if (text.length === 0 || text.length > 40 || CONTROL.test(text) || HALF.test(text)) return null;
   if (text.replace(/ /g, '').toLowerCase().includes('v2pn')) return null;
   return text;
 }
@@ -54,13 +67,18 @@ export function domainAllowed(domains, url) {
 
 export const TELEGRAM_HOSTS = ['t.me', 'telegram.me'];
 
+// A link's host as it is written: names of letters, digits and dashes with dots between them, and a port at most. The
+// parser here mends more than .NET's does ("https:///t.me", "https://site\pay", "https://t%2Eme"), and V2pn leaves out
+// a whole tab for one link it cannot read.
+const PLAIN_HOST = /^https:\/\/(?:[\p{L}0-9](?:[\p{L}0-9-]{0,61}[\p{L}0-9])?\.)+[\p{L}0-9](?:[\p{L}0-9-]{0,61}[\p{L}0-9])?\.?(?::[0-9]{1,5})?(?=[/?#]|$)/iu;
+
 /**
  * The rule of an open.link button, V2pnPartnerCatalog.ActionLink's: https on t.me or on the listing's <domains>
  * (domainAllowed). Cabinet and support links have a wider one (linkAllowed).
  */
 export function partnerLink(url, domains) {
   const link = httpsUrl(url);
-  if (!link) return false;
+  if (!link || !PLAIN_HOST.test(link)) return false;
   return new URL(link).hostname.replace(/\.$/, '').toLowerCase() === 't.me' || domainAllowed(domains, link);
 }
 
@@ -104,7 +122,8 @@ export function partnerSite(domain) {
 
 /**
  * THE RULE OF A PARTNER'S CABINET AND SUPPORT LINKS; V2pn applies the same one, keep the two alike. A link passes
- * when it is https without a user name or password and its host (lowercase, without a trailing dot) is
+ * when it is https without a user name or password, its host is written plainly (PLAIN_HOST) and (lowercase, without a
+ * trailing dot) is
  *   1. t.me or telegram.me, or
  *   2. one of the partner's <domains> (without "*.") or a name under it, or
  *   3. the site of one of them (partnerSite: a parent domain, never a public suffix) or a name under that site.
@@ -115,7 +134,7 @@ export function partnerSite(domain) {
  */
 export function linkAllowed(url, domains) {
   const link = httpsUrl(url);
-  if (!link) return false;
+  if (!link || !PLAIN_HOST.test(link)) return false;
   const host = new URL(link).hostname.replace(/\.$/, '').toLowerCase();
   if (TELEGRAM_HOSTS.includes(host)) return true;
   const under = (name, base) => name === base || name.endsWith(`.${base}`);
@@ -141,7 +160,7 @@ export function domainsOverlap(a, b) {
 export function httpsUrl(text, max = 2048) {
   if (typeof text !== 'string') return null;
   const t = text.trim();
-  if (!t || t.length > max || /\s/.test(t)) return null;
+  if (!t || t.length > max || /\s/.test(t) || HALF.test(t)) return null;
   try {
     const u = new URL(t);
     if (u.protocol !== 'https:' || !u.hostname || u.username || u.password) return null;
@@ -156,7 +175,7 @@ export function oneLine(text, max) {
   if (text == null) return '';
   if (typeof text !== 'string') return null;
   const t = text.trim();
-  if (t.length > max || CONTROL.test(t)) return null;
+  if (t.length > max || CONTROL.test(t) || HALF.test(t)) return null;
   return t;
 }
 
@@ -166,7 +185,7 @@ export function multiLine(text, max) {
   if (typeof text !== 'string') return null;
   const t = text.replace(/\r\n/g, '\n').trim();
   // eslint-disable-next-line no-control-regex
-  if (t.length > max || /[\u0000-\u0009\u000b-\u001f\u007f]/.test(t)) return null;
+  if (t.length > max || /[\u0000-\u0009\u000b-\u001f\u007f]/.test(t) || HALF.test(t)) return null;
   return t;
 }
 

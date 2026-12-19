@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "published": "2026-12-19T00:49:13Z",
+  "published": "2026-12-19T02:15:41Z",
   "partners": [
     {
       "id": "configra",
@@ -55,8 +55,8 @@
       "until": "2027-02-17",
       "pack": {
         "file": "partner-kontur.zip",
-        "size": 73323,
-        "sha256": "a65c8ece49422e933b6077054cd572b09f27a9be76256a8528c5165245bc00af"
+        "size": 73347,
+        "sha256": "307dac56523020645c07b161e72a52bf3972d3f232ffa41581816023fb69f151"
       },
       "tab": {
         "screens": 5,

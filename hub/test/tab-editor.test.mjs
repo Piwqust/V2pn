@@ -71,6 +71,10 @@ test('a tab made in the editor: the draft, two windows, refusals by place, the p
 
     await proveDomain(c, 'sub.nordline.test');
     const form = { name: 'Nordline', subscription: `http://sub.nordline.test:${sub.port}/s/x`, brand: ['#2F6BFF'] };
+    // Half an emoji would take the whole index from every V2pn up to 1.8.1.
+    for (const body of [{ ...form, name: 'Nord\ud83d' }, { ...form, links: { support: 'https://t.me/\ude00' } }]) {
+      assert.equal((await c.put('/api/partner', body)).data.error.code, 'bad_text');
+    }
     assert.equal((await c.put('/api/partner', form)).status, 200);
     let r = (await c.get('/api/partner/tab')).data;
     assert.deepEqual([r.published, r.draft, r.rev, r.room], [null, null, 0, 8]);
@@ -179,9 +183,25 @@ test('a tab past what a pack holds is refused before it goes out', async () => {
     tab.pages[4].blocks.pop();
     assert.match((await tryOut(1)).message, /больше 5 МБ/);
     tab.pages[4].blocks.splice(3);
+    // Five pictures fit; the logo that comes later does not, and the form says so instead of a publication that fails.
+    for (let i = 0; i < 5; i++) tab.pages[4].blocks.push({ id: `p${i}`, kind: 'picture', w: 2, h: 1, src: `p${i}.jpg` });
+    assert.equal(await tryOut(2), undefined);
+    const heavy = Buffer.concat([makePng(128, 128, [1, 2, 3]), crypto.randomBytes(900 * 1024)]);
+    assert.equal((await c.request('POST', '/api/partner/upload?slot=mark', heavy, { 'content-type': 'image/png' })).status, 200);
+    const form = { name: 'Nordline 2', subscription: `http://sub.nordline.test:${sub.port}/s/x`, brand: ['#2F6BFF', '#FFB400'], background: 'gradient', layout: 'stickers' };
+    let r = await c.put('/api/partner', { ...form, mark: sha(heavy) });
+    assert.deepEqual([r.status, r.data.error.fields], [422, { tab: 'Вкладка с картинками больше 5 МБ.' }]);
+    assert.equal(published(env).index.partners[0].name, 'Nordline');
+    r = await c.put('/api/partner', { ...form, mark: sha(mark) });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal(published(env).index.partners[0].name, 'Nordline 2');
+    const pack = JSON.parse(readZip(fs.readFileSync(path.join(published(env).dir, 'partner-nordline.zip'))).get('partner.json'));
+    assert.deepEqual(pack.theme, { palette: { brand: ['#2F6BFF', '#FFB400'] }, background: { type: 'gradient', colors: ['#2F6BFF', '#FFB400'] }, layout: 'stickers' });
+    await c.post('/api/partner/tab/remove', { rev: 4 });
+    tab.pages[4].blocks.splice(3);
     for (const page of tab.pages) page.blocks[0].items = 'д'.repeat(2000);
     tab.pages.push({ id: 'more', name: 'Ещё', blocks: Array.from({ length: 16 }, (_, i) => ({ id: `b${i}`, kind: 'faq', w: 4, h: 1, items: 'д'.repeat(2000) })) });
-    assert.match((await tryOut(2)).message, /слишком много текста/);
+    assert.match((await tryOut(5)).message, /слишком много текста/);
     assert.equal(published(env).index.partners[0].tab, undefined);
   } finally {
     await env.close();

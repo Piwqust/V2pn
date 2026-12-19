@@ -467,6 +467,10 @@ export class Hub {
       : row ? Object.fromEntries(this.rightRows(row.id).map(r => [r.name, JSON.parse(r.content)])) : null;
     const rights = parseRights(asked, { domains });
     const { problems } = this.lookReview(look, accountId, domains);
+    if (!Object.keys(problems).length && tab) {
+      // A heavier logo or a longer text may be what the tab has no room for: said here, not when the publication fails.
+      try { this.trialPack(row, look, domains); } catch (e) { problems.tab = this.packTrouble(row.id, e); }
+    }
     if (Object.keys(problems).length) throw new HubError('look_invalid', { fields: problems });
     const taken = this.domainOwner(domains, row?.id);
     if (taken) throw this.domainTaken(taken, domain);
@@ -642,6 +646,18 @@ export class Hub {
     return { rev: row.tab_rev + 1, savedAt: at };
   }
 
+  /** The size of the pack partner <row> would go out with, with <look> and <domains> as its own; throws what keeps it in. */
+  trialPack(row, look, domains) {
+    const partner = this.publicationPartners().find(p => p.id === row.id) ?? { id: row.id, name: row.name, until: row.until, approved: {} };
+    return buildPack({ ...partner, domains, look }, h => this.readUpload(h), today()).listing.pack.size;
+  }
+
+  /** Why trialPack refused, for the provider. */
+  packTrouble(id, e) {
+    log.warn('tab refused', { partner: id, error: String(e.message || e) });
+    return /5 MB/.test(e.message) ? 'Вкладка с картинками больше 5 МБ.' : /64 KB/.test(e.message) ? 'Во вкладке слишком много текста.' : `V2pn не примет эту вкладку: ${e.message}`;
+  }
+
   /**
    * POST /api/partner/tab/publish: the draft becomes the partner's tab and goes out at once. It must pass V2pn's rules and
    * fit a pack; the tab's number goes up by one, people with the tab see it in its menu.
@@ -663,11 +679,9 @@ export class Hub {
     look.tab = tab;
     let size;
     try {
-      const partner = this.publicationPartners().find(p => p.id === row.id) ?? { id: row.id, name: row.name, domains, until: row.until, approved: {} };
-      size = buildPack({ ...partner, look }, h => this.readUpload(h), today()).listing.pack.size;
+      size = this.trialPack(row, look, domains);
     } catch (e) {
-      log.warn('tab refused', { partner: row.id, error: String(e.message || e) });
-      const text = /5 MB/.test(e.message) ? 'Вкладка с картинками больше 5 МБ.' : /64 KB/.test(e.message) ? 'Во вкладке слишком много текста.' : `V2pn не примет эту вкладку: ${e.message}`;
+      const text = this.packTrouble(row.id, e);
       refuse([{ page: null, block: null, field: 'tab', text }], text);
     }
     this.db.run('UPDATE partners SET look = ?, tab_draft = NULL, tab_rev = tab_rev + 1, tab_saved_at = ?, updated_at = ? WHERE id = ?', JSON.stringify(look), tab.at, tab.at, row.id);

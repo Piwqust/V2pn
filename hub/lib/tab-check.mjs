@@ -2,7 +2,7 @@
 // editor on the site shows the same list as the provider works (it bundles this file), the hub asks it before it
 // publishes. The last word is readTab's (tab.mjs), V2pn's own rules: what it refuses is never published, even when
 // nothing here has a friendlier name for it.
-import { COLOUR, TELEGRAM_HOSTS, linkAllowed, partnerSite } from './validate.mjs';
+import { COLOUR, HALF, TELEGRAM_HOSTS, linkAllowed, partnerSite } from './validate.mjs';
 import { ICONS, MAX_BLOCKS, MAX_PAGES, readTab, tabPictures } from './tab.mjs';
 
 /** Pictures one pack may hold, the mark and the logos with them (V2pnPartnerTrust.MaxAssets). */
@@ -32,7 +32,7 @@ function textProblem(value, max, must) {
   const text = value.replace(/\r\n/g, '\n');
   if (must && !text.trim()) return 'Напишите хоть что-нибудь.';
   if (text.length > max) return `До ${max} знаков, сейчас ${text.length}.`;
-  return NOT_TEXT.test(text) ? 'Есть невидимые знаки. Сотрите и напишите заново.' : null;
+  return NOT_TEXT.test(text) || HALF.test(text) ? 'Есть невидимые знаки. Сотрите и напишите заново.' : null;
 }
 
 /** Why the link <name> of a tab does not go; null when it does (an empty one does: it is left out). */

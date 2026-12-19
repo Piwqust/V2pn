@@ -23,6 +23,21 @@ const CHANGES = {
   'a payment link elsewhere': t => { t.links.pay = 'https://kontur.example.evil.com/pay'; },
   'a payment link without https': t => { t.links.pay = 'http://kontur.example/pay'; },
   'a javascript link': t => { t.links.cabinet = 'javascript:alert(1)'; },
+  'a link on a name in Cyrillic': t => { t.links.cabinet = 'https://кабинет.kontur.example/вход?x=1'; },
+  'a link with a port and a dot': t => { t.links.cabinet = 'https://KONTUR.example.:8443'; },
+  'a link with three slashes': t => { t.links.support = 'https:///t.me/x'; },
+  'a link with a backslash': t => { t.links.pay = 'https://kontur.example\\pay'; },
+  'a link with an escaped dot': t => { t.links.support = 'https://t%2Eme/x'; },
+  'a link with an empty name': t => { t.links.pay = 'https://:@kontur.example/'; },
+  'a link with two dots': t => { t.links.pay = 'https://lk..kontur.example/'; },
+  'a link with a dot in front': t => { t.links.pay = 'https://.kontur.example/'; },
+  'a link with a sign in the host': t => { t.links.pay = "https://a'b.kontur.example/"; },
+  'a link with another sign in the host': t => { t.links.pay = 'https://a$b.kontur.example/'; },
+  'half an emoji in a word': t => { t.words.on = 'Ok \ud83d'; },
+  'half an emoji in a title': t => { t.pages[0].blocks[0].title = '\ude00 Ok'; },
+  'half an emoji in a name of a screen': t => { t.pages[0].name = 'A\ud83d'; },
+  'half an emoji in a link': t => { t.links.pay = 'https://kontur.example/\ud83d'; },
+  'a whole emoji': t => { t.words.on = 'Ok \ud83d\ude00'; },
   'mail elsewhere': t => { t.links.mail = 'help@evil.example'; },
   'mail in Telegram': t => { t.links.mail = 'help@t.me'; },
   'a colour by name': t => { t.look.colors.bg = 'red'; },
@@ -56,4 +71,5 @@ export const tabCases = () => Object.entries(CHANGES).map(([name, change]) => {
   change(tab);
   return { name, tab };
 });
-export const GOOD = new Set(['as it is', 'a picture of the pack', 'a support link on the parent site']);
+export const GOOD = new Set(['as it is', 'a picture of the pack', 'a support link on the parent site', 'a link on a name in Cyrillic', 'a link with a port and a dot',
+  'a whole emoji']);

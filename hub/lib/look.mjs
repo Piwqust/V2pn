@@ -200,16 +200,14 @@ export function packObject(id, look, assets) {
   if (has('logoOnLight')) brand.logoOnLight = FILE.logoOnLight;
   if (has('mark')) brand.mark = FILE.mark;
   const pack = { schema: 1, id, name: look.name, brand };
-  if (look.tab) {
-    // A tab of its own has its own colours: the theme dresses V2pn's window, which such a tab does not show.
-    pack.tab = look.tab.data;
-  } else {
-    pack.theme = { palette: { brand: theme.brand } };
-    if (theme.background.type === 'gradient') pack.theme.background = { type: 'gradient', colors: theme.background.colors };
-    if (theme.background.type === 'image') pack.theme.background = { type: 'image', art: theme.background.art };
-    // V2pn's own layout is what a pack without one gets; leaving it out keeps such packs as they were.
-    if (look.layout && look.layout !== 'v2pn') pack.theme.layout = look.layout;
-  }
+  pack.theme = { palette: { brand: theme.brand } };
+  if (theme.background.type === 'gradient') pack.theme.background = { type: 'gradient', colors: theme.background.colors };
+  if (theme.background.type === 'image' && has('backdrop')) pack.theme.background = { type: 'image', art: theme.background.art };
+  // V2pn's own layout is what a pack without one gets; leaving it out keeps such packs as they were.
+  if (look.layout && look.layout !== 'v2pn') pack.theme.layout = look.layout;
+  // A tab of its own has its own colours, and V2pn then reads no theme. The theme stays for V2pn 1.8.1 and older: they do
+  // not know "tab" and go on dressing their window (without the backdrop's picture, whose room is the tab's).
+  if (look.tab) pack.tab = look.tab.data;
   if (look.api) pack.api = look.api;
   if (look.login) pack.login = true;
   const links = {};

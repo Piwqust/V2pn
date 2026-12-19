@@ -5,6 +5,7 @@ import { log } from './log.mjs';
 import { appVersion, resolveDownload } from './downloads.mjs';
 import { MAX_REPORT_BYTES, parseUpdateReport } from './reports.mjs';
 import { isJpeg } from './service.mjs';
+import { hasHalf } from './validate.mjs';
 
 const JSON_LIMIT = 64 * 1024;
 // A tab with its names of pictures: partner.json itself is at most 64 KB, a draft may be past it for a moment.
@@ -68,11 +69,15 @@ function drainRejectedBody(req) {
 async function readJson(req, limit = JSON_LIMIT) {
   const buf = await readBody(req, limit);
   if (buf.length === 0) return {};
+  let value, half;
   try {
-    return JSON.parse(buf.toString('utf8'));
+    value = JSON.parse(buf.toString('utf8'));
+    half = hasHalf(value);
   } catch {
     throw new HubError('bad_json');
   }
+  if (half) throw new HubError('bad_text');
+  return value;
 }
 
 /** The visitor's address: Caddy's X-Forwarded-For (its last entry) when the request comes from this machine. */

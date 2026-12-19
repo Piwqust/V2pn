@@ -17,6 +17,7 @@ public static partial class L
     public static string TabLinkGone => T("The subscription link no longer works", "Ссылка на подписку больше не работает");
     public static string TabLinkGoneText => T("The provider gave out a new one or deleted the old one.", "Провайдер выдал новую или удалил старую.");
     public static string TabPaused => T("{0} sends no servers", "{0} не присылает серверы");
+    public static string TabPausedPlain => T("The subscription opens, but there is nothing in it. Only the provider can say why.", "Подписка открывается, но она пуста. Причину знает только провайдер.");
     public static string TabPausedText => T("The term and the traffic are not used up, so only the provider can say why.", "Срок и трафик ещё есть, поэтому причину знает только провайдер.");
     public static string TabRefused => T("{0} did not accept this computer", "{0} не принимает этот компьютер");
     public static string TabRefusedText => T("Ask the provider to allow it.", "Попросите провайдера его разрешить.");

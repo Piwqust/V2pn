@@ -86,6 +86,7 @@ internal sealed class TabServersBlock : TabBlock
         if (_look != "cards")
         {
             scroll.Margin = new Thickness(-Reach, 0);
+            _none.Margin = new Thickness(Reach, _none.Margin.Top, Reach, _none.Margin.Bottom);
             ClipToBounds = !Fill.Bare;
         }
         Child = Column(top, null, scroll);

@@ -408,7 +408,8 @@ internal static class TabSay
             case V2pnTabSays.LinkGone:
                 return (L.TabLinkGone, L.TabLinkGoneText);
             case V2pnTabSays.Paused:
-                return (string.Format(L.TabPaused, provider), L.TabPausedText);
+                // A provider that says nothing of the term and the traffic gets no promise about them.
+                return (string.Format(L.TabPaused, provider), info is { Expire: > 0 } or { Total: > 0 } ? L.TabPausedText : L.TabPausedPlain);
             case V2pnTabSays.DeviceRefused:
                 return (string.Format(L.TabRefused, provider), L.TabRefusedText);
             case V2pnTabSays.Over:

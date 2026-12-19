@@ -11,9 +11,11 @@ import { DownloadCounter } from './downloads.mjs';
 import { HubError } from './errors.mjs';
 import { ipKey } from './ip.mjs';
 import { log } from './log.mjs';
-import { defaultLook, lookProblems, parseLook, themeOf, PICTURES, SLOT_OF } from './look.mjs';
+import { defaultLook, lookProblems, packPictures, parseLook, themeOf, PICTURES, SLOT_OF } from './look.mjs';
 import { NetError, safeFetch } from './net.mjs';
 import { pageTheme } from './page.mjs';
+import { readTab, tabPictures } from './tab.mjs';
+import { buttonHtml } from './tab-page.mjs';
 import { checkProof, proofPlaces, PROOF_TTL_MS } from './proof.mjs';
 import { GRANT_ORDER, ROOT_ONLY_GRANTS, buildPublication, previousListings, publishedStamp, writePublication } from './publish.mjs';
 import { RIGHTS, contentHash, parseRights, rightState, rightView } from './rights.mjs';
@@ -139,7 +141,8 @@ export class Hub {
       rights,
       pending: Object.keys(rights).filter(k => rights[k].state === 'pending'),
       page: `${this.config.origin}/p/${row.id}/`,
-      share: { page: `${this.config.origin}/p/${row.id}/`, button: `${this.config.origin}/p/${row.id}/#sub=` },
+      share: { page: `${this.config.origin}/p/${row.id}/`, button: `${this.config.origin}/p/${row.id}/#sub=`,
+        html: buttonHtml({ origin: this.config.origin, id: row.id }) },
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       publishedAt: row.published_at,
@@ -442,6 +445,9 @@ export class Hub {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new HubError('bad_request');
     const look = parseLook(input);
     const row = this.ownPartner(accountId);
+    // The form does not show the partner's own tab, so a save must not lose it.
+    const tab = row ? parseJson(row.look, {}).tab : null;
+    if (tab) look.tab = tab;
     const { url, domain } = this.subscriptionOf(input.subscription === undefined && row ? row.subscription ?? '' : input.subscription);
     const domains = this.domainsOf(row, url, domain);
     // Rights not sent stay as asked, but are checked again: the domain may have changed under them.
@@ -963,7 +969,7 @@ export class Hub {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(until || '') || until <= today()) throw new Error('listing.json: until is not a future yyyy-MM-dd date');
     const grants = new Set(listing.grants || []);
     for (const g of [...grants].filter(x => ROOT_ONLY_GRANTS.has(x))) notes.push(`grant ${g} left out: it needs the owner's root-signed index`);
-    const known = new Set(['schema', 'id', 'name', 'brand', 'theme', 'api', 'login', 'links', 'actions', 'lock', 'assets']);
+    const known = new Set(['schema', 'id', 'name', 'brand', 'theme', 'tab', 'api', 'login', 'links', 'actions', 'lock', 'assets']);
     const unknown = Object.keys(pack).filter(k => !known.has(k));
     if (unknown.length) throw new Error(`partner.json has fields the hub does not edit: ${unknown.join(', ')}`);
 
@@ -1009,6 +1015,19 @@ export class Hub {
       links: { cabinet: pack.links?.cabinet ?? '', support: pack.links?.support ?? '' },
     });
     for (const p of pics) look[p.slotKey] = sha256(p.bytes);
+    if (pack.tab) {
+      readTab(pack.tab, domains, file => files.has(file) && /\.(png|webp|jpe?g)$/i.test(file));
+      look.tab = { data: pack.tab, pictures: {} };
+      for (const file of tabPictures(pack.tab)) {
+        const picture = pictureOf(file, 'tab');
+        if (!C.imageSize(picture.bytes) || picture.bytes.length > C.MAX_ASSET) throw new Error(`${file} is not a picture of up to 1 MB`);
+        look.tab.pictures[file] = sha256(picture.bytes);
+        // One file can be the mark and a block's picture: its slot stays the mark's.
+        if (!pics.some(p => sha256(p.bytes) === look.tab.pictures[file])) pics.push(picture);
+      }
+      packPictures(look); // throws when two different pictures would get one name
+      if (pack.theme) notes.push('theme is not kept: a provider with a tab of its own has the colours of the tab');
+    }
 
     const asked = {};
     if (grants.has('account') && pack.api) asked.account = { api: pack.api, login: pack.login === true };
@@ -1151,7 +1170,8 @@ export class Hub {
     const used = new Set();
     for (const row of this.db.all('SELECT account_id, look FROM partners')) {
       const look = parseJson(row.look, null);
-      if (look) for (const key of PICTURES) if (look[key]) used.add(`${row.account_id}|${look[key]}`);
+      if (!look) continue;
+      for (const sha of [...PICTURES.map(key => look[key]), ...Object.values(look.tab?.pictures ?? {})]) if (sha) used.add(`${row.account_id}|${sha}`);
     }
     const dayAgo = Date.now() - 24 * HOUR;
     for (const u of this.db.all('SELECT account_id, sha256, created_at FROM uploads')) {

@@ -74,6 +74,10 @@ export async function launch() {
       async scheme(mode) {
         await S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode }] });
       },
+      /** Another browser's name (a phone's), for pages that look at it. */
+      async agent(userAgent) {
+        await S('Emulation.setUserAgentOverride', { userAgent });
+      },
       async eval(expr) {
         const r = await S('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
         if (r.exceptionDetails) throw new Error(`eval: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);

@@ -4,25 +4,13 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { publicKeyOf, verify } from '../lib/keys.mjs';
 import { log, setQuiet } from '../lib/log.mjs';
-import { rollingUntil, verifyPack } from '../lib/publish.mjs';
+import { rollingUntil } from '../lib/publish.mjs';
 import { readZip } from '../lib/zip.mjs';
-import { Client, makePng, proveDomain, register, serve, signIn, signInOwner, startHub, testNet, txtRecords } from './helpers.mjs';
+import { Client, makePng, proveDomain, published, register, serve, signIn, signInOwner, startHub, testNet, txtRecords } from './helpers.mjs';
 
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const configraFolder = new URL('../../partners/configra', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
-
-export function published(env) {
-  const dir = path.join(env.config.publicDir, 'partners', 'latest', 'download');
-  const index = fs.readFileSync(path.join(dir, 'partner-index.json'));
-  const sig = fs.readFileSync(path.join(dir, 'partner-index.json.sig'), 'utf8');
-  assert.match(sig, /^[A-Za-z0-9+/=]+\n$/);
-  assert.ok(verify(publicKeyOf(env.hub.key), index, sig), 'the index is signed with the hub key');
-  const parsed = JSON.parse(index);
-  for (const p of parsed.partners) verifyPack(p, fs.readFileSync(path.join(dir, p.pack.file)));
-  return { dir, index: parsed, files: fs.readdirSync(dir).sort() };
-}
 
 const packOf = (pub, id) => readZip(fs.readFileSync(path.join(pub.dir, `partner-${id}.zip`)));
 

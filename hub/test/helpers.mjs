@@ -1,13 +1,18 @@
 // Shared pieces of the hub's tests: temporary hubs on a free port, requests with a cookie jar, PNGs, local servers.
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { loadConfig } from '../lib/config.mjs';
+import { dotnetJson } from '../lib/jsonfmt.mjs';
+import { publicKeyOf, verify } from '../lib/keys.mjs';
 import { setQuiet } from '../lib/log.mjs';
 import { createHub } from '../lib/server.mjs';
 import { createHandler } from '../lib/api.mjs';
+import { verifyPack } from '../lib/publish.mjs';
 import { crc32 } from '../lib/zip.mjs';
 
 setQuiet(true);
@@ -109,6 +114,31 @@ export async function startHub({ net = testNet, env = {} } = {}) {
       fs.rmSync(root, { recursive: true, force: true });
     },
   };
+}
+
+/** What <env>'s hub has published, checked as V2pn checks it: {dir, index, files}. */
+export function published(env) {
+  const dir = path.join(env.config.publicDir, 'partners', 'latest', 'download');
+  const index = fs.readFileSync(path.join(dir, 'partner-index.json'));
+  const sig = fs.readFileSync(path.join(dir, 'partner-index.json.sig'), 'utf8');
+  assert.match(sig, /^[A-Za-z0-9+/=]+\n$/);
+  assert.ok(verify(publicKeyOf(env.hub.key), index, sig), 'the index is signed with the hub key');
+  const parsed = JSON.parse(index);
+  for (const p of parsed.partners) verifyPack(p, fs.readFileSync(path.join(dir, p.pack.file)));
+  return { dir, index: parsed, files: fs.readdirSync(dir).sort() };
+}
+
+/** Writes the list of <folder>'s pictures into its partner.json, as `tools/partner.cs pack` does; <change>(pack) edits it, <files> are added. */
+export function packFolder(folder, change = () => {}, files = {}) {
+  for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), content);
+  const file = path.join(folder, 'partner.json');
+  const pack = JSON.parse(fs.readFileSync(file, 'utf8'));
+  change(pack);
+  pack.assets = fs.readdirSync(folder).filter(n => !n.endsWith('.json')).sort().map(name => {
+    const content = fs.readFileSync(path.join(folder, name));
+    return { name, size: content.length, sha256: crypto.createHash('sha256').update(content).digest('hex') };
+  });
+  fs.writeFileSync(file, dotnetJson(pack));
 }
 
 /** A browser-like client: keeps the session cookie, sends X-Hub and the hub's Origin on writes. */

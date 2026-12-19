@@ -44,19 +44,57 @@ public class V2pnHubFixtureTests
         var index = ReadHubIndex();
 
         await string.Join("; ", index.Problems).Should().BeEqualTo(string.Empty);
-        await string.Join(",", index.Partners.Select(p => p.Id)).Should().BeEqualTo("configra,kestrel");
+        await string.Join(",", index.Partners.Select(p => p.Id)).Should().BeEqualTo("configra,kestrel,kontur");
         foreach (var listing in index.Partners)
         {
             var pack = V2pnPartnerTrust.Unpack(Bytes(listing.Zip.File), listing, out var files, out var error);
             await error.Should().BeEqualTo(string.Empty);
             var fitted = V2pnPartnerSlots.Fit(pack!, files.GetValueOrDefault, out var slotNotes);
             await string.Join("; ", slotNotes.Concat(pack!.Notes).Concat(pack.Theme?.Notes ?? [])).Should().BeEqualTo(string.Empty);
-            await (fitted.Logo != null && fitted.LogoOnLight != null && fitted.Mark != null).Should().BeTrue();
+            await (fitted.Mark != null).Should().BeTrue();
+            // A provider with a tab of its own needs no logos: V2pn draws none there.
+            await (fitted.Tab != null || (fitted.Logo != null && fitted.LogoOnLight != null)).Should().BeTrue();
         }
 
         // The legacy index goes out signed and empty, as tools/partner.cs writes it.
         var legacy = V2pnPartnerTrust.ReadIndex(Bytes("partners.json"), Text("partners.json.sig"), [Text("hub-public-key.txt")], out _);
         await legacy!.Partners.Count.Should().BeEqualTo(0);
+    }
+
+    [Test]
+    public async Task HubTab_IsOfferedAndReadAsTheDemoProvidersOwn()
+    {
+        var listing = ReadHubIndex().Get("kontur")!;
+        var folder = Path.Combine(RepoRoot(), "tools", "demo", "themes", "kontur");
+        var pack = V2pnPartnerTrust.Unpack(Bytes(listing.Zip.File), listing, out _, out var error)!;
+
+        await error.Should().BeEqualTo(string.Empty);
+        await $"{listing.Tab!.Screens} {listing.Tab.Accent} {listing.Tab.Mark!.Name}".Should().BeEqualTo("5 #2F4DFF mark-kontur.png");
+        await Bytes(listing.Tab.Mark.Name).SequenceEqual(File.ReadAllBytes(Path.Combine(folder, "mark.png"))).Should().BeTrue();
+        await Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Bytes(listing.Tab.Mark.Name))).Should().BeEqualTo(listing.Tab.Mark.Sha256);
+        await pack.Tab!.Pages.Count.Should().BeEqualTo(5);
+        // The same tab as from the folder itself, so a move between the two signers downloads nothing new to look at.
+        var own = V2pnTabReader.Parse(System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllBytes(Path.Combine(folder, "partner.json")))!["tab"], listing.Domains, _ => true, out _);
+        await pack.Tab.Key.Should().BeEqualTo(own!.Key);
+    }
+
+    [Test]
+    public async Task HubReaderOfTabs_SaysWhatV2pnsDoes()
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(Bytes("tabs.json"))!;
+        var domains = root["domains"]!.AsArray().Select(d => d!.GetValue<string>()).ToList();
+        var pictures = root["pictures"]!.AsArray().Select(d => d!.GetValue<string>()).ToList();
+        var differences = new List<string>();
+        foreach (var item in root["cases"]!.AsArray())
+        {
+            V2pnTabReader.Parse(item!["tab"], domains, pictures.Contains, out var problem);
+            if (problem != item["problem"]!.GetValue<string>())
+            {
+                differences.Add($"{item["name"]}: hub \"{item["problem"]}\", V2pn \"{problem}\"");
+            }
+        }
+        await string.Join("\n", differences).Should().BeEqualTo(string.Empty);
+        await (root["cases"]!.AsArray().Count > 30).Should().BeTrue();
     }
 
     [Test]
@@ -99,11 +137,12 @@ public class V2pnHubFixtureTests
         await error.Should().BeEqualTo(string.Empty);
 
         var hubConfigra = hub.Get("configra")!;
-        // Everything but the zip's bytes: Node's deflate is not .NET's, so the zip's size and hash differ.
-        var same = configra!.Listing with { Zip = hubConfigra.Zip };
+        // Everything but the zip's bytes (Node's deflate is not .NET's, so the zip's size and hash differ) and the term: the
+        // hub's listings run 60 days on from the day they are signed.
+        var same = configra!.Listing with { Zip = hubConfigra.Zip, Until = hubConfigra.Until };
         var published = DateTimeOffset.Parse(System.Text.Json.Nodes.JsonNode.Parse(Bytes("partner-index.json"))!["published"]!.GetValue<string>(),
             System.Globalization.CultureInfo.InvariantCulture);
-        var expected = V2pnPartnerPublisher.IndexBytes([same, hub.Get("kestrel")!], published);
+        var expected = V2pnPartnerPublisher.IndexBytes([same, hub.Get("kestrel")!, hub.Get("kontur")!], published);
         static string Lf(byte[] b) => Encoding.UTF8.GetString(b).Replace("\r\n", "\n", StringComparison.Ordinal);
         await Lf(Bytes("partner-index.json")).Should().BeEqualTo(Lf(expected));
 

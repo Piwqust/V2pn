@@ -1,0 +1,8153 @@
+{
+ "domains": [
+  "sub.kontur.example"
+ ],
+ "pictures": [
+  "mark.png",
+  "hero.png"
+ ],
+ "cases": [
+  {
+   "name": "as it is",
+   "problem": "",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a picture of the pack",
+   "problem": "",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       },
+       {
+        "id": "p",
+        "kind": "picture",
+        "w": 4,
+        "h": 3,
+        "src": "hero.png"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a support link on the parent site",
+   "problem": "",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://help.kontur.example/",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a script field",
+   "problem": "tab.script is not a field V2pn knows",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ],
+    "script": "alert(1)"
+   }
+  },
+  {
+   "name": "a block with markup",
+   "problem": "tab.pages[0].blocks[0].html is not a field V2pn knows",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5,
+        "html": "<b>"
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "an unknown block",
+   "problem": "tab.pages[0].blocks[0].kind \"webview\" is not a block V2pn has",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "webview",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a block named like an object's own field",
+   "problem": "tab.pages[0].blocks[0].kind \"constructor\" is not a block V2pn has",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "constructor",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a look the block does not have",
+   "problem": "tab.pages[0].blocks[0].look \"huge\" is not one of panel, switch, round, line",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "huge",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a look where there are none",
+   "problem": "tab.pages[0].blocks[1].look: map has no looks",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5,
+        "look": "flat"
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a picture from elsewhere",
+   "problem": "tab.pages[0].blocks[5].src \"https://evil.example/x.png\" is not a picture of the pack",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       },
+       {
+        "id": "p",
+        "kind": "picture",
+        "w": 4,
+        "h": 3,
+        "src": "https://evil.example/x.png"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a picture that is not there",
+   "problem": "tab.pages[0].blocks[5].src \"other.png\" is not a picture of the pack",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       },
+       {
+        "id": "p",
+        "kind": "picture",
+        "w": 4,
+        "h": 3,
+        "src": "other.png"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a payment link elsewhere",
+   "problem": "tab.links.pay is not an https address on sub.kontur.example or in Telegram",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example.evil.com/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a payment link without https",
+   "problem": "tab.links.pay is not an https address on sub.kontur.example or in Telegram",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "http://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a javascript link",
+   "problem": "tab.links.cabinet is not an https address on sub.kontur.example or in Telegram",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "javascript:alert(1)"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "mail elsewhere",
+   "problem": "tab.links.mail is not an address on sub.kontur.example",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@evil.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "mail in Telegram",
+   "problem": "tab.links.mail is not an address on sub.kontur.example",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@t.me",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a colour by name",
+   "problem": "tab.look.colors.bg is not a #RRGGBB colour",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "red",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "no colour",
+   "problem": "tab.look.colors.extra is not a #RRGGBB colour",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a font of its own",
+   "problem": "tab.look.text \"Comic Sans MS\" is not one of Geist, Inter, Spectral, Geist Mono",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Comic Sans MS",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a radius with a fraction",
+   "problem": "tab.look.radius is not a whole number from 0 to 40",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12.5,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a radius past the end",
+   "problem": "tab.look.radius is not a whole number from 0 to 40",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 41,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "lines that are not yes or no",
+   "problem": "tab.look.lines is not true or false",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10,
+     "lines": "yes"
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a word left out",
+   "problem": "tab.words.on is empty",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a word too long",
+   "problem": "tab.words.on is not a text of up to 24 characters",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "xxxxxxxxxxxxxxxxxxxxxxxxx",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a word of spaces",
+   "problem": "tab.words.go is empty",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "   ",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a word that turns the line around",
+   "problem": "tab.words.go has characters that are not text",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "a‮b",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "no screens",
+   "problem": "tab.pages needs 1 to 6 screens",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": []
+   }
+  },
+  {
+   "name": "seven screens",
+   "problem": "tab.pages needs 1 to 6 screens",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     },
+     {
+      "id": "x5",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "x6",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "two screens with one id",
+   "problem": "tab.pages[1].id is not 1 to 20 lowercase letters, digits and dashes, or is there twice",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "home",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "two blocks with one id",
+   "problem": "tab.pages[0].blocks[1].id is not 1 to 20 lowercase letters, digits and dashes, or is there twice",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "a",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "an id with a capital letter",
+   "problem": "tab.pages[0].id is not 1 to 20 lowercase letters, digits and dashes, or is there twice",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "Home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "seventeen blocks",
+   "problem": "tab.pages[0].blocks is not a list of up to 16 blocks",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "b0",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b1",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b2",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b3",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b4",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b5",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b6",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b7",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b8",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b9",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b10",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b11",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b12",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b13",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b14",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b15",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       },
+       {
+        "id": "b16",
+        "kind": "text",
+        "w": 4,
+        "h": 1
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a block wider than the screen",
+   "problem": "tab.pages[0].blocks[0].w is not a whole number from 2 to 12",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 13,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "an icon V2pn does not have",
+   "problem": "tab.pages[0].icon \"skull\" is not one of home, globe, chart, card, help, users, game, film, phone, all, power, star, pc, mob, tv, chat, mail, bell, gear, route, text, image, hash, pulse, list",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "skull",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a tap V2pn does not know",
+   "problem": "tab.pages[0].blocks[5].tap \"run\" is not one of toggle, best, cabinet, pay, support",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       },
+       {
+        "id": "p",
+        "kind": "button",
+        "w": 4,
+        "h": 1,
+        "tap": "run"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a tone V2pn does not have",
+   "problem": "tab.pages[0].blocks[0].tone \"neon\" is not one of card, ink, accent, extra, none",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "neon",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a name too long",
+   "problem": "tab.pages[0].name is not a text of up to 16 characters",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Очень длинное имя",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a version with spaces",
+   "problem": "tab.version is not up to 12 letters, digits, dots and dashes",
+   "tab": {
+    "v": 1,
+    "version": "1 0",
+    "nav": "left",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "another navigation",
+   "problem": "tab.nav \"right\" is not one of left, top, bottom",
+   "tab": {
+    "v": 1,
+    "version": "1.0",
+    "nav": "right",
+    "look": {
+     "colors": {
+      "bg": "#E6E9EC",
+      "card": "#FFFFFF",
+      "ink": "#12161A",
+      "accent": "#2F4DFF",
+      "extra": "#C9D3FF"
+     },
+     "text": "Geist",
+     "head": "Geist",
+     "radius": 12,
+     "gap": 10
+    },
+    "words": {
+     "off": "Отключено",
+     "wait": "Подключаемся",
+     "on": "Подключено",
+     "go": "Подключиться",
+     "cancel": "Отменить",
+     "stop": "Отключиться"
+    },
+    "links": {
+     "pay": "https://kontur.example/pay",
+     "reserve": "https://t.me/kontur_example_bot",
+     "support": "https://t.me/kontur_example_help",
+     "mail": "help@kontur.example",
+     "cabinet": "https://kontur.example/cabinet"
+    },
+    "pages": [
+     {
+      "id": "home",
+      "name": "Обзор",
+      "icon": "home",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "connect",
+        "look": "panel",
+        "tone": "ink",
+        "w": 4,
+        "h": 5
+       },
+       {
+        "id": "b",
+        "kind": "map",
+        "w": 8,
+        "h": 5
+       },
+       {
+        "id": "c",
+        "kind": "speed",
+        "look": "speed",
+        "w": 6,
+        "h": 3,
+        "title": "Скорость"
+       },
+       {
+        "id": "d",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 3
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 3,
+        "h": 3,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "servers",
+      "name": "Серверы",
+      "icon": "globe",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "servers",
+        "look": "table",
+        "w": 12,
+        "h": 8,
+        "title": "Серверы"
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "name": "Расход",
+      "icon": "chart",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "usage",
+        "w": 9,
+        "h": 4,
+        "title": "Расход по дням"
+       },
+       {
+        "id": "b",
+        "kind": "stat",
+        "look": "left",
+        "tone": "accent",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "c",
+        "kind": "stat",
+        "look": "days",
+        "w": 3,
+        "h": 2
+       },
+       {
+        "id": "d",
+        "kind": "devices",
+        "w": 6,
+        "h": 4,
+        "title": "Устройства"
+       },
+       {
+        "id": "e",
+        "kind": "speed",
+        "look": "ping",
+        "w": 6,
+        "h": 4,
+        "title": "Отклик"
+       }
+      ]
+     },
+     {
+      "id": "pay",
+      "name": "Оплата",
+      "icon": "card",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "plan",
+        "tone": "ink",
+        "w": 4,
+        "h": 4
+       },
+       {
+        "id": "b",
+        "kind": "tariffs",
+        "w": 8,
+        "h": 4,
+        "title": "Сменить тариф",
+        "items": "Месяц | 390 ₽ | 100 ГБ, 5 устройств\nКвартал | 990 ₽ | 300 ГБ, 5 устройств\nГод | 3 490 ₽ | без счётчика, 10 устройств"
+       },
+       {
+        "id": "c",
+        "kind": "options",
+        "w": 6,
+        "h": 4,
+        "title": "Настройки"
+       },
+       {
+        "id": "d",
+        "kind": "news",
+        "w": 6,
+        "h": 4,
+        "title": "Что нового",
+        "items": "18 декабря | Добавили сервер в Варшаве\n12 декабря | Ночью 20 минут чинили Амстердам, всё работает"
+       }
+      ]
+     },
+     {
+      "id": "help",
+      "name": "Помощь",
+      "icon": "help",
+      "blocks": [
+       {
+        "id": "a",
+        "kind": "diag",
+        "w": 6,
+        "h": 5,
+        "title": "Не работает? Проверим"
+       },
+       {
+        "id": "b",
+        "kind": "help",
+        "w": 6,
+        "h": 5,
+        "title": "Написать нам",
+        "note": "обычно отвечаем за 10 минут"
+       },
+       {
+        "id": "c",
+        "kind": "faq",
+        "w": 12,
+        "h": 3,
+        "title": "Частые вопросы",
+        "items": "Как подключить телефон? | Откройте кабинет на телефоне, там есть инструкция.\nПочему упала скорость? | Вечером серверы заняты. Выберите другой.\nКак отменить подписку? | В кабинете, в разделе «Оплата». Деньги за оставшиеся дни вернём."
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

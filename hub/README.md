@@ -188,7 +188,13 @@ two months if it stops (V2pn caps a hub-signed listing at published + 60 days as
 `index.html`, `page.js` (no inline script: works under `script-src 'self'`), the logos, the mark and the background; the
 page takes the site's window styles (`/assets/site/site.css`), V2pn's flags and map and its font from the site. With
 `#sub=<subscription>` in its address the page offers «Открыть в V2pn» (`v2pn://add?url=…&partner=<id>&name=…`); the
-part after `#` never reaches the server. A partner taken down drops out of the index (V2pn prunes it) and its page says
+part after `#` never reaches the server. A provider with a tab of its own (`"tab"` in partner.json; for now only `import-partner` brings one,
+and a save in the cabinet's form keeps it) gets a lighter page instead (`lib/tab-page.mjs`): two steps, download V2pn and open the tab,
+in the tab's colours, with its size; without `#sub=` its button is `v2pn://add?partner=<id>&name=…`, and on a phone it offers to
+send the link to oneself. `lib/tab.mjs` checks the tab by the rules of V2pn's reader (the cases both must agree on:
+`test/tab-cases.mjs`). Its listing carries `"tab": {"screens", "accent", "mark": {file, size, sha256}}` after `"pack"`, and its
+mark, up to 128 KB, lies beside the packs as `mark-<id>.png`: V2pn asks the person from these before it downloads the pack
+(5 MB at most). A partner taken down drops out of the index (V2pn prunes it) and its page says
 it was taken down, in V2pn's colours. A partner waiting for its domain has neither pack nor page.
 
 **Downloads.** `GET /r/<name>` (`windows-x64`, `windows-arm64`, `windows-x64-zip`, `windows-arm64-zip`, `macos-arm64`,

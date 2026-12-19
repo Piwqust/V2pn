@@ -3,6 +3,7 @@
 // partner.json built from them as docs/partners/partner.schema.json describes it.
 import { colors as C } from './colors.mjs';
 import { HubError } from './errors.mjs';
+import { readTab, tabPictures } from './tab.mjs';
 import { COLOUR, httpsUrl, linkAllowed, oneLine, partnerLink, partnerSite, validName } from './validate.mjs';
 
 // The rule of cabinet and support links lives in validate.mjs, with the list V2pn mirrors.
@@ -27,6 +28,10 @@ const SHA = /^[0-9a-f]{64}$/;
 export const LAYOUTS = ['v2pn', 'stickers'];
 // The words the site's form uses for the background, next to the pack's own.
 const BACKGROUNDS = { none: 'none', map: 'none', gradient: 'gradient', image: 'image', picture: 'image' };
+
+// A look may carry the provider's own tab: tab: {data, pictures}, where data is partner.json's "tab" and pictures maps the
+// names its blocks use to uploads. It comes with an import (service.importPartner); the cabinet's form does not edit it,
+// so saving the form keeps it (service.savePartner).
 
 /** A look with nothing but the name. */
 export function defaultLook(name) {
@@ -148,6 +153,14 @@ export function lookProblems(look, { pictures, domains }) {
     if (!httpsUrl(link)) p[`links.${key}`] = 'Ссылка должна начинаться с https://.';
     else if (domains && !linkAllowed(link, domains)) p[`links.${key}`] = `Ссылка должна вести на ${linkPlaces(domains)}, либо на t.me.`;
   }
+  if (look.tab && domains) {
+    try {
+      readTab(look.tab.data, domains, name => Object.hasOwn(look.tab.pictures, name));
+      if (Object.values(look.tab.pictures).some(sha => !pictures.has(sha))) p.tab = 'Картинки вкладки нет среди загруженных.';
+    } catch (e) {
+      p.tab = `Вкладка не проходит проверку: ${e.message}`;
+    }
+  }
   return p;
 }
 
@@ -186,11 +199,17 @@ export function packObject(id, look, assets) {
   if (has('logo')) brand.logo = FILE.logo;
   if (has('logoOnLight')) brand.logoOnLight = FILE.logoOnLight;
   if (has('mark')) brand.mark = FILE.mark;
-  const pack = { schema: 1, id, name: look.name, brand, theme: { palette: { brand: theme.brand } } };
-  if (theme.background.type === 'gradient') pack.theme.background = { type: 'gradient', colors: theme.background.colors };
-  if (theme.background.type === 'image') pack.theme.background = { type: 'image', art: theme.background.art };
-  // V2pn's own layout is what a pack without one gets; leaving it out keeps such packs as they were.
-  if (look.layout && look.layout !== 'v2pn') pack.theme.layout = look.layout;
+  const pack = { schema: 1, id, name: look.name, brand };
+  if (look.tab) {
+    // A tab of its own has its own colours: the theme dresses V2pn's window, which such a tab does not show.
+    pack.tab = look.tab.data;
+  } else {
+    pack.theme = { palette: { brand: theme.brand } };
+    if (theme.background.type === 'gradient') pack.theme.background = { type: 'gradient', colors: theme.background.colors };
+    if (theme.background.type === 'image') pack.theme.background = { type: 'image', art: theme.background.art };
+    // V2pn's own layout is what a pack without one gets; leaving it out keeps such packs as they were.
+    if (look.layout && look.layout !== 'v2pn') pack.theme.layout = look.layout;
+  }
   if (look.api) pack.api = look.api;
   if (look.login) pack.login = true;
   const links = {};
@@ -218,6 +237,12 @@ export function packObject(id, look, assets) {
 /** The pack names and slots of the pictures <look> puts into its pack. */
 export function packPictures(look) {
   const theme = themeOf(look);
-  return PICTURES.filter(key => look[key] && (key !== 'backdrop' || theme.background.type === 'image'))
+  const own = PICTURES.filter(key => look[key] && (key !== 'backdrop' || (theme.background.type === 'image' && !look.tab)))
     .map(key => ({ key, sha: look[key], name: FILE[key] }));
+  if (!look.tab) return own;
+  const shown = tabPictures(look.tab.data).map(name => ({ key: `tab:${name}`, sha: look.tab.pictures[name], name }));
+  for (const p of shown) {
+    if (own.some(o => o.name === p.name && o.sha !== p.sha)) throw new Error(`the tab's picture ${p.name} has the name of another picture of the pack`);
+  }
+  return [...own, ...shown.filter(p => !own.some(o => o.name === p.name))];
 }

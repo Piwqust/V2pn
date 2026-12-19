@@ -3,7 +3,7 @@
 // files on one origin, under the live Content-Security-Policy. Development only: it is not deployed (hub/README.md).
 //
 //   node dev/serve.mjs [--port 8790] [--site ../site/dist] [--data <dir>] [--owner owner]
-//                      [--fixture [--unproved]] [--configra] [--downloads]
+//                      [--fixture [--unproved]] [--configra] [--import <folder>] [--downloads]
 //
 // --site      the built site (cd site && npm run build); unknown paths get its 404.html, as Caddy serves them.
 // --data      where the hub keeps its database and keys (default: a new temporary folder). The hub's public folder
@@ -15,6 +15,7 @@
 //             account's DNS record is there), so a partner goes live on save; with --unproved they have none, and a
 //             partner waits for its domain as on the server without the record.
 // --configra  imports ../partners/configra as a live partner with its account right approved (login: configra).
+// --import    imports any partner folder the same way, as tools/partner.cs packed it (a provider with a tab of its own).
 // --downloads fills the download, update-check and failed-update counters of the last 30 days with made-up numbers
 //             for the moderators' charts.
 import dns from 'node:dns';
@@ -129,12 +130,11 @@ const config = loadConfig({
 });
 hub = createHub(config, { net: devNet });
 
-if (opt('configra', false)) {
-  const folder = path.join(here, '..', '..', 'partners', 'configra');
+for (const folder of [opt('configra', false) && path.join(here, '..', '..', 'partners', 'configra'), opt('import', false)].filter(Boolean)) {
   try {
-    hub.importPartner(folder);
+    hub.importPartner(path.resolve(String(folder)));
   } catch (e) {
-    console.error(`configra not imported: ${e.message}`);
+    console.error(`${folder} not imported: ${e.message}`);
   }
 }
 if (opt('downloads', false)) {

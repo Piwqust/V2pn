@@ -7,9 +7,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dotnetJson } from './jsonfmt.mjs';
 import { colors as C } from './colors.mjs';
-import { actionProblem, linkAllowed, packObject, packPictures, themeOf } from './look.mjs';
+import { SLOT_OF, actionProblem, linkAllowed, packObject, packPictures, themeOf } from './look.mjs';
 import { buildDownPage, buildPage } from './page.mjs';
 import { routingBytes } from './routing.mjs';
+import { MAX_MARK, MAX_TAB_ZIP, markName, readTab } from './tab.mjs';
+import { buildTabPage } from './tab-page.mjs';
 import { domainAllowed, domainsOverlap } from './validate.mjs';
 import { makeZip, readZip } from './zip.mjs';
 import { publicKeyOf, signature, verify } from './keys.mjs';
@@ -53,13 +55,21 @@ export function listingUntil(until, today) {
   return until && until < rolling ? until : rolling;
 }
 
-/** partner-index.json for <listings> ({id, name, domains, grants, until, reviewed?, pack: {file, size, sha256}}), by id. */
+/**
+ * partner-index.json for <listings> ({id, name, domains, grants, until, reviewed?, pack: {file, size, sha256}, tab?}), by id.
+ * "tab" is there for a provider with a tab of its own: {screens, accent, mark?: {file, size, sha256}}. V2pn asks the person about
+ * the tab from these and the pack's size, before it downloads anything.
+ */
 export function indexBytes(listings, published, newline = '\n') {
   const partners = [...listings].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map(l => {
     const item = { id: l.id, name: l.name, domains: [...l.domains], grants: [...l.grants] };
     if (l.reviewed && Object.keys(l.reviewed).length) item.reviewed = { ...l.reviewed };
     item.until = l.until;
     item.pack = { file: l.pack.file, size: l.pack.size, sha256: l.pack.sha256 };
+    if (l.tab) {
+      const { screens, accent, mark } = l.tab;
+      item.tab = { screens, accent, mark: mark && { file: mark.file, size: mark.size, sha256: mark.sha256 } };
+    }
     return item;
   });
   return dotnetJson({ schema: 1, published, partners }, newline);
@@ -79,7 +89,8 @@ export function buildPack(partner, readUpload, today) {
     if (!p.content) throw new Error(`${partner.id}: the picture ${p.key} is missing`);
     if (sha256(p.content) !== p.sha) throw new Error(`${partner.id}: the picture ${p.key} is damaged`);
     const size = C.imageSize(p.content);
-    if (!size || !C.SLOTS[p.key === 'backdrop' ? 'backdrop' : p.key === 'mark' ? 'mark' : 'logo'].fits(size[0], size[1]) || p.content.length > C.MAX_ASSET) {
+    const fits = size && (p.key.startsWith('tab:') || C.SLOTS[SLOT_OF[p.key]].fits(size[0], size[1]));
+    if (!fits || p.content.length > C.MAX_ASSET) {
       throw new Error(`${partner.id}: the picture ${p.key} does not fit its slot`);
     }
   }
@@ -96,6 +107,8 @@ export function buildPack(partner, readUpload, today) {
     else links[key] = link;
   }
   const full = { ...look, links, api, login: Boolean(api && approved.account?.login), actions, lock: approved.lock === true };
+  // Checked again with every publication: the partner's domains, which its tab's links must be on, may have changed.
+  const tab = look.tab ? readTab(look.tab.data, partner.domains, name => pictures.some(p => p.name === name)) : null;
   const pack = packObject(partner.id, full, pictures);
   const files = pictures.map(p => ({ name: p.name, content: p.content }));
   const reviewed = {};
@@ -109,6 +122,7 @@ export function buildPack(partner, readUpload, today) {
   const packBytes = dotnetJson(pack);
   if (packBytes.length > MAX_PACK_BYTES) throw new Error(`${partner.id}: partner.json is larger than 64 KB`);
   const zip = makeZip([{ name: 'partner.json', content: packBytes }, ...files]);
+  if (tab && zip.length > MAX_TAB_ZIP) throw new Error(`${partner.id}: the tab with its pictures is larger than 5 MB`);
   const grants = ['edition'];
   if (full.api) grants.push('account');
   if (full.actions.length) grants.push('actions');
@@ -123,7 +137,13 @@ export function buildPack(partner, readUpload, today) {
     until: listingUntil(partner.until, today),
     pack: { file: `partner-${partner.id}.zip`, size: zip.length, sha256: sha256(zip) },
   };
-  return { listing, zip, packBytes, look: full, pictures, dropped };
+  // The mark lies beside the packs too: V2pn's question shows it before anything is installed.
+  const mark = tab ? pictures.find(p => p.key === 'mark' && p.content.length <= MAX_MARK)?.content : null;
+  if (tab) {
+    listing.tab = { ...tab };
+    if (mark) listing.tab.mark = { file: markName(partner.id, 'mark.png'), size: mark.length, sha256: sha256(mark) };
+  }
+  return { listing, zip, packBytes, look: full, pictures, dropped, mark };
 }
 
 /** Reads a built pack back the way V2pn checks it (sizes, hashes, entries, id); throws on the first mismatch. */
@@ -166,8 +186,11 @@ export function buildPublication(partners, { readUpload, today, published, origi
       const pack = buildPack(partner, readUpload, today);
       verifyPack(pack.listing, pack.zip);
       const pics = Object.fromEntries(pack.pictures.map(p => [p.key, p.content]));
-      const page = buildPage({ id: partner.id, name: pack.listing.name, domains: pack.listing.domains, look: pack.look,
-        theme: themeOf(pack.look), pictures: pics, origin, repo });
+      const about = { id: partner.id, name: pack.listing.name, domains: pack.listing.domains, origin };
+      const page = pack.listing.tab
+        ? buildTabPage({ ...about, tab: pack.look.tab.data, size: pack.listing.pack.size, mark: pics.mark,
+          cabinet: pack.look.tab.data.links?.cabinet || pack.look.links.cabinet })
+        : buildPage({ ...about, look: pack.look, theme: themeOf(pack.look), pictures: pics, repo });
       if (pack.dropped.length) notes.push({ partner: partner.id, links: pack.dropped });
       built.push({ ...pack, page });
     } catch (e) {
@@ -291,10 +314,11 @@ function replaceDir(dir, files) {
 }
 
 export const isPublishedName = name => name === INDEX_FILE || name === `${INDEX_FILE}.sig` || name === LEGACY_INDEX_FILE
-  || name === `${LEGACY_INDEX_FILE}.sig` || /^partner-[a-z0-9][a-z0-9-]{1,31}\.zip$/.test(name);
+  || name === `${LEGACY_INDEX_FILE}.sig` || /^partner-[a-z0-9][a-z0-9-]{1,31}\.zip$/.test(name)
+  || /^mark-[a-z0-9][a-z0-9-]{1,31}\.(png|webp|jpe?g)$/.test(name);
 
 /**
- * Writes <publication> under <publicDir>: partners/latest/download/ (zips first, then the indexes and their
+ * Writes <publication> under <publicDir>: partners/latest/download/ (zips and marks first, then the indexes and their
  * signatures) and p/<id>/ for each partner, published or taken down. <previousPages> are the ids whose pages the hub
  * wrote before; the pages of the others are removed. Returns the ids of the pages now out.
  */
@@ -305,8 +329,15 @@ export function writePublication(publicDir, publication, key, previousPages = []
   for (const b of publication.built) {
     writeAtomic(path.join(out, b.listing.pack.file), b.zip);
     keep.add(b.listing.pack.file);
+    if (b.mark) {
+      writeAtomic(path.join(out, b.listing.tab.mark.file), b.mark);
+      keep.add(b.listing.tab.mark.file);
+    }
   }
-  for (const listing of publication.kept) keep.add(listing.pack.file);
+  for (const listing of publication.kept) {
+    keep.add(listing.pack.file);
+    if (listing.tab?.mark) keep.add(listing.tab.mark.file);
+  }
   writeSignedIndex(path.join(out, LEGACY_INDEX_FILE), publication.legacy, key);
   writeSignedIndex(path.join(out, INDEX_FILE), publication.index, key);
   for (const name of fs.readdirSync(out)) {

@@ -1,6 +1,6 @@
-// Writes hub/test/fixtures/csharp/: a publication made by the hub with a throwaway key (Configra imported, and a
-// partner "kestrel" saved on the hub with its special rights approved), its public key, and the colours the hub's
-// port derives for a set of themes. v2rayN/ServiceLib.Tests/V2pn/V2pnHubFixtureTests.cs reads it with V2pn's own code.
+// Writes hub/test/fixtures/csharp/: a publication made by the hub with a throwaway key (Configra and the demo provider
+// with a tab of its own, "kontur", imported, and a partner "kestrel" saved on the hub with its special rights approved),
+// its public key, the colours the hub's port derives for a set of themes, and tabs with what the hub says of each. v2rayN/ServiceLib.Tests/V2pn/V2pnHubFixtureTests.cs reads it with V2pn's own code.
 //
 //   node hub/test/make-csharp-fixture.mjs
 import fs from 'node:fs';
@@ -8,7 +8,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { colors as C } from '../lib/colors.mjs';
 import { publicKeyOf } from '../lib/keys.mjs';
-import { makePng, serve, startHub, testNet, txtRecords } from './helpers.mjs';
+import { readTab } from '../lib/tab.mjs';
+import { makePng, packFolder, serve, startHub, testNet, txtRecords } from './helpers.mjs';
+import { DOMAINS, PICTURES, konturFolder, tabCases } from './tab-cases.mjs';
 
 const out = fileURLToPath(new URL('./fixtures/csharp/', import.meta.url));
 const configra = fileURLToPath(new URL('../../partners/configra', import.meta.url));
@@ -22,6 +24,10 @@ const env = await startHub({
 try {
   const { hub, config } = env;
   hub.importPartner(configra);
+  const kontur = path.join(env.root, 'packs', 'kontur');
+  fs.cpSync(fileURLToPath(konturFolder), kontur, { recursive: true });
+  packFolder(kontur);
+  hub.importPartner(kontur);
 
   // Kestrel: a provider that went the whole way on the hub, every special right approved, routing included.
   const { account } = await hub.auth.register('kestrel', 'fixture-password', '127.0.0.1');
@@ -80,6 +86,13 @@ try {
     }
   }
   fs.writeFileSync(path.join(out, 'colours.json'), JSON.stringify(colours, null, 2) + '\n');
+
+  // What the hub's reader of a tab says of each of these, for V2pn's to say the same.
+  fs.writeFileSync(path.join(out, 'tabs.json'), JSON.stringify({ domains: DOMAINS, pictures: PICTURES, cases: tabCases().map(({ name, tab }) => {
+    let problem = '';
+    try { readTab(tab, DOMAINS, n => PICTURES.includes(n)); } catch (e) { problem = e.message; }
+    return { name, problem, tab };
+  }) }, null, 1) + '\n');
   process.stdout.write(`wrote ${fs.readdirSync(out).sort().join(', ')} into ${out}\n`);
 } finally {
   await env.close();

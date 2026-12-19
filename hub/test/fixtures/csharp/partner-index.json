@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "published": "2026-11-19T16:19:49Z",
+  "published": "2026-12-19T00:49:13Z",
   "partners": [
     {
       "id": "configra",
@@ -13,7 +13,7 @@
         "edition",
         "account"
       ],
-      "until": "2027-11-16",
+      "until": "2027-02-17",
       "pack": {
         "file": "partner-configra.zip",
         "size": 31440,
@@ -36,11 +36,36 @@
       "reviewed": {
         "routing.json": "414cf548e9f8e17557843197080ef3a70870cfaf508c6b2c808b11ebad3cbc00"
       },
-      "until": "2027-11-19",
+      "until": "2027-02-17",
       "pack": {
         "file": "partner-kestrel.zip",
         "size": 2138,
         "sha256": "c4c86688ddd0ac44ba74ceefb08f0929b345bab63a70eef004fb8f788a1c9249"
+      }
+    },
+    {
+      "id": "kontur",
+      "name": "Контур",
+      "domains": [
+        "sub.kontur.example"
+      ],
+      "grants": [
+        "edition"
+      ],
+      "until": "2027-02-17",
+      "pack": {
+        "file": "partner-kontur.zip",
+        "size": 73323,
+        "sha256": "a65c8ece49422e933b6077054cd572b09f27a9be76256a8528c5165245bc00af"
+      },
+      "tab": {
+        "screens": 5,
+        "accent": "#2F4DFF",
+        "mark": {
+          "file": "mark-kontur.png",
+          "size": 71646,
+          "sha256": "6ac7787e6f0d60f8ef860d94bc6cebf2ac5ce2679ce57b5674e93882793876b4"
+        }
       }
     }
   ]

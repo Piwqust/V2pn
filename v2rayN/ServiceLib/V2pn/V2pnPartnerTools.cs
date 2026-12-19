@@ -149,7 +149,8 @@ public static class V2pnPackWriter
 public sealed record V2pnPartnerSource(string Id, string Name, IReadOnlyList<string> Domains, IReadOnlyList<string> Grants, DateOnly Until, string? Contact);
 
 /// <summary>One partner ready to publish: its listing as the index will carry it, its zip, and what the owner should know.</summary>
-public sealed record V2pnPublishedPartner(V2pnPartnerListing Listing, byte[] Zip, IReadOnlyList<string> Notes, string? Contact);
+/// <param name="Mark">The bytes of the listing's <see cref="V2pnPartnerTabInfo.Mark"/>, published beside the zip; null without one.</param>
+public sealed record V2pnPublishedPartner(V2pnPartnerListing Listing, byte[] Zip, IReadOnlyList<string> Notes, string? Contact, byte[]? Mark = null);
 
 /// <summary>
 /// Everything a publication writes: partner-index.json (to be signed as these bytes), one zip per partner, and
@@ -301,6 +302,10 @@ public static class V2pnPartnerPublisher
         foreach (var partner in publication.Partners)
         {
             Put(partner.Listing.Zip.File, partner.Zip);
+            if (partner.Listing.Tab?.Mark is { } mark && partner.Mark != null)
+            {
+                Put(mark.Name, partner.Mark);
+            }
         }
         return written;
     }
@@ -310,7 +315,9 @@ public static class V2pnPartnerPublisher
         name != null && (name == V2pnPartnerTrust.IndexFile || name == V2pnPartnerTrust.IndexFile + ".sig"
             || name == V2pnPartnerTrust.LegacyIndexFile || name == V2pnPartnerTrust.LegacyIndexFile + ".sig"
             || (name.StartsWith("partner-", StringComparison.Ordinal) && name.EndsWith(".zip", StringComparison.Ordinal)
-                && V2pnPartnerTrust.ValidId(name["partner-".Length..^".zip".Length])));
+                && V2pnPartnerTrust.ValidId(name["partner-".Length..^".zip".Length]))
+            || (name.StartsWith("mark-", StringComparison.Ordinal) && V2pnPartnerTrust.IsPictureName(name)
+                && V2pnPartnerTrust.ValidId(Path.GetFileNameWithoutExtension(name)["mark-".Length..])));
 
     /// <summary>One partners/&lt;id&gt; folder checked and packed; null with the reason when the app would refuse any of it.</summary>
     public static V2pnPublishedPartner? Build(string folder, DateOnly today, out string error, bool local = false)
@@ -387,14 +394,37 @@ public static class V2pnPartnerPublisher
         {
             return null;
         }
-        V2pnPartnerSlots.Fit(pack, name => unpacked.GetValueOrDefault(name), out var slotNotes);
+        var shown = V2pnPartnerSlots.Fit(pack, name => unpacked.GetValueOrDefault(name), out var slotNotes);
+        byte[]? markBytes = null;
+        if (pack.Tab is { } tab)
+        {
+            if (zip.Length > V2pnPartnerTrust.MaxTabZipBytes)
+            {
+                error = $"a provider's tab takes at most {V2pnPartnerTrust.MaxTabZipBytes / 1024 / 1024} MB with its pictures; this one is {zip.Length / 1024.0 / 1024:0.0} MB.";
+                return null;
+            }
+            V2pnPartnerAsset? mark = null;
+            if (shown.Mark is { } picture && unpacked.GetValueOrDefault(picture) is { } bytes)
+            {
+                if (bytes.Length <= V2pnPartnerTrust.MaxMarkBytes)
+                {
+                    markBytes = bytes;
+                    mark = new V2pnPartnerAsset(V2pnPartnerTrust.MarkName(source.Id, picture), bytes.LongLength, Convert.ToHexStringLower(SHA256.HashData(bytes)));
+                }
+                else
+                {
+                    notes.Add($"{picture} is larger than {V2pnPartnerTrust.MaxMarkBytes / 1024} KB: until the tab is downloaded V2pn shows a letter in its place");
+                }
+            }
+            listing = listing with { Tab = new V2pnPartnerTabInfo(tab.Pages.Count, tab.Look.Accent, mark) };
+        }
         notes.AddRange(slotNotes.Select(n => $"picture not shown: {n}"));
         notes.AddRange(pack.Notes);
         notes.AddRange((pack.Theme?.Notes ?? []).Select(n => $"theme: {n}"));
         var features = V2pnPartnerFeatures.Read(listing, pack, name => unpacked.GetValueOrDefault(name));
         notes.AddRange(features.Files.Where(f => f.State != V2pnReviewState.Ready).Select(f => $"{f.Name} is not used: {f.Problem}"));
         error = string.Empty;
-        return new V2pnPublishedPartner(listing, zip, notes, source.Contact);
+        return new V2pnPublishedPartner(listing, zip, notes, source.Contact, markBytes);
     }
 
     /// <summary>partner-index.json (or partners.json) for <paramref name="listings"/>, by id; the bytes the root key signs.</summary>
@@ -426,6 +456,19 @@ public static class V2pnPartnerPublisher
                 ["size"] = listing.Zip.Size,
                 ["sha256"] = listing.Zip.Sha256,
             };
+            if (listing.Tab is { } tab)
+            {
+                var about = new JsonObject { ["screens"] = tab.Screens };
+                if (tab.Accent != null)
+                {
+                    about["accent"] = tab.Accent;
+                }
+                if (tab.Mark is { } mark)
+                {
+                    about["mark"] = new JsonObject { ["file"] = mark.Name, ["size"] = mark.Size, ["sha256"] = mark.Sha256 };
+                }
+                item["tab"] = about;
+            }
             partners.Add((JsonNode)item);
         }
         return V2pnPartnerSigning.Json(new JsonObject

@@ -24,7 +24,7 @@ public static class V2pnPreset
             {
                 continue;
             }
-            var url = V2pnDeepLink.Parse(line)?.SubscriptionUrl ?? (V2pnSubs.IsHttpLink(line) ? line : null);
+            var url = (V2pnDeepLink.Parse(line) is { HasSubscription: true } link ? link.SubscriptionUrl : null) ?? (V2pnSubs.IsHttpLink(line) ? line : null);
             if (url != null && !links.Contains(url, StringComparer.Ordinal))
             {
                 links.Add(url);

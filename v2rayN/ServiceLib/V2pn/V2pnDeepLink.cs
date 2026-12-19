@@ -5,15 +5,22 @@ namespace ServiceLib;
 /// <summary>
 /// A subscription a website or a bot asked V2pn to add, with the name it suggested and the provider whose link it is
 /// (<paramref name="Partner"/>: its id when the link says so; V2pnPartners.ComeFromLinkAsync checks it against the signed
-/// index before anything comes of it).
+/// index before anything comes of it). A provider's link may carry no subscription, only the provider
+/// (<see cref="HasSubscription"/> is false, <paramref name="SubscriptionUrl"/> empty): it asks for the provider's tab, where
+/// the person signs in.
 /// </summary>
-public sealed record V2pnAddLink(string SubscriptionUrl, string? Name, string Scheme, string? Partner = null);
+public sealed record V2pnAddLink(string SubscriptionUrl, string? Name, string Scheme, string? Partner = null)
+{
+    public bool HasSubscription => SubscriptionUrl.Length > 0;
+}
 
 /// <summary>
 /// v2pn://add?url=…&amp;name=…[&amp;partner=&lt;id&gt;] from a provider's cabinet, bot or page, and the add links other
 /// clients use (happ://add/…, v2raytun://import/…, hiddify://import/…), so a provider's existing buttons reach V2pn
 /// too. Also a provider's page on V2pn's site with its subscription after "#sub=" (https://v2pn.angleford.co/p/&lt;id&gt;/#sub=…,
 /// what its "Open in V2pn" button turns into v2pn://add?…&amp;partner=&lt;id&gt;), when the person pastes that address.
+/// Without a subscription, v2pn://add?partner=&lt;id&gt; and the bare page ask for the provider's tab alone; V2pn 1.8 and
+/// older take no such link.
 /// A link is never acted on silently: the window asks before adding.
 /// </summary>
 public static class V2pnDeepLink
@@ -65,7 +72,15 @@ public static class V2pnDeepLink
                 var origin = uri.GetLeftPart(UriPartial.Authority);
                 var path = PagePath.Match(uri.AbsolutePath);
                 if (!PageOrigins.Any(o => string.Equals(o, origin, StringComparison.OrdinalIgnoreCase)) || !path.Success
-                    || uri.Query.Length > 0 || !uri.Fragment.StartsWith("#sub=", StringComparison.Ordinal))
+                    || uri.Query.Length > 0)
+                {
+                    return null;
+                }
+                if (uri.Fragment.TrimStart('#').Length == 0)
+                {
+                    return new V2pnAddLink(string.Empty, null, "page", path.Groups[1].Value);
+                }
+                if (!uri.Fragment.StartsWith("#sub=", StringComparison.Ordinal))
                 {
                     return null;
                 }
@@ -108,7 +123,13 @@ public static class V2pnDeepLink
             default:
                 return null;
         }
-        if (!V2pnSubs.IsHttpLink(url))
+        partner = partner?.Trim();
+        // A subscription that is there and is not a link spoils the whole address; one left out leaves the provider's tab.
+        if (scheme == Scheme && url.IsNullOrEmpty() && V2pnPartnerTrust.ValidId(partner))
+        {
+            url = string.Empty;
+        }
+        else if (!V2pnSubs.IsHttpLink(url))
         {
             return null;
         }
@@ -117,7 +138,6 @@ public static class V2pnDeepLink
         {
             name = null;
         }
-        partner = partner?.Trim();
         return new V2pnAddLink(url!, name.IsNullOrEmpty() ? null : name, scheme, V2pnPartnerTrust.ValidId(partner) ? partner : null);
     }
 

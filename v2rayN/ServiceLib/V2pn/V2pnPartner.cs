@@ -4,6 +4,13 @@ namespace ServiceLib;
 public sealed record V2pnPartnerZip(string File, long Size, string Sha256);
 
 /// <summary>
+/// What the index says of a provider's own tab (partner.json "tab"), so V2pn can ask about it before it downloads
+/// anything: how many screens it has, its colour and its mark. Null for a provider that has only colours and a logo.
+/// </summary>
+/// <param name="Mark">mark-&lt;id&gt; beside the zips, pinned by size and SHA-256; null when the pack has none small enough.</param>
+public sealed record V2pnPartnerTabInfo(int Screens, string? Accent = null, V2pnPartnerAsset? Mark = null);
+
+/// <summary>
 /// A partner as the owner of V2pn lists it in partner-index.json, the index V2pn publishes with its releases and signs with the
 /// partner root key (<see cref="V2pnInfo.PartnerKeys"/>): which subscription domains are the partner's, what it may do,
 /// until when, and which pack it wears.
@@ -21,6 +28,9 @@ public sealed record V2pnPartnerListing(
 
     /// <summary>Which key signed the index this listing came from: a hub-signed listing never carries transport or core.</summary>
     public V2pnPartnerSigner Signer { get; init; } = V2pnPartnerSigner.Root;
+
+    /// <summary>The provider's own tab, when its pack has one ("tab"); V2pn 1.8 and older skip the field.</summary>
+    public V2pnPartnerTabInfo? Tab { get; init; }
 
     /// <summary>
     /// "reviewed": the SHA-256 of each file of the pack the owner of V2pn read by hand (routing.json, transport.json,
@@ -192,6 +202,12 @@ public static class V2pnPartnerTrust
     /// <summary>A pack's zip at most: partner.json, eight pictures and the three reviewed files, with room for the zip's own headers.</summary>
     public const int MaxZipBytes = MaxPackBytes + MaxAssets * MaxAssetBytes + 3 * V2pnReviewedFiles.MaxBytes + 64 * 1024;
 
+    /// <summary>A provider's tab at most, with its pictures: the size the person is asked about (docs/partners).</summary>
+    public const int MaxTabZipBytes = 5 * 1024 * 1024;
+
+    /// <summary>The mark beside the zips at most: it is fetched before the person has said yes to anything.</summary>
+    public const int MaxMarkBytes = 128 * 1024;
+
     private static readonly string[] AssetExtensions = [".png", ".webp", ".jpg", ".jpeg"];
     private static readonly Regex PartnerId = new("^[a-z0-9][a-z0-9-]{1,31}$", RegexOptions.CultureInvariant);
     private static readonly Regex Colour = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
@@ -207,6 +223,9 @@ public static class V2pnPartnerTrust
 
     /// <summary>The name the zip of partner <paramref name="id"/> has in a release.</summary>
     public static string ZipName(string id) => $"partner-{id}.zip";
+
+    /// <summary>The name the mark of partner <paramref name="id"/> has beside the zips; <paramref name="picture"/> is its name in the pack.</summary>
+    public static string MarkName(string id, string picture) => $"mark-{id}{Path.GetExtension(picture).ToLowerInvariant()}";
 
     /// <summary>
     /// How long a hub-signed listing lasts after the index was published. The hub signs its index again every day, so
@@ -548,9 +567,30 @@ public static class V2pnPartnerTrust
         else
         {
             problem = string.Empty;
-            return new V2pnPartnerListing(id!, name, domains, grants, until, new V2pnPartnerZip(ZipName(id!), zipSize, zipHash), reviewed);
+            return new V2pnPartnerListing(id!, name, domains, grants, until, new V2pnPartnerZip(ZipName(id!), zipSize, zipHash), reviewed)
+            {
+                Tab = grants.Contains(V2pnPartnerGrants.Edition) && zipSize <= MaxTabZipBytes ? ParseTabInfo(id!, item["tab"] as JsonObject) : null,
+            };
         }
         return null;
+    }
+
+    // "tab" of a listing: without its number of screens there is none; a colour or a mark that breaks a rule is left out.
+    private static V2pnPartnerTabInfo? ParseTabInfo(string id, JsonObject? tab)
+    {
+        if (tab?["screens"] is not JsonValue value || !value.TryGetValue<int>(out var screens) || screens is < 1 or > V2pnTabReader.MaxPages)
+        {
+            return null;
+        }
+        var accent = Text(tab["accent"]);
+        V2pnPartnerAsset? mark = null;
+        if (tab["mark"] is JsonObject picture && Text(picture["file"]) is { } file && IsPictureName(file) && file == MarkName(id, file)
+            && picture["size"] is JsonValue sizeValue && sizeValue.TryGetValue<long>(out var size) && size is > 0 and <= MaxMarkBytes
+            && Text(picture["sha256"])?.ToLowerInvariant() is { Length: 64 } hash && hash.All(Uri.IsHexDigit))
+        {
+            mark = new V2pnPartnerAsset(file, size, hash);
+        }
+        return new V2pnPartnerTabInfo(screens, accent != null && Colour.IsMatch(accent) ? accent.ToUpperInvariant() : null, mark);
     }
 
     // Fields of the pack formats before the Accent and Scene look: read without error, used no more.

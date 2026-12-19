@@ -49,10 +49,10 @@ public enum V2pnPartnerGone
 /// on its domains; in V2pn's tab, and for a partner the person did not come from, it is just a subscription. A person
 /// who came from no partner gets nothing asked for or downloaded, and what an older V2pn kept of a partner is removed;
 /// only the sign-in by code (<see cref="LoginOffersAsync"/>), when the person opens it, and a provider's link
-/// (<see cref="ComeFromLinkAsync"/>), when the person follows it, ask for the index.
+/// (<see cref="ComeFromLinkAsync"/>, <see cref="OfferTabAsync"/>), when the person follows it, ask for the index.
 /// </para>
 /// </summary>
-public sealed class V2pnPartners
+public sealed partial class V2pnPartners
 {
     private static readonly Lazy<V2pnPartners> _instance = new(() =>
         new(V2pnInfo.PartnerKeys, () => Utils.GetConfigPath("partners"), V2pnEdition.Instance, V2pnInfo.PartnerHubKeys));
@@ -119,7 +119,7 @@ public sealed class V2pnPartners
     private V2pnPartnerListing? OpenListing => _edition.Tab is { } tab ? _index?.Get(tab) : null;
 
     /// <summary>Overridable for tests: the network.</summary>
-    public Func<string, CancellationToken, Task<V2pnHttp.Result>> Fetch { get; set; } = DefaultFetchAsync;
+    public Func<string, CancellationToken, Task<V2pnHttp.Result>> Fetch { get; set; } = DefaultFetch;
 
     /// <summary>Overridable for tests: where the index and the zips are published (a releases page: &lt;source&gt;/latest/download/...).</summary>
     public IReadOnlyList<string> Sources { get; set; } = V2pnInfo.PartnerSources;
@@ -217,6 +217,18 @@ public sealed class V2pnPartners
                 }
             }
             var index = _index = V2pnPartnerIndex.Merge(_hubIndex, _rootIndex);
+            // New versions that came while their tab was open: now is the next start.
+            var waiting = Path.Combine(root, WaitingFolder);
+            if (Directory.Exists(waiting))
+            {
+                foreach (var id in Directory.EnumerateDirectories(waiting).Select(Path.GetFileName).OfType<string>().Where(from.Contains).ToList())
+                {
+                    if (index?.Get(id) is { } next && next.Until >= Today())
+                    {
+                        TakeWaiting(next);
+                    }
+                }
+            }
             foreach (var dir in Directory.EnumerateDirectories(root))
             {
                 var id = Path.GetFileName(dir);
@@ -288,15 +300,31 @@ public sealed class V2pnPartners
                 var kept = Get(listing.Id);
                 if (kept != null && kept.Listing.Zip.Sha256 == listing.Zip.Sha256)
                 {
+                    DropWaiting(listing.Id);
                     continue;
                 }
-                var partner = await DownloadAsync(listing, cancellationToken);
-                if (partner != null)
+                // A provider's own tab does not change under the person's hands: while it is open, the new version waits for
+                // the next start (or for the person to ask, UpdateTabAsync).
+                var waits = kept?.Pack.Tab != null && _edition.IsOpen(listing.Id);
+                var here = _waiting.TryGetValue(listing.Id, out var waiting) && waiting.Sha256 == listing.Zip.Sha256;
+                if (waits && here)
                 {
-                    _errors.TryRemove(listing.Id, out _);
-                    _partners[partner.Id] = partner;
-                    Changed?.Invoke();
+                    continue;
                 }
+                var partner = here ? TakeWaiting(listing) : await DownloadAsync(listing, cancellationToken, waits);
+                if (partner == null)
+                {
+                    continue;
+                }
+                _errors.TryRemove(listing.Id, out _);
+                if (waits)
+                {
+                    _waiting[listing.Id] = listing.Zip;
+                    Logging.SaveLog($"{Tag}: {listing.Id}: the new version waits for the next start");
+                    continue;
+                }
+                _partners[partner.Id] = partner;
+                Changed?.Invoke();
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -319,15 +347,30 @@ public sealed class V2pnPartners
     /// GitHub release's copy the fallback, but each signer is judged against its own kept index: a lagging mirror of
     /// either is skipped, and neither can push the other out by its date.
     /// </summary>
-    private async Task RefreshIndexAsync(CancellationToken cancellationToken)
+    /// <param name="wanted">The partner a person waits for: once a source has answered for it, the others get only <see cref="OtherSources"/> more.</param>
+    private async Task RefreshIndexAsync(CancellationToken cancellationToken, string? wanted = null)
     {
         var errors = new List<string>();
-        var served = await Task.WhenAll(Sources.Select(async source =>
+        using var late = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var asked = Sources.Select(async source =>
         {
-            var jsonTask = GetBytesAsync($"{source}/latest/download/{V2pnPartnerTrust.IndexFile}", V2pnPartnerTrust.MaxIndexBytes, cancellationToken);
-            var sigTask = GetTextAsync($"{source}/latest/download/{V2pnPartnerTrust.IndexFile}.sig", cancellationToken);
-            return (Source: source, Json: await jsonTask, Sig: await sigTask);
-        }));
+            try
+            {
+                var jsonTask = GetBytesAsync($"{source}/latest/download/{V2pnPartnerTrust.IndexFile}", V2pnPartnerTrust.MaxIndexBytes, late.Token);
+                var sigTask = GetTextAsync($"{source}/latest/download/{V2pnPartnerTrust.IndexFile}.sig", late.Token);
+                await Task.WhenAll(jsonTask, sigTask);
+                if (wanted != null && V2pnPartnerTrust.ReadIndex(jsonTask.Result, sigTask.Result, _rootKeys, _hubKeys, out _)?.Get(wanted) != null)
+                {
+                    late.CancelAfter(OtherSources);
+                }
+                return (Source: source, Json: jsonTask.Result, Sig: sigTask.Result);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return (Source: source, Json: null, Sig: null);
+            }
+        }).ToList();
+        var served = await Task.WhenAll(asked);
         var taken = new Dictionary<V2pnPartnerSigner, (V2pnPartnerIndex Index, byte[] Json, string Sig, string Source)>();
         foreach (var (source, json, sig) in served)
         {
@@ -412,14 +455,13 @@ public sealed class V2pnPartners
     }
 
     /// <summary>The zip of <paramref name="listing"/> from the first source that serves the one the index names, unpacked and checked.</summary>
-    private async Task<(byte[] Zip, V2pnPartnerPack Pack, Dictionary<string, byte[]> Files)?> FetchPackAsync(V2pnPartnerListing listing, CancellationToken cancellationToken)
+    private async Task<(byte[] Zip, V2pnPartnerPack Pack, Dictionary<string, byte[]> Files)?> FetchPackAsync(V2pnPartnerListing listing, CancellationToken cancellationToken,
+        Action<long>? progress = null)
     {
         var error = "No source serves the pack.";
-        // The source of the index that named it first: the hub keeps the zips of its index, a release those of its own.
-        var first = _servedBy.GetValueOrDefault(listing.Signer);
-        foreach (var source in Sources.OrderBy(s => s == first ? 0 : 1))
+        foreach (var source in SourcesFor(listing))
         {
-            var zip = await GetBytesAsync($"{source}/latest/download/{listing.Zip.File}", V2pnPartnerTrust.MaxZipBytes, cancellationToken);
+            var zip = await GetPackBytesAsync($"{source}/latest/download/{listing.Zip.File}", progress, cancellationToken);
             if (V2pnPartnerTrust.Unpack(zip, listing, out var files, out error) is { } pack)
             {
                 return (zip!, pack, files);
@@ -430,12 +472,13 @@ public sealed class V2pnPartners
         return null;
     }
 
-    private async Task<V2pnPartner?> DownloadAsync(V2pnPartnerListing listing, CancellationToken cancellationToken)
+    /// <param name="waits">Put beside the kept one (<see cref="WaitingFolder"/>) instead of in its place.</param>
+    private async Task<V2pnPartner?> DownloadAsync(V2pnPartnerListing listing, CancellationToken cancellationToken, bool waits = false, Action<long>? progress = null)
     {
-        if (await FetchPackAsync(listing, cancellationToken) is (var zip, var pack, var files))
+        if (await FetchPackAsync(listing, cancellationToken, progress) is (var zip, var pack, var files))
         {
             var root = _root();
-            Directory.CreateDirectory(root);
+            Directory.CreateDirectory(waits ? Path.Combine(root, WaitingFolder) : root);
             var staging = Path.Combine(root, "." + listing.Id + "-" + Guid.NewGuid().ToString("N")[..8]);
             Directory.CreateDirectory(staging);
             try
@@ -452,7 +495,7 @@ public sealed class V2pnPartners
                 _slotNotes[listing.Id] = notes;
                 var features = ReadFeatures(listing, pack, name => files.GetValueOrDefault(name));
 
-                var target = Path.Combine(root, listing.Id);
+                var target = waits ? WaitingPath(listing.Id) : Path.Combine(root, listing.Id);
                 // A virus scanner opens files just written; Windows then refuses the delete or the move for a moment.
                 await RetryAsync(() =>
                 {
@@ -675,7 +718,8 @@ public sealed class V2pnPartners
     /// kept files go too, so nothing of a former partner stays on the computer. A partner the person came from stays
     /// without a subscription (its tab is there before the sign-in). A sign-in by code is forgotten when no subscription
     /// here is on that partner's domains any more (the person deleted the last one), and its partner goes with it; the
-    /// build's marker is never forgotten.
+    /// build's marker is never forgotten, and a provider with a tab of its own (the listing's "tab") only when the person
+    /// deletes that tab (<see cref="RemoveTabAsync"/>).
     /// </summary>
     /// <param name="subscriptionUrls">The link of every subscription here.</param>
     public IReadOnlyList<V2pnPartner> Prune(IEnumerable<string?> subscriptionUrls)
@@ -700,7 +744,7 @@ public sealed class V2pnPartners
             foreach (var id in _edition.SignedIn.Where(id => id != _edition.Marker))
             {
                 // A partner the index does not list (taken out, or no index yet) says nothing of which links are its: it stays.
-                if (index.Get(id) is { } signedIn && !urls.Any(u => V2pnPartnerTrust.DomainAllowed(signedIn, u)))
+                if (index.Get(id) is { Tab: null } signedIn && !urls.Any(u => V2pnPartnerTrust.DomainAllowed(signedIn, u)))
                 {
                     Logging.SaveLog($"{Tag}: no subscription from {id} is left; its sign-in is forgotten");
                     _edition.ForgetSignIn(id);
@@ -719,6 +763,7 @@ public sealed class V2pnPartners
             if (reason is { } why && _partners.TryRemove(partner.Id, out _))
             {
                 DeleteQuietly(partner.Folder);
+                DropWaiting(partner.Id);
                 _errors.TryRemove(partner.Id, out _);
                 gone.Add((partner, why));
                 Logging.SaveLog($"{Tag}: dropped {partner.Id} ({why})");
@@ -881,6 +926,16 @@ public sealed class V2pnPartners
 
     private static string HostOf(string source) => Utils.TryUri(source)?.Host is { Length: > 0 } host ? host : source;
 
+    /// <summary>The time a pack gets: up to 8 MB over a slow line, so longer than a small file does.</summary>
+    private static readonly V2pnHttp.Limits PackLimits = new(V2pnHttp.ConnectTimeout, TimeSpan.FromMinutes(3));
+
+    private async Task<byte[]?> GetPackBytesAsync(string url, Action<long>? progress, CancellationToken cancellationToken)
+    {
+        // Tests put a network of their own in Fetch; it tells nothing of its progress.
+        var result = Fetch == DefaultFetch ? await AskAsync(url, cancellationToken, PackLimits, progress) : await Fetch(url, cancellationToken);
+        return result.Ok && result.Body!.Length <= V2pnPartnerTrust.MaxZipBytes ? result.Body : null;
+    }
+
     private async Task<byte[]?> GetBytesAsync(string url, int maxBytes, CancellationToken cancellationToken)
     {
         var result = await Fetch(url, cancellationToken);
@@ -893,13 +948,15 @@ public sealed class V2pnPartners
         return body == null ? null : Encoding.UTF8.GetString(body).Trim();
     }
 
+    private static readonly Func<string, CancellationToken, Task<V2pnHttp.Result>> DefaultFetch = (url, cancellationToken) => AskAsync(url, cancellationToken);
+
     /// <summary>Direct first; through the VPN when the release page does not answer directly, as updates do.</summary>
-    private static async Task<V2pnHttp.Result> DefaultFetchAsync(string url, CancellationToken cancellationToken)
+    private static async Task<V2pnHttp.Result> AskAsync(string url, CancellationToken cancellationToken, V2pnHttp.Limits? limits = null, Action<long>? progress = null)
     {
-        var result = await V2pnHttp.GetAsync(url, null, V2pnPartnerTrust.MaxZipBytes, cancellationToken);
+        var result = await V2pnHttp.GetAsync(url, null, V2pnPartnerTrust.MaxZipBytes, cancellationToken, limits: limits, progress: progress);
         if (result.Status == null && await V2pnHttp.LocalProxyAsync(cancellationToken) is { } proxy)
         {
-            result = await V2pnHttp.GetAsync(url, proxy, V2pnPartnerTrust.MaxZipBytes, cancellationToken);
+            result = await V2pnHttp.GetAsync(url, proxy, V2pnPartnerTrust.MaxZipBytes, cancellationToken, limits: limits, progress: progress);
         }
         return result;
     }

@@ -8,6 +8,9 @@ namespace ServiceLib;
 /// (v2pn://add?url=…&amp;partner=&lt;id&gt; from its page or bot, V2pnPartners.ComeFromLinkAsync) to a subscription on its
 /// domains: recorded in V2pn's settings (UIItem.V2pnCameFrom). This record goes when the last subscription from that
 /// partner is deleted (V2pnPartners.PruneAsync), and with it the tab.</item>
+/// <item>the person installed a provider's own tab by its button (V2pnPartners.InstallTabAsync): the same record, but such
+/// a tab stays without a subscription, with its sign-in, until the person deletes it from its menu
+/// (<see cref="Leave"/>).</item>
 /// <item>an older partner's build said so: V2pn 1.2 had partner packages with v2pn-partner.txt beside the program (on
 /// macOS in V2pn.app/Contents/MacOS). Nothing makes such a file any more; one found at start is moved into the settings
 /// (UIItem.V2pnMarker) and deleted (<see cref="RetireMarkerFileAsync"/>), so whoever installed one keeps the tab. That
@@ -56,7 +59,7 @@ public sealed class V2pnEdition
     public event Action? Changed;
 
     /// <summary>The partner of the v2pn-partner.txt an older partner's build carried (UIItem.V2pnMarker); null for none.</summary>
-    public string? Marker { get; }
+    public string? Marker { get; private set; }
 
     /// <summary>
     /// The partners the person signed in with by code or followed the link of, oldest first (the marker's partner may be
@@ -197,6 +200,34 @@ public sealed class V2pnEdition
         return true;
     }
 
+    /// <summary>
+    /// The person deleted the partner's tab: nothing of where they came from it stays, an older build's marker included.
+    /// Its open tab goes back to V2pn's. False when they did not come from it.
+    /// </summary>
+    public bool Leave(string partnerId)
+    {
+        lock (_lock)
+        {
+            var known = _signedIn.Remove(partnerId);
+            if (Marker == partnerId)
+            {
+                Marker = null;
+                known = true;
+            }
+            if (!known)
+            {
+                return false;
+            }
+            if (_tab == partnerId && !_debug.Contains(partnerId))
+            {
+                _tab = string.Empty;
+            }
+        }
+        Save();
+        Changed?.Invoke();
+        return true;
+    }
+
     /// <summary>Debug only: counts <paramref name="partnerId"/> as came-from until V2pn closes (the debug window's test partner).</summary>
     public void AddDebug(string partnerId)
     {
@@ -253,6 +284,7 @@ public sealed class V2pnEdition
             {
                 return;
             }
+            config.UiItem.V2pnMarker = edition.Marker;
             config.UiItem.V2pnCameFrom = edition.SignedIn.ToList();
             config.UiItem.V2pnTab = edition.SavedTab;
             _ = ConfigTextHandler.SaveConfig();

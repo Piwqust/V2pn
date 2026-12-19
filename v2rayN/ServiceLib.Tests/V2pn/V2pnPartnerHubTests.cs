@@ -471,11 +471,17 @@ public class V2pnPartnerHubTests
             await page.Partner.Should().BeEqualTo("configra");
             await page.SubscriptionUrl.Should().BeEqualTo(Sub);
             await V2pnDeepLink.Parse("https://hub.example.org/p/configra#sub=" + Sub)!.SubscriptionUrl.Should().BeEqualTo(Sub);
+            // The page alone asks for the provider's tab, without a subscription.
+            foreach (var bare in new[] { "https://hub.example.org/p/configra/", "https://hub.example.org/p/configra#" })
+            {
+                var tab = V2pnDeepLink.Parse(bare)!;
+                await (tab.Scheme, tab.Partner, tab.HasSubscription).Should().BeEqualTo(("page", "configra", false));
+            }
 
             foreach (var text in new[]
                      {
                          "https://elsewhere.example.org/p/configra/#sub=" + Sub,
-                         "https://hub.example.org/p/configra/",
+                         "https://hub.example.org/p/configra/#top",
                          "https://hub.example.org/p/configra/x/#sub=" + Sub,
                          "https://hub.example.org/p/configra/?a=1#sub=" + Sub,
                          "https://hub.example.org/p/configra/#sub=http://a.sub.example.com/s",

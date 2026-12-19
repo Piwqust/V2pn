@@ -117,6 +117,9 @@ public sealed record V2pnTab(string Nav, V2pnTabLook Look, V2pnTabWords Words, V
     /// <summary>The tab was made for a newer V2pn and something of it is left out here: the person is told an update brings it.</summary>
     public bool NeedsNewer { get; init; }
 
+    /// <summary>The provider's own number for it ("1.2"), shown in the tab's menu; null when it gives none.</summary>
+    public string? Version { get; init; }
+
     /// <summary>Changes whenever anything that is drawn changes.</summary>
     public string Key { get; init; } = string.Empty;
 
@@ -150,6 +153,7 @@ public static class V2pnTabReader
     ];
 
     private static readonly Regex Id = new("^[a-z0-9-]{1,20}$", RegexOptions.CultureInvariant);
+    private static readonly Regex VersionText = new("^[0-9A-Za-z][0-9A-Za-z.-]{0,11}$", RegexOptions.CultureInvariant);
     private static readonly Regex Mail = new(@"^[\w.+-]{1,40}@([A-Za-z0-9-]+\.)+[A-Za-z]{2,24}$", RegexOptions.CultureInvariant | RegexOptions.ECMAScript);
 
     private sealed class Mistake(string message) : Exception(message);
@@ -189,7 +193,12 @@ public static class V2pnTabReader
         {
             var root = Object(node, "tab");
             _newer = root["v"] is { } v && Int(v, 1, int.MaxValue, "tab.v") > Format;
-            Keys(root, ["v", "nav", "look", "words", "links", "pages"], "tab");
+            Keys(root, ["v", "version", "nav", "look", "words", "links", "pages"], "tab");
+            var version = Text(root["version"]);
+            if (root["version"] != null && (version == null || !VersionText.IsMatch(version)))
+            {
+                throw new Mistake("tab.version is not up to 12 letters, digits, dots and dashes");
+            }
 
             var look = Object(root["look"], "tab.look");
             Keys(look, ["colors", "text", "head", "radius", "gap", "lines"], "tab.look");
@@ -212,6 +221,7 @@ public static class V2pnTabReader
             return tab with
             {
                 NeedsNewer = _leftOut,
+                Version = version,
                 Key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(node.ToJsonString())))[..16],
             };
         }

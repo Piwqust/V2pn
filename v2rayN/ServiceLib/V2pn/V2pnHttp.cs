@@ -45,10 +45,11 @@ public static class V2pnHttp
 
     /// <param name="bearer">Sent as "Authorization: Bearer"; with it redirects are not followed, so the token reaches only <paramref name="url"/>.</param>
     /// <param name="redirects">False when the address itself carries a secret (a sign-in token): it must not travel on to another host.</param>
-    /// <param name="limits">Shorter limits than the usual ones (<see cref="Quick"/>); null for <see cref="ConnectTimeout"/> and <see cref="TotalTimeout"/>.</param>
+    /// <param name="limits">Other limits than the usual ones (<see cref="Quick"/>); null for <see cref="ConnectTimeout"/> and <see cref="TotalTimeout"/>.</param>
+    /// <param name="progress">Told how many bytes are here, as they come; from any thread.</param>
     public static Task<Result> GetAsync(string url, IWebProxy? proxy, int maxBytes, CancellationToken cancellationToken = default, string? bearer = null, bool redirects = true,
-        Limits? limits = null) =>
-        SendAsync(() => new HttpRequestMessage(HttpMethod.Get, url), proxy, maxBytes, bearer, redirects && bearer == null, cancellationToken, limits);
+        Limits? limits = null, Action<long>? progress = null) =>
+        SendAsync(() => new HttpRequestMessage(HttpMethod.Get, url), proxy, maxBytes, bearer, redirects && bearer == null, cancellationToken, limits, progress);
 
     /// <summary>POST of a JSON body; redirects are not followed (a POST that is redirected turns into a GET elsewhere).</summary>
     public static Task<Result> PostJsonAsync(string url, string json, IWebProxy? proxy, int maxBytes, CancellationToken cancellationToken = default) =>
@@ -56,7 +57,7 @@ public static class V2pnHttp
             proxy, maxBytes, null, false, cancellationToken);
 
     private static async Task<Result> SendAsync(Func<HttpRequestMessage> request, IWebProxy? proxy, int maxBytes, string? bearer, bool redirects, CancellationToken cancellationToken,
-        Limits? limits = null)
+        Limits? limits = null, Action<long>? progress = null)
     {
         try
         {
@@ -100,6 +101,7 @@ public static class V2pnHttp
                     return new Result(response.StatusCode, null, "The answer is too large.");
                 }
                 body.Write(buffer, 0, read);
+                progress?.Invoke(body.Length);
             }
             return new Result(response.StatusCode, body.ToArray(), null);
         }

@@ -39,11 +39,20 @@ function compact(d) {
     .replace(/L(-?\d+),(-?\d+)(?=L\1,\2)/g, '');
 }
 
-const result = {};
-let total = 0;
+// One code may have several features (Australia, and the Ashmore and Cartier Islands after it): all of them are the country.
+const byCode = new Map();
 for (const f of fc.features) {
   const alpha2 = countries.numericToAlpha2(f.id) || null;
   if (!alpha2) continue;
+  const polygons = f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates];
+  const known = byCode.get(alpha2);
+  if (known) known.geometry = { type: 'MultiPolygon', coordinates: [...(known.geometry.type === 'MultiPolygon' ? known.geometry.coordinates : [known.geometry.coordinates]), ...polygons] };
+  else byCode.set(alpha2, { type: 'Feature', geometry: f.geometry });
+}
+
+const result = {};
+let total = 0;
+for (const [alpha2, f] of byCode) {
   // The largest polygon decides the pin, so overseas territories don't drag it into the ocean.
   let main = f;
   if (f.geometry.type === 'MultiPolygon') {

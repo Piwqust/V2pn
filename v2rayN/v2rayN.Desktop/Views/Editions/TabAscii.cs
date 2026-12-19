@@ -56,7 +56,7 @@ internal sealed class TabAscii : Control
     private const double Largest = 22;
 
     /// <summary>Coarse to fine: the drawing comes into focus when its screen opens.</summary>
-    private static readonly int[] Focus = [5, 4, 3, 2, 1];
+    private static readonly int[] Grains = [5, 4, 3, 2, 1];
 
     private readonly string[] _lines;
     private readonly int _cols;
@@ -64,7 +64,7 @@ internal sealed class TabAscii : Control
     private readonly IBrush _ink;
     private readonly IBrush _lamp;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(90) };
-    private int _focus = Focus.Length - 1;
+    private int _focus = Grains.Length - 1;
     private TabPhase? _phase;
     private int _from;
     private int _to;
@@ -79,7 +79,7 @@ internal sealed class TabAscii : Control
         (_ink, _lamp) = (TabPaint.B(fill.Ink), TabPaint.B(TabSigns.Lamp(fill)));
         ClipToBounds = true;
         IsHitTestVisible = false;
-        RenderOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
         _clock.Tick += (_, _) => Step();
     }
 
@@ -120,11 +120,11 @@ internal sealed class TabAscii : Control
         }
     }
 
-    private bool Moves() => _focus < Focus.Length - 1 || (_lamps.Length > 0 && (_phase == TabPhase.Wait || (_phase == TabPhase.On && _to < _lamps.Length)));
+    private bool Moves() => _focus < Grains.Length - 1 || (_lamps.Length > 0 && (_phase == TabPhase.Wait || (_phase == TabPhase.On && _to < _lamps.Length)));
 
     private void Step()
     {
-        if (_focus < Focus.Length - 1)
+        if (_focus < Grains.Length - 1)
         {
             _focus++;
         }
@@ -161,7 +161,7 @@ internal sealed class TabAscii : Control
     {
         base.OnDetachedFromVisualTree(e);
         _clock.Stop();
-        _focus = Focus.Length - 1;
+        _focus = Grains.Length - 1;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -179,7 +179,7 @@ internal sealed class TabAscii : Control
         {
             return;
         }
-        var every = Focus[_focus];
+        var every = Grains[_focus];
         var (cols, rows) = ((_cols + every - 1) / every, (_lines.Length + every - 1) / every);
         var high = Math.Min(Math.Min(Bounds.Width / (_cols * TabSigns.Wide), Bounds.Height / _lines.Length), Largest) * every;
         var left = (Bounds.Width - (_cols * high / every * TabSigns.Wide)) / 2;
@@ -241,7 +241,7 @@ internal sealed class TabSignChart : Control
         (_line, _under, _quiet) = (TabPaint.B(fill.Ink), TabPaint.B(TabSigns.Lamp(fill)), TabPaint.B(TabPaint.Mix(fill.Ground, fill.Ink, 0.35)));
         ClipToBounds = true;
         IsHitTestVisible = false;
-        RenderOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
     }
 
     /// <param name="least">The top of the scale is never lower, so a trickle does not look like a flood.</param>

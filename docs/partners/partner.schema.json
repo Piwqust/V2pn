@@ -35,7 +35,7 @@
       "required": ["look", "words", "pages"],
       "additionalProperties": false,
       "properties": {
-        "v": { "description": "The format; V2pn leaves out what a newer one has and it does not know. 2 (V2pn after 1.9.0) adds the block ascii and the looks speed-ascii and ping-ascii; a tab that uses them has to say 2.", "enum": [1, 2] },
+        "v": { "description": "The format; V2pn leaves out what a newer one has and it does not know. 2 (V2pn after 1.9.0) adds the blocks ascii and qr, the looks lever, race, speed-ascii, ping-ascii and board-ascii, any look of map and diag, and look.off and look.cipher; a tab that uses one of them has to say 2. V2pn 1.9.0 shows such a tab without the new blocks and with the usual looks.", "enum": [1, 2] },
         "version": { "description": "The provider's own version, shown in the tab's menu.", "type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z.-]{0,11}$" },
         "nav": { "description": "Where the menu of the screens is.", "enum": ["left", "top", "bottom"], "default": "left" },
         "look": {
@@ -43,23 +43,14 @@
           "required": ["colors", "radius", "gap"],
           "additionalProperties": false,
           "properties": {
-            "colors": {
-              "type": "object",
-              "required": ["bg", "card", "ink", "accent", "extra"],
-              "additionalProperties": false,
-              "properties": {
-                "bg": { "$ref": "#/$defs/tabColour" },
-                "card": { "$ref": "#/$defs/tabColour" },
-                "ink": { "$ref": "#/$defs/tabColour" },
-                "accent": { "$ref": "#/$defs/tabColour" },
-                "extra": { "$ref": "#/$defs/tabColour" }
-              }
-            },
+            "colors": { "$ref": "#/$defs/tabColours" },
+            "off": { "description": "Other colours for the time the VPN is off. The change spreads over the tab as a light from its switch.", "$ref": "#/$defs/tabColours" },
             "text": { "enum": ["Geist", "Inter", "Spectral", "Geist Mono"], "default": "Geist" },
             "head": { "enum": ["Geist", "Inter", "Spectral", "Geist Mono"], "default": "Geist" },
             "radius": { "type": "integer", "minimum": 0, "maximum": 40 },
             "gap": { "type": "integer", "minimum": 0, "maximum": 24 },
-            "lines": { "description": "Thin lines around the cards.", "type": "boolean", "default": false }
+            "lines": { "description": "Thin lines around the cards.", "type": "boolean", "default": false },
+            "cipher": { "description": "Words that change (the state, the address) do it as a cipher being broken, letter by letter.", "type": "boolean", "default": false }
           }
         },
         "words": {
@@ -280,6 +271,18 @@
   },
   "$defs": {
     "tabColour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+    "tabColours": {
+      "type": "object",
+      "required": ["bg", "card", "ink", "accent", "extra"],
+      "additionalProperties": false,
+      "properties": {
+        "bg": { "$ref": "#/$defs/tabColour" },
+        "card": { "$ref": "#/$defs/tabColour" },
+        "ink": { "$ref": "#/$defs/tabColour" },
+        "accent": { "$ref": "#/$defs/tabColour" },
+        "extra": { "$ref": "#/$defs/tabColour" }
+      }
+    },
     "tabWord": { "type": "string", "minLength": 1, "maxLength": 24 },
     "tabLink": { "type": "string", "pattern": "^https://", "maxLength": 200 },
     "tabBlock": {
@@ -288,8 +291,8 @@
       "additionalProperties": false,
       "properties": {
         "id": { "description": "Its own on the screen.", "type": "string", "pattern": "^[a-z0-9-]{1,20}$" },
-        "kind": { "enum": ["connect", "servers", "map", "route", "speed", "stat", "usage", "plan", "tariffs", "devices", "modes", "news", "diag", "help", "faq", "options", "text", "button", "picture", "ascii"] },
-        "look": { "description": "connect: panel, switch, round, line; servers: table, cards, list; speed: speed, ping, speed-ascii, ping-ascii; stat: left, days, ping, down, time; ascii: state (its lamps light up with the VPN), always. The others have none.", "type": "string" },
+        "kind": { "enum": ["connect", "servers", "map", "route", "speed", "stat", "usage", "plan", "tariffs", "devices", "modes", "news", "diag", "help", "faq", "options", "text", "button", "picture", "ascii", "qr"] },
+        "look": { "description": "connect: panel, switch, round, line, lever (a switch on a wall, drawn with characters, that is pulled); servers: table, cards, list, race (a list with a button that asks the servers and connects to the first that answers); map: map, globe (a globe of characters that turns); speed: speed, ping, speed-ascii, ping-ascii, board-ascii (large digits over the graph); stat: left, days, ping, down, time; diag: list, chain (the way from the computer to a site, torn where it breaks); ascii: state (its lamps light up with the VPN), always, wires (a current runs along its lines while the VPN is on), fly (it leaves through the window when the support chat is opened). The others have none.", "type": "string" },
         "tone": { "enum": ["card", "ink", "accent", "extra", "none"], "default": "card" },
         "w": { "description": "Columns of twelve.", "type": "integer", "minimum": 2, "maximum": 12 },
         "h": { "type": "integer", "minimum": 1, "maximum": 8 },
@@ -300,8 +303,8 @@
         "note": { "type": "string", "maxLength": 40 },
         "tap": { "description": "What its button does.", "enum": ["toggle", "best", "cabinet", "pay", "support"], "default": "cabinet" },
         "src": { "description": "A picture of the pack, by its name in assets.", "type": "string" },
-        "art": { "description": "ascii: the drawing, lines of printable ASCII characters, at most 120 in a line and 60 lines. V2pn sets it in Geist Mono and fits it into the tile.", "type": "string", "maxLength": 7320 },
-        "lit": { "description": "ascii: its lamps, the same lines with 1 under a character that takes the accent colour, 0 or a space under the others.", "type": "string", "maxLength": 7320 }
+        "art": { "description": "ascii: the drawing, lines of printable ASCII characters, at most 160 in a line and 100 lines. V2pn sets it in Geist Mono and fits it into the tile.", "type": "string", "maxLength": 16099 },
+        "lit": { "description": "ascii: its lamps, the same lines with 1 under a character that takes the accent colour, 0 or a space under the others.", "type": "string", "maxLength": 16099 }
       }
     },
     "colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },

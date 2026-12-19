@@ -6,7 +6,12 @@ What changes for the people who use the app. Each version's section becomes the 
 
 ### Providers' tabs
 
-- A provider's tab may have drawings made of ordinary characters (ASCII art), as sharp in a small window as in a large one. Their coloured places light up when the VPN comes on. The graphs of speed and ping have the same look. A provider makes such a drawing from a picture of its own in the editor.
+- A provider's tab may have drawings made of ordinary characters (ASCII art), as sharp in a small window as in a large one. Their coloured places light up when the VPN comes on. The graphs of speed and ping have the same look. A provider makes such a drawing from a picture of its own in the editor, with up to 160 characters in a line.
+- A provider's tab may live. Connecting can be a switch on a wall that you pull with the mouse, and the light then spreads over the whole tab. The map can be a globe of characters: turn it, or press a country to connect there.
+- "Find the fastest" in a provider's tab asks its servers all at once. You see them run, and V2pn connects to the first that answers.
+- A provider's tab may show your subscription as a QR code, to connect a phone. The code is hidden until you ask for it and hides again in a minute.
+- The check in a provider's tab can be a chain from your computer to a site. It is torn at the place where the trouble is.
+- What moves for beauty alone stops a minute after you last touched the window, and does not start when Windows is set to show no animations.
 - A provider's long list of numbered servers ("AUTO · 1/54", "AUTO · 2/54" and so on) is one row, with how many of them answer. V2pn picks the one that answers fastest.
 - In a small window the screens' menu no longer pushes its last screen out.
 - A tab of a provider that says nothing about your plan's end or traffic no longer says there is some left.
@@ -15,6 +20,7 @@ What changes for the people who use the app. Each version's section becomes the 
 ### Also
 
 - Russia is called "Россия" in Russian, as the other countries are named.
+- Australia is on the map again: there was a single point in its place.
 
 ## 1.9.0
 

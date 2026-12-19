@@ -86,6 +86,7 @@ public static partial class L
     public static string TabGoodFor => T("Good for", "Подходит для");
     public static string TabNothingFound => T("Nothing found. Try another city.", "Ничего не нашлось. Попробуйте другой город.");
     public static string TabNoFavorites => T("Star a server and it stays here.", "Отметьте сервер звёздочкой, и он появится здесь.");
+    public static string TabPool(int count) => Ru ? $"{count} {Plural(count, "сервер", "сервера", "серверов")}" : string.Format(T("{0} servers", "Серверов: {0}"), count);
     public static string TabShowAll => T("Show all {0}", "Показать все {0}");
     public static string TabYou => T("You", "Вы");
     public static string TabSites => T("Sites", "Сайты");

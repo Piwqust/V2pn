@@ -206,35 +206,13 @@ public partial class MainWindow : ITabActions
         var models = ids.Count == 0 ? [] : (await ConfigDbQuery.ProfileModels(string.Empty, string.Empty) ?? [])
             .Where(m => m.Subid != null && ids.Contains(m.Subid) && !V2pnPartnerLive.Instance.Hidden(m.Subid, m.Remarks, m.Address)).ToList();
         _tabSubs = subs;
-        _tabServers = Named(partner, models);
+        _tabServers = TabServerList.Named(models, m => V2pnPartnerLive.Instance.Describe(partner, m.Remarks, m.Address));
         _tabServersOf = partner.Id;
         if (IsVisible && subs.Count > 0)
         {
             // The plan's name and the load of the servers, as often as V2pn asks any provider.
             _ = RefreshPartnerApiAsync(partner, subs);
         }
-    }
-
-    /// <summary>
-    /// The servers by their places: "Франкфурт, Германия" where the name or the provider says the city, else the country and what
-    /// the name adds to it. Two in one city are told apart by their own names.
-    /// </summary>
-    private static List<(ProfileItemModel Model, TabServer Shown)> Named(V2pnPartner partner, List<ProfileItemModel> models)
-    {
-        var list = models.Select(m =>
-        {
-            var note = V2pnPartnerLive.Instance.Describe(partner, m.Remarks, m.Address);
-            var code = note?.Country?.ToUpperInvariant() ?? CountryResolver.Resolve(m.Remarks);
-            var country = WorldMap.Instance.Get(code)?.Name;
-            var own = ServerNames.TrimLeadingSymbols(CountryResolver.ServerName(m));
-            var rest = country == null ? own : CountryResolver.WithoutCountry(own, code);
-            var place = MapCities.Find(note?.City ?? m.Remarks, code);
-            var city = place?.Name ?? note?.City;
-            return (Model: m, Own: rest, Shown: new TabServer(m.IndexId, city ?? country ?? own, city != null ? country : country != null && rest != own ? rest : null,
-                code, place, 0, false, false, note?.Load, note?.Purposes ?? []));
-        }).ToList();
-        var twice = list.GroupBy(s => (s.Shown.City, s.Shown.Country)).Where(g => g.Count() > 1).SelectMany(g => g).Select(s => s.Model.IndexId).ToHashSet();
-        return list.Select(s => (s.Model, twice.Contains(s.Model.IndexId) && s.Own != s.Shown.City ? s.Shown with { Country = s.Own } : s.Shown)).ToList();
     }
 
     // Reading the adapters takes milliseconds, so it is done aside and not every second.
@@ -361,7 +339,7 @@ public partial class MainWindow : ITabActions
             ProblemText = txtProblem.IsVisible && txtProblem.Text.IsNotEmpty() ? txtProblem.Text : ToolTip.GetTip(pillState) as string,
             ProblemFix = btnFixPrimary.IsVisible ? btnFixPrimary.Content as string : btnReplacement.IsVisible ? txtReplacement.Text : btnRetryConnection.IsVisible ? L.TabCheckAgain : null,
             Server = server,
-            Servers = servers,
+            Servers = TabServerList.Fold(servers),
             // From the person's own "My IP" lookup; before one, the city of the computer's time zone, without its name.
             Home = _mapDirect is { Latitude: { } lat, Longitude: { } lon }
                 ? new MapPlace(lat, lon, _mapDirect.City ?? _mapDirect.Country, _mapDirect.CountryCode?.ToUpperInvariant())

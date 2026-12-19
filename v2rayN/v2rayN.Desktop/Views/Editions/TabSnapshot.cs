@@ -23,7 +23,18 @@ public enum TabOption
 /// <param name="Country">Its country, or nothing.</param>
 /// <param name="Delay">The last ping in ms; 0 not measured, below 0 no answer.</param>
 /// <param name="Load">The provider's word, 0 to 100; null without one.</param>
-public sealed record TabServer(string IndexId, string City, string? Country, string? Code, MapPlace? Place, int Delay, bool Selected, bool Favorite, int? Load, IReadOnlyList<string> Purposes);
+public sealed record TabServer(string IndexId, string City, string? Country, string? Code, MapPlace? Place, int Delay, bool Selected, bool Favorite, int? Load, IReadOnlyList<string> Purposes)
+{
+    /// <summary>The provider's pool the server is one of; null for a server of its own.</summary>
+    public TabPool? Pool { get; init; }
+
+    /// <summary>What its row goes by: the pool's stays while the server it stands for changes.</summary>
+    public string Key => Pool?.Key ?? IndexId;
+}
+
+/// <summary>Servers that the provider numbers under one name ("AUTO · 1/54"): one row of the list (<see cref="TabServerList.Fold"/>).</summary>
+/// <param name="Online">How many answered, once all were <paramref name="Measured"/>.</param>
+public sealed record TabPool(string Key, int Count, int Online = 0, bool Measured = false);
 
 /// <summary>Everything a provider's tab shows, as the window knows it now. Nothing here is of another provider or subscription.</summary>
 public sealed record TabSnapshot

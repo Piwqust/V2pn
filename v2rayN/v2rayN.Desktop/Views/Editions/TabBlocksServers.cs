@@ -267,18 +267,19 @@ internal sealed class TabServersBlock : TabBlock
         _none.IsVisible = found.Count == 0;
         Set(_none, _servers.Count == 0 ? L.TabBigPaused : _filter == Fav && find.Length == 0 ? L.TabNoFavorites : L.TabNothingFound);
 
-        foreach (var gone in _made.Keys.Except(_servers.Select(v => v.IndexId)).ToList())
+        foreach (var gone in _made.Keys.Except(_servers.Select(v => v.Key)).ToList())
         {
             _made.Remove(gone);
         }
         var rows = new List<Control>();
         foreach (var (server, i) in shown.Select((v, i) => (v, i)))
         {
-            if (!_made.TryGetValue(server.IndexId, out var row))
+            if (!_made.TryGetValue(server.Key, out var row))
             {
-                _made[server.IndexId] = row = _look switch { "cards" => new Card(this, server.IndexId), "list" => new Plain(this, server.IndexId), _ => new TableRow(this, server.IndexId) };
+                _made[server.Key] = row = _look switch { "cards" => new Card(this), "list" => new Plain(this), _ => new TableRow(this) };
                 row.Columns(Widths(), _loads && !_narrow, _uses && !_narrow, _narrow);
             }
+            row.Id = server.IndexId;
             row.Show(server, _dim, i > 0 && !shown[i - 1].Selected && !server.Selected);
             rows.Add(row.View);
         }
@@ -293,11 +294,26 @@ internal sealed class TabServersBlock : TabBlock
     {
         public Control View { get; protected init; } = null!;
 
+        /// <summary>The server a press connects to: a pool's row stands for another one as the pings come in.</summary>
+        public string Id { get; set; } = string.Empty;
+
         public abstract void Show(TabServer v, bool dim, bool line);
 
         public virtual void Columns(string widths, bool load, bool use, bool narrow)
         {
         }
+    }
+
+    /// <summary>What stands after the name: the country, and for a pool how many of its servers answer.</summary>
+    private static string? About(TabServer v)
+    {
+        var country = v.Country == v.City ? null : v.Country;
+        if (v.Pool is not { } pool)
+        {
+            return country;
+        }
+        var count = pool.Measured ? string.Format(L.SeriesOnline, pool.Online, pool.Count) : L.TabPool(pool.Count);
+        return country.IsNullOrEmpty() ? count : $"{country}, {count}";
     }
 
     /// <summary>How near the server is, in three bars.</summary>
@@ -357,7 +373,7 @@ internal sealed class TabServersBlock : TabBlock
         private TabFill? _fill;
         private bool _narrow;
 
-        public TableRow(TabServersBlock of, string id)
+        public TableRow(TabServersBlock of)
         {
             _of = of;
             _city = of.Say(null, weight: FontWeight.SemiBold);
@@ -379,7 +395,7 @@ internal sealed class TabServersBlock : TabBlock
             }
             _grid = new Grid { Margin = new Thickness(of.Fill.Bare ? 0 : 12, 0), IsHitTestVisible = false, Children = { place, ping, _loadCell, _use } };
             _ground = new Border { Height = 47, CornerRadius = of.Corner(10), Child = _grid };
-            var press = of.Press(_ground, () => of.Board.Choose(id), null, 10);
+            var press = of.Press(_ground, () => of.Board.Choose(Id), null, 10);
             _starOff = new TabIcon("star", 17, TabPaint.Mix(of.Fill.Ground, of.Fill.Ink, 0.4));
             _starOn = new TabIcon("star", 17, of.Fill.Ink) { Filled = true };
             foreach (var icon in new[] { _starOff, _starOn })
@@ -387,7 +403,7 @@ internal sealed class TabServersBlock : TabBlock
                 icon.HorizontalAlignment = HorizontalAlignment.Center;
             }
             _star = of.Press(new Border { Background = Brushes.Transparent, Child = new Panel { Children = { _starOff, _starOn } } },
-                () => of.Board.Actions.Favorite(id, _shown?.Favorite != true), L.TabFavorites, 16);
+                () => of.Board.Actions.Favorite(Id, _shown?.Favorite != true), L.TabFavorites, 16);
             _star.Width = _star.Height = 32;
             _star.HorizontalAlignment = HorizontalAlignment.Right;
             _star.Margin = new Thickness(0, 0, of.Fill.Bare ? 0 : 12, 0);
@@ -431,7 +447,7 @@ internal sealed class TabServersBlock : TabBlock
             (_shown, _fill) = (v, fill);
             _ground.Background = ReferenceEquals(fill, _of.Fill) ? Brushes.Transparent : TabPaint.B(fill.Ground);
             Set(_city, v.City);
-            Set(_country, v.Country == v.City ? null : v.Country);
+            Set(_country, About(v));
             Set(_ping, _narrow && v.Delay <= 0 ? "—" : TabSay.Ping(v.Delay));
             _signal.Show(v.Delay, fill);
             _load.Show(v.Load, fill);
@@ -440,6 +456,8 @@ internal sealed class TabServersBlock : TabBlock
             var (ink, muted) = (TabPaint.B(fill.Ink), TabPaint.B(fill.Muted));
             (_city.Foreground, _ping.Foreground, _loadText.Foreground, _country.Foreground, _use.Foreground) = (ink, ink, ink, muted, muted);
             (_starOn.IsVisible, _starOff.IsVisible) = (v.Favorite, !v.Favorite);
+            // A star is one server's; a pool's row stands for another one tomorrow.
+            _star.IsVisible = v.Pool == null;
             // On the accent the star's own ink may not read: it stands on a small patch of the tile.
             ((Border)((Border)_star.Content!).Child!).Background = ReferenceEquals(fill, _of.Fill) ? Brushes.Transparent : TabPaint.B(_of.Fill.Ground);
             ((Border)((Border)_star.Content!).Child!).CornerRadius = new CornerRadius(16);
@@ -458,7 +476,7 @@ internal sealed class TabServersBlock : TabBlock
         private readonly TextBlock _ping;
         private readonly TabFill _own;
 
-        public Card(TabServersBlock of, string id)
+        public Card(TabServersBlock of)
         {
             _of = of;
             var f = of.Fill;
@@ -477,7 +495,7 @@ internal sealed class TabServersBlock : TabBlock
                     Children = { _flag, _city, _country, new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0), Children = { _signal, _ping } } },
                 },
             };
-            View = of.Press(_ground, () => of.Board.Choose(id), null, 22);
+            View = of.Press(_ground, () => of.Board.Choose(Id), null, 22);
         }
 
         public override void Show(TabServer v, bool dim, bool line)
@@ -487,7 +505,7 @@ internal sealed class TabServersBlock : TabBlock
             _ground.Background = TabPaint.B(f.Ground);
             _flag.Content = TabParts.Flag(v.Code, 34);
             Set(_city, v.City);
-            Set(_country, v.Country == v.City ? " " : v.Country ?? " ");
+            Set(_country, About(v) ?? " ");
             Set(_ping, TabSay.Ping(v.Delay));
             _signal.Show(v.Delay, f);
             (_city.Foreground, _ping.Foreground, _country.Foreground) = (TabPaint.B(f.Ink), TabPaint.B(f.Ink), TabPaint.B(f.Muted));
@@ -505,7 +523,7 @@ internal sealed class TabServersBlock : TabBlock
         private readonly TextBlock _ping;
         private readonly Button _press;
 
-        public Plain(TabServersBlock of, string id)
+        public Plain(TabServersBlock of)
         {
             _of = of;
             _city = of.Say(null);
@@ -513,7 +531,7 @@ internal sealed class TabServersBlock : TabBlock
             _ping.FontFeatures = TabParts.Tabular;
             DockPanel.SetDock(_ping, Dock.Right);
             _ground = new Border { Height = 48, Padding = new Thickness(of.Fill.Bare ? 0 : 12, 0), CornerRadius = of.Corner(10), Child = new DockPanel { Children = { _flag, _ping, _city } } };
-            _press = of.Press(_ground, () => of.Board.Choose(id), null, 10);
+            _press = of.Press(_ground, () => of.Board.Choose(Id), null, 10);
             _line = of.Line();
             _line.VerticalAlignment = VerticalAlignment.Top;
             _line.Margin = new Thickness(of.Fill.Bare ? 0 : 12, 0);

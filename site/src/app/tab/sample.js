@@ -76,10 +76,10 @@ export function serversOf(names, world) {
   }));
 }
 
-/** A race (TabRace.Pick): one server of each country, the quickest first; a pool is of no one country and races only against other pools. */
+/** A race (TabRace.Pick): one server of each country, the quickest first; servers that name no country race where none is named, pools only against pools. */
 export function racers(servers) {
-  const single = servers.filter((v) => !v.pool || (v.code && v.code !== 'EU')), seen = new Set();
-  return [...(single.length > 1 ? single : servers)].sort((a, b) => a.ms - b.ms).filter((v) => { const key = v.code ?? v.id; return !seen.has(key) && seen.add(key); }).slice(0, 10);
+  const placed = servers.filter((v) => v.code && v.code !== 'EU'), single = servers.filter((v) => !v.pool), seen = new Set();
+  return [...(placed.length > 1 ? placed : single.length > 1 ? single : servers)].sort((a, b) => a.ms - b.ms).filter((v) => { const key = v.code ?? v.id; return !seen.has(key) && seen.add(key); }).slice(0, 10);
 }
 
 /** The person on the map: Moscow, as most of the providers' people. */

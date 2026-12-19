@@ -201,13 +201,15 @@ internal sealed class TabRace(IReadOnlyList<TabServer> lanes)
 
     /// <summary>
     /// One server of each country, the quickest known first; those that did not answer last time only where nothing else
-    /// is left. A pool is of no one country, so it races only against other pools.
+    /// is left. Servers that name no country ("VLESS-8443", a server for mobile internet) race where no country is
+    /// named, and a pool, which is of no one country, only against other pools.
     /// </summary>
     public static List<TabServer> Pick(IReadOnlyList<TabServer> servers)
     {
         static int Order(TabServer v) => v.Delay > 0 ? v.Delay : v.Delay == 0 ? 100_000 : 200_000;
-        var single = servers.Where(v => v.Pool == null || v.Code is not (null or "EU")).ToList();
-        return [.. (single.Count > 1 ? single : servers).OrderBy(Order).DistinctBy(v => v.Code ?? v.Key).Take(Most)];
+        var placed = servers.Where(v => v.Code is not (null or "EU")).ToList();
+        var single = servers.Where(v => v.Pool == null).ToList();
+        return [.. (placed.Count > 1 ? placed : single.Count > 1 ? single : servers).OrderBy(Order).DistinctBy(v => v.Code ?? v.Key).Take(Most)];
     }
 
     /// <summary>The answer in ms; below 0 for none, 0 while it is awaited.</summary>

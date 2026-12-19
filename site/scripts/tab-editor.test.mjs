@@ -239,7 +239,8 @@ test('the globe: countries where they are, the place under the pointer, the ligh
 
 test('the race: one server of a country, a pool only against pools; the check stops where the moment says', () => {
   const v = (id, code, ms, pool = 0) => ({ id, code, ms, pool });
-  assert.deepEqual(racers([v('a', 'DE', 50), v('b', 'DE', 40), v('c', 'FI', 30), v('p', 'EU', 10, 54)]).map((x) => x.id), ['c', 'b']);
+  assert.deepEqual(racers([v('a', 'DE', 50), v('b', 'DE', 40), v('c', 'FI', 30), v('p', 'EU', 10, 54), v('n', null, 5)]).map((x) => x.id), ['c', 'b']);
+  assert.deepEqual(racers([v('a', 'DE', 50), v('n', null, 5), v('m', null, 6), v('p', null, 1, 9)]).map((x) => x.id), ['n', 'm', 'a']);
   assert.deepEqual(racers([v('p', 'EU', 20, 54), v('q', 'EU', 10, 28)]).map((x) => x.id), ['q']);
   const at = (kase, n) => checkOf(stateOf(kase, LINKS, false), n);
   assert.deepEqual([at('ok', -1), at('ok', 2), at('over', 3), at('offline', 0)], [{ passed: -1, failed: -1, running: false }, { passed: 2, failed: -1, running: true }, { passed: 1, failed: 1, running: false }, { passed: 0, failed: 0, running: false }]);

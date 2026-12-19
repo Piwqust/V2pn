@@ -2,23 +2,56 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
-## Unreleased
+## 1.10.0
 
-### Providers' tabs
+A provider's tab in V2pn may now live. The VPN comes on with a switch you pull, the light spreads over the whole tab, the servers race for who is the fastest. And all of it is drawn with ordinary characters.
 
-- A provider's tab may have drawings made of ordinary characters (ASCII art), as sharp in a small window as in a large one. Their coloured places light up when the VPN comes on. The graphs of speed and ping have the same look. A provider makes such a drawing from a picture of its own in the editor, with up to 160 characters in a line.
-- A provider's tab may live. Connecting can be a switch on a wall that you pull with the mouse, and the light then spreads over the whole tab. The map can be a globe of characters: turn it, or press a country to connect there.
-- "Find the fastest" in a provider's tab asks its servers all at once. You see them run, and V2pn connects to the first that answers.
-- A provider's tab may show your subscription as a QR code, to connect a phone. The code is hidden until you ask for it and hides again in a minute.
-- The check in a provider's tab can be a chain from your computer to a site. It is torn at the place where the trouble is.
+<p align="center"><img src="docs/images/changelog/1.10.0-hero.png" width="800" alt="V2pn 1.10.0: a provider's tab, dark with the VPN off and light with the VPN on"></p>
+
+V2pn's own tab stays as it was. What is new is for the providers that have a tab of their own, and for the people who installed it. The provider in the pictures is made up.
+
+### A switch, a globe and the light
+
+<p align="center"><img src="docs/images/changelog/1.10.0-light.png" width="800" alt="The same tab twice: the switch is down and everything is dark; the switch is up, its lamps are lit, the tab is light and the globe shows the way to Finland"></p>
+
+- Connecting can be a switch on a wall. Pull its handle with the mouse, or press it. Its three lamps come on as the connection does, and when the VPN falls the handle falls too.
+- A provider may give its tab other colours for when the VPN is off. The light then spreads from the switch over the whole tab, and goes out the same way.
+- The map can be a globe. Turn it with the mouse, or press a country to connect there.
 - What moves for beauty alone stops a minute after you last touched the window, and does not start when Windows is set to show no animations.
-- A provider's long list of numbered servers ("AUTO · 1/54", "AUTO · 2/54" and so on) is one row, with how many of them answer. V2pn picks the one that answers fastest.
-- In a small window the screens' menu no longer pushes its last screen out.
-- A tab of a provider that says nothing about your plan's end or traffic no longer says there is some left.
-- A provider's button to its bot opens the bot and leaves your clipboard alone.
+
+### The fastest server, as a race
+
+<p align="center"><img src="docs/images/changelog/1.10.0-race.png" width="800" alt="Ten countries run side by side; Poland has answered first, in 28 ms"></p>
+
+- "Find the fastest" asks the provider's servers all at once. You see them run, and V2pn connects to the first that answers.
+- If you choose a server yourself or turn the VPN off meanwhile, your choice stays.
+
+### A code for the phone
+
+<p align="center"><img src="docs/images/changelog/1.10.0-devices.png" width="800" alt="The subscription as a QR code, and a lighthouse drawn with characters"></p>
+
+- A tab may show your subscription as a QR code, to connect a phone. The code is hidden until you ask for it and hides again in a minute. If the provider has closed the link of its subscription, there is no code.
+- Drawings made of characters are as sharp in a small window as in a large one. Their coloured places light up when the VPN comes on.
+
+### Where it breaks
+
+<p align="center"><img src="docs/images/changelog/1.10.0-chain.png" width="800" alt="The check as a chain of five things: all is well, and the same chain torn at the server"></p>
+
+- The check in a tab can be a chain from your computer to a site. It is torn at the place where the trouble is, and the button beside it does what helps.
+
+### For providers
+
+<p align="center"><img src="docs/images/changelog/1.10.0-editor.png" width="800" alt="The editor on the site: the screens and blocks on the left, the tab in the middle, a drawing and its settings on the right"></p>
+
+- Everything above is in the editor on [v2pn.angleford.co/providers](https://v2pn.angleford.co/providers/), without code. It makes a drawing of characters from your picture, with up to 160 of them in a line, and the window beside it moves as V2pn will.
+- A long list of numbered servers ("AUTO · 1/54", "AUTO · 2/54" and so on) is one row, with how many of them answer. V2pn picks the one that answers fastest.
+- V2pn 1.9.0 opens a tab with the new blocks too: it shows the rest of the tab and offers to update. The [guide](https://github.com/Piwqust/V2pn/blob/v2pn/docs/partners/README.md) has the details.
 
 ### Also
 
+- In a small window the menu of a tab's screens no longer pushes its last screen out.
+- A tab of a provider that says nothing about your plan's end or traffic no longer says there is some left.
+- A provider's button to its bot opens the bot and leaves your clipboard alone.
 - Russia is called "Россия" in Russian, as the other countries are named.
 - Australia is on the map again: there was a single point in its place.
 

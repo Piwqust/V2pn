@@ -28,7 +28,7 @@ internal sealed class TabConnectBlock : TabBlock
     private TextBlock? _ringText;
     private Action<double, double>? _fit;
     private TabServer? _shown;
-    private (TabPhase, bool)? _state;
+    private (TabPhase, bool, string?)? _state;
 
     public TabConnectBlock(TabBoard board, V2pnTabBlock spec)
         : base(board, spec)
@@ -84,8 +84,10 @@ internal sealed class TabConnectBlock : TabBlock
             _at.Margin = new Thickness(0, low ? 8 : 12, 0, 0);
             head.Margin = new Thickness(-1, 0, 0, low ? 4 : 10);
             // Only where they stand clear of the words above, however many lines those take.
-            top.Measure(new Size(Math.Max(0, w - (2 * Pad)), double.PositiveInfinity));
-            _facts.IsVisible = h - (2 * Pad) - _push.Height - 12 - (3 * 42) - 16 >= top.DesiredSize.Height;
+            using var words = new Avalonia.Media.TextFormatting.TextLayout(_big.Text ?? string.Empty, new Typeface(_big.FontFamily, FontStyle.Normal, _big.FontWeight), _big.FontSize, null,
+                textWrapping: TextWrapping.Wrap, maxWidth: Math.Max(1, w - (2 * Pad)), lineHeight: _big.LineHeight);
+            var above = 20 + head.Margin.Bottom + words.Height + _at.Margin.Top + 22;
+            _facts.IsVisible = h - (2 * Pad) - _push.Height - 12 - (3 * 42) - 16 >= above;
         };
         return dock;
     }
@@ -195,7 +197,7 @@ internal sealed class TabConnectBlock : TabBlock
         Set(_big, instead != null ? TabSay.Big(s)
             : s.State.Problem && s.Phase != TabPhase.Off && s.Verdict.IsNotEmpty() ? s.Verdict
             : s.Phase switch { TabPhase.On => words.On, TabPhase.Wait => words.Wait, _ => words.Off });
-        _push.Label = instead is { } what ? TabSay.Main(what, s, words)
+        _push.Label = instead is { } what ? TabSay.MainLabel(what, s, words)
             : s.Phase switch { TabPhase.On => words.Stop, TabPhase.Wait => words.Cancel, _ => words.Go };
         var quiet = instead == null && s.Phase == TabPhase.On && Spec.Look is not ("switch" or "round");
         _push.Fill(quiet ? Fill.Step : Fill.Accent, quiet ? Fill.Ink : Fill.OnAccent);
@@ -227,7 +229,7 @@ internal sealed class TabConnectBlock : TabBlock
 
         _dot.Fill = TabPaint.B(Board.Works ? Fill.Accent : s.State.Problem ? V2pnColor.Parse("#FF8C8C") : TabPaint.Mix(Fill.Ground, Fill.Ink, s.Phase == TabPhase.Wait ? 0.7 : 0.35));
         _glow.Background = Board.Works ? TabPaint.B(Fill.Accent, 0.25) : null;
-        var state = (instead == null ? s.Phase : TabPhase.Off, instead != null);
+        var state = (instead == null ? s.Phase : TabPhase.Off, instead != null, _big.Text);
         if (_state != state)
         {
             _state = state;
@@ -844,7 +846,7 @@ internal sealed class TabStatBlock : TabBlock
                 : (days.ToString(CultureInfo.CurrentCulture), L.TabDaysToPay(days)),
             "ping" => (s.Server is { Delay: > 0 } server ? server.Delay.ToString(CultureInfo.CurrentCulture) : "—", L.TabMsToServer),
             "down" => (Fmt.Speed(s.Phase == TabPhase.Off ? 0 : s.Down), L.TabDownNow),
-            "time" => (TabSay.Time(Board.Works ? s.Since : null), L.TabProtected),
+            "time" => (Board.Works ? TabSay.Time(s.Since) : "0:00", L.TabProtected),
             _ => info == null ? (L.TabNoData, L.TabNoLeft)
                 : info.Total > 0 ? (Fmt.Bytes(TabSay.Left(info)), string.Format(L.TabLeftOf, Fmt.Bytes(info.Total)))
                 : (Fmt.Bytes(info.Upload + info.Download), L.TabUsedNoLimit),

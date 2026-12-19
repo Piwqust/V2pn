@@ -48,7 +48,7 @@ public partial class MainWindow
     // request reached the window (a tray click, a second start of V2pn), counted on the clock every process of this
     // computer shares, so a script that started a second V2pn can add its own part. tools/showperf.ps1 uses it.
     // "click-<name>" presses the window's control of that name (a button, a menu item, a list item), "tab-<n>" picks
-    // the sidebar's tab n and "back" closes the open page and the windows it owns: each writes how long until its frame and the idle window.
+    // the sidebar's tab n, "type" puts the file's text into the first visible empty field of a provider's tab and "back" closes the open page and the windows it owns: each writes how long until its frame and the idle window.
     private string? _perfFolder;
     private long _perfShowAsked;
     private string? _perfShowWhy;
@@ -74,7 +74,7 @@ public partial class MainWindow
             {
                 name = name[..dot];
             }
-            if (name is not ("hide" or "show" or "toggle" or "minimize" or "restore" or "back" or "tray" or "traymenu" or "macmenu")
+            if (name is not ("hide" or "show" or "toggle" or "minimize" or "restore" or "back" or "tray" or "traymenu" or "macmenu" or "type")
                 && !name.StartsWith("click-", StringComparison.Ordinal) && !name.StartsWith("tab-", StringComparison.Ordinal))
             {
                 return;
@@ -93,8 +93,13 @@ public partial class MainWindow
                 }
                 var waited = System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
                 var began = System.Diagnostics.Stopwatch.GetTimestamp();
+                var text = string.Empty;
                 try
                 {
+                    if (name == "type")
+                    {
+                        text = File.ReadAllText(e.FullPath);
+                    }
                     File.Delete(e.FullPath);
                 }
                 catch
@@ -119,6 +124,13 @@ public partial class MainWindow
                         }
                         ClosePage();
                         DebugTraceAction(name, asked);
+                        break;
+                    case "type":
+                        // Into the field itself: typing through the system would need the focus, which is the owner's.
+                        if (this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(b => b.IsEffectivelyVisible && editionHost.IsVisualAncestorOf(b)) is { } box)
+                        {
+                            box.Text = text;
+                        }
                         break;
                     case "macmenu":
                         DebugToggleTrayMenu(mac: true);
@@ -189,7 +201,8 @@ public partial class MainWindow
             ?? this.GetVisualDescendants().Concat(OwnedWindows.SelectMany(w => w.GetVisualDescendants()))
                 .OfType<Control>().FirstOrDefault(c => c.Name == controlName)
             // What a provider's tab draws has no names in the code, only the words a screen reader says.
-            ?? this.GetVisualDescendants().OfType<Button>().FirstOrDefault(c => c.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(c) == controlName);
+            ?? this.GetVisualDescendants().OfType<Button>().FirstOrDefault(c => c.IsEffectivelyVisible
+                && Avalonia.Automation.AutomationProperties.GetName(c) is { } name && (name == controlName || name.StartsWith(controlName + ",", StringComparison.Ordinal)));
         switch (control)
         {
             case Button { Flyout: { } flyout } button:

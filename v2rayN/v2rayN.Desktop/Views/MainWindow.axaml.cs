@@ -2485,7 +2485,11 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         var item = await ConfigDbQuery.GetProfileItem(_config.IndexId);
         if (item != null && content == item.GetSummary())
         {
-            ShowNotice(Toasts.Server(item), NotificationType.Information, TimeSpan.FromSeconds(4));
+            // A provider's tab says the same in its own words, where the note would lie over it.
+            if (!TabCovers)
+            {
+                ShowNotice(Toasts.Server(item), NotificationType.Information, TimeSpan.FromSeconds(4));
+            }
             return;
         }
         var kind = Toasts.Guess(content);

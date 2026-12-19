@@ -14,6 +14,9 @@ public partial class MainWindow : ITabActions
     private List<(ProfileItemModel Model, TabServer Shown)> _tabServers = [];
     private List<SubItem> _tabSubs = [];
     private string? _tabServersOf;
+
+    // The last provider's tab, kept while V2pn's own is open.
+    private (string Key, string Of, TabScene Scene)? _tabKept;
     private bool _tabStaleServers = true;
     private readonly HashSet<string> _tabMeasured = new(StringComparer.Ordinal);
     private DateTime _tabServersAt;
@@ -73,6 +76,9 @@ public partial class MainWindow : ITabActions
         return (pill, text);
     }
 
+    /// <summary>A provider's own tab is what the window shows.</summary>
+    private bool TabCovers => _scene is TabScene && editionHost.IsVisible;
+
     /// <summary>V2pn's own word on the connection, in the title bar while a provider's tab covers the header that has it.</summary>
     private void RefreshTitlePill()
     {
@@ -80,7 +86,8 @@ public partial class MainWindow : ITabActions
         {
             return;
         }
-        _titlePill.IsVisible = _scene is TabScene && editionHost.IsVisible;
+        var verdict = AutomationProperties.GetName(txtStatePill) ?? string.Empty;
+        _titlePill.IsVisible = TabCovers && verdict.Length > 0;
         if (!_titlePill.IsVisible)
         {
             return;
@@ -89,7 +96,6 @@ public partial class MainWindow : ITabActions
         {
             _titlePill.Classes.Set(c, pillState.Classes.Contains(c));
         }
-        var verdict = AutomationProperties.GetName(txtStatePill) ?? string.Empty;
         var place = CurrentState() != ProtectionState.Unprotected && _hasServer ? txtHeaderTitle.Text : null;
         var text = place.IsNullOrEmpty() ? verdict : $"{verdict} · {place}";
         // The mini window has room for the dot.
@@ -103,15 +109,23 @@ public partial class MainWindow : ITabActions
     /// <summary>A tab that fails to build leaves V2pn's own layout in place, not a broken window.</summary>
     private TabScene? BuildTab(V2pnPartner partner, V2pnTab tab)
     {
+        var key = $"{partner.Id}|{partner.Folder}|{tab.Key}|{CultureInfo.CurrentUICulture.Name}";
+        if (_tabKept is { } kept && kept.Key == key)
+        {
+            // Back from V2pn's own tab: the same screens, at once and where they were left.
+            kept.Scene.Again();
+            return kept.Scene;
+        }
         try
         {
-            var page = _scene is TabScene before && _tabServersOf == partner.Id ? before.Page : null;
+            var page = _tabKept is { } before && before.Of == partner.Id ? before.Scene.Page : null;
             var scene = new TabScene(partner, tab, this, this);
             if (page != null)
             {
                 scene.Open(page);
             }
             _tabStaleServers = true;
+            _tabKept = (key, partner.Id, scene);
             return scene;
         }
         catch (Exception ex)

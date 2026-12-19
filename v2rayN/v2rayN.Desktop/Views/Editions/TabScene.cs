@@ -23,7 +23,8 @@ public sealed class TabScene : EditionScene
     private readonly ITabActions _actions;
     private readonly V2pnTab _tab;
     private readonly TabPaint _paint;
-    private readonly DockPanel _frame = new();
+    // Unseen until the first snapshot: "disconnected, no data" for a moment would be a lie.
+    private readonly DockPanel _frame = new() { Opacity = 0 };
     private readonly Border _nav = new();
     private readonly Border _strip = new() { IsVisible = false };
     private readonly ScrollViewer _screen;
@@ -82,6 +83,9 @@ public sealed class TabScene : EditionScene
         PaintNav();
     }
 
+    /// <summary>The tab is shown again after another one was: the graphs start anew, the minutes between are not known.</summary>
+    public void Again() => _board.Forget();
+
     public override void Update(EditionSnapshot s)
     {
         // The tab has a snapshot of its own.
@@ -90,9 +94,9 @@ public sealed class TabScene : EditionScene
     public void Update(TabSnapshot s)
     {
         _board.Take(s);
-        ShowStrip(s);
         // Asked for (the old link is dead), the sign-in goes once there is a subscription that works.
         _asked &= s.State.Sub is V2pnTabSub.LinkGone or V2pnTabSub.Guest;
+        ShowStrip(s);
         ShowGuest(_asked || s.State.Sub == V2pnTabSub.Guest, s);
         if (_pages.TryGetValue(_page, out var grid) && !_isGuest)
         {
@@ -100,6 +104,10 @@ public sealed class TabScene : EditionScene
             {
                 block.Update(s);
             }
+        }
+        if (_frame.Opacity == 0)
+        {
+            _ = Common.Motion.Enter(_frame, dy: 0, ms: 160);
         }
     }
 
@@ -109,6 +117,7 @@ public sealed class TabScene : EditionScene
     public void AskSignIn()
     {
         _asked = true;
+        ShowStrip(_board.Now);
         ShowGuest(true, _board.Now);
     }
 
@@ -361,25 +370,29 @@ public sealed class TabScene : EditionScene
             {
                 return notice;
             }
-            state = notice.Says switch
+            // What the person put away for today is taken out, and the next thing to say, if any, takes its place.
+            var rest = notice.Says switch
             {
                 V2pnTabSays.EndsSoon => state with { Days = null },
                 V2pnTabSays.LowTraffic => state with { Left = null },
                 V2pnTabSays.Stale => state with { Stale = false },
+                V2pnTabSays.LocalOnly => state with { LocalOnly = false },
                 V2pnTabSays.NeedsNewer => state with { NeedsNewer = false },
-                _ => state,
+                _ => null,
             };
-            if (notice.Says is not (V2pnTabSays.EndsSoon or V2pnTabSays.LowTraffic or V2pnTabSays.Stale or V2pnTabSays.NeedsNewer))
+            if (rest == null)
             {
                 return notice;
             }
+            state = rest;
         }
         return null;
     }
 
     private void ShowStrip(TabSnapshot s)
     {
-        var notice = Notice(s.State);
+        // On the sign-in the line about the dead link would send here again.
+        var notice = _asked ? null : Notice(s.State);
         if (notice == null)
         {
             _stripShown = null;
@@ -393,6 +406,10 @@ public sealed class TabScene : EditionScene
         // The fix of a problem is V2pn's own button: while its header has none to offer, the line has none either.
         var main = notice.Main == V2pnTabDo.AppFix && s.ProblemFix == null ? null : notice.Main;
         var stacked = Bounds.Width is > 0 and < 640;
+        // In a small window the line leaves the screens their room: the explanation stays only where something is broken.
+        var hint = stacked && notice.Tone != V2pnTabTone.Stop ? text : null;
+        text = hint == null ? text : null;
+        var under = stacked && (main != null && notice.More != null || text.IsNotEmpty());
         var shown = (notice.Says, notice.Tone, title, text, Label(main), Label(notice.More), busy, stacked);
         if (Equals(shown, _stripShown))
         {
@@ -404,7 +421,7 @@ public sealed class TabScene : EditionScene
         var (ground, ink) = Tone(notice.Tone);
         var inkColour = V2pnColor.Parse(ink);
         Control icon = busy
-            ? new Avalonia.Controls.Shapes.Path { Classes = { "spinner" }, Width = 18, Height = 18, Stroke = TabPaint.B(inkColour), StrokeThickness = 2.4 }
+            ? new Avalonia.Controls.Shapes.Path { Classes = { "spinner" }, Width = 18, Height = 18, Margin = new Thickness(2), Stroke = TabPaint.B(inkColour), StrokeThickness = 2.4 }
             : new TabIcon(notice.Tone == V2pnTabTone.Ok ? "ok" : notice.Tone == V2pnTabTone.Info ? "bell" : "stop", 22, inkColour);
         var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { TabParts.Words(title, 15, inkColour, _paint.Text, FontWeight.SemiBold, wrap: true) } };
         if (text.IsNotEmpty())
@@ -433,17 +450,18 @@ public sealed class TabScene : EditionScene
         Add(notice.More, false);
         Add(main, true);
         Grid.SetColumn(lines, 1);
-        Grid.SetColumn(buttons, stacked ? 0 : 2);
-        Grid.SetColumnSpan(buttons, stacked ? 2 : 1);
-        Grid.SetRow(buttons, stacked ? 1 : 0);
+        Grid.SetColumn(buttons, under ? 0 : 2);
+        Grid.SetColumnSpan(buttons, under ? 2 : 1);
+        Grid.SetRow(buttons, under ? 1 : 0);
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
-        _strip.Child = new Grid { ColumnDefinitions = new(stacked ? "Auto,*" : "Auto,*,Auto"), RowDefinitions = new(stacked ? "Auto,Auto" : "Auto"), ColumnSpacing = 14, RowSpacing = stacked ? 8 : 0, Children = { icon, lines, buttons } };
+        _strip.Child = new Grid { ColumnDefinitions = new(under ? "Auto,*" : "Auto,*,Auto"), RowDefinitions = new(under ? "Auto,Auto" : "Auto"), ColumnSpacing = 14, RowSpacing = under ? 8 : 0, Children = { icon, lines, buttons } };
         _strip.Background = TabPaint.B(V2pnColor.Parse(ground));
         _strip.CornerRadius = _paint.Corner(18);
         _strip.Margin = new Thickness(_navMode == "left" || _navMode == "rail" ? _paint.Gap : Math.Max(_paint.Gap, 8), Math.Max(_paint.Gap, 8), Math.Max(_paint.Gap, 8), 0);
         _strip.Padding = new Thickness(16, 11, 11, 11);
         _strip.IsVisible = true;
-        Avalonia.Automation.AutomationProperties.SetName(_strip, text.IsNullOrEmpty() ? title : $"{title}. {text}");
+        ToolTip.SetTip(_strip, hint);
+        Avalonia.Automation.AutomationProperties.SetName(_strip, (text ?? hint).IsNullOrEmpty() ? title : $"{title}. {text ?? hint}");
         Avalonia.Automation.AutomationProperties.SetLiveSetting(_strip, Avalonia.Automation.AutomationLiveSetting.Polite);
         if (isNew && IsEffectivelyVisible)
         {
@@ -548,6 +566,7 @@ public sealed class TabScene : EditionScene
             var back = new TabPush(_paint, L.TabBack, () =>
             {
                 _asked = false;
+                ShowStrip(_board.Now);
                 ShowGuest(false, _board.Now);
             }, 44, 14, _paint.Page);
             back.Fill(TabPaint.Mix(_paint.Bg, _paint.Page, 0.12), _paint.Page);

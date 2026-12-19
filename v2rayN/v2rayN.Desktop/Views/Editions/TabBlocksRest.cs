@@ -78,7 +78,7 @@ internal sealed class TabPlanBlock : TabBlock
         _push.View.IsVisible = _does != null;
         if (_does is { } what)
         {
-            _push.Label = what == V2pnTabDo.Pay && Board.Instead == null ? days == null ? L.TabChangePlan : Spec.Button ?? L.TabRenew : TabSay.Main(what, s, Board.Tab.Words);
+            _push.Label = what == V2pnTabDo.Pay && Board.Instead == null ? days == null ? L.TabChangePlan : Spec.Button ?? L.TabRenew : TabSay.MainLabel(what, s, Board.Tab.Words);
         }
     }
 }
@@ -189,7 +189,7 @@ internal sealed class TabTariffsBlock : TabBlock
     {
         if (_push != null)
         {
-            _push.Label = V2pnTabRules.Payment(s.State) is { } open ? TabSay.Main(open, s, Board.Tab.Words) : Spec.Button ?? L.TabGoToPayment;
+            _push.Label = V2pnTabRules.Payment(s.State) is { } open ? TabSay.MainLabel(open, s, Board.Tab.Words) : Spec.Button ?? L.TabGoToPayment;
         }
     }
 }
@@ -489,7 +489,7 @@ internal sealed class TabDiagBlock : TabBlock
             text.FontWeight = failed ? FontWeight.SemiBold : FontWeight.Normal;
         }
         _push.Label = _running ? L.TabDiagRunning
-            : _failed != null ? Board.Instead is { } what && what != V2pnTabDo.Check ? TabSay.Main(what, Board.Now, Board.Tab.Words)
+            : _failed != null ? Board.Instead is { } what && what != V2pnTabDo.Check ? TabSay.MainLabel(what, Board.Now, Board.Tab.Words)
                 : Board.Now.State.Problem ? Board.Now.ProblemFix ?? L.TabCheckAgain
                 : Board.Now.State.HasSupport ? L.TabWrite : L.TabCheckAgain
             : _passed >= _rows.Count ? L.TabDiagFine : L.TabCheck;

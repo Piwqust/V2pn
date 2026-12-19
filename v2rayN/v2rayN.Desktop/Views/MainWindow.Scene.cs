@@ -176,6 +176,7 @@ public partial class MainWindow : IEditionActions
     {
         Logging.SaveLog("V2pn partner layout", ex);
         _scene = null;
+        _tabKept = null;
         editionHost.Content = null;
         RequestedThemeVariant = null;
         _sceneTimer?.Stop();

@@ -49,6 +49,15 @@ internal sealed class TabBoard(V2pnPartner partner, V2pnTab tab, ITabActions act
         Push(Pings, s.Server is { Delay: > 0 } server ? server.Delay : Pings[^1]);
     }
 
+    /// <summary>The graphs' samples go: what was before is not what comes right before the next one.</summary>
+    public void Forget()
+    {
+        for (var i = 0; i < Seconds; i++)
+        {
+            (Speeds[i], Pings[i]) = (0, double.NaN);
+        }
+    }
+
     private static void Push(List<double> list, double value)
     {
         list.RemoveAt(0);
@@ -346,7 +355,7 @@ internal static class TabSay
     }
 
     /// <summary>The label of V2pn's button in the main place, where it stands for Connect.</summary>
-    public static string Main(V2pnTabDo what, TabSnapshot s, V2pnTabWords words) => what switch
+    public static string MainLabel(V2pnTabDo what, TabSnapshot s, V2pnTabWords words) => what switch
     {
         V2pnTabDo.Connect => words.Go,
         V2pnTabDo.Check => s.State.Payment == V2pnTabPayment.Late ? L.TabCheckPayment : L.TabCheckAgain,

@@ -290,7 +290,7 @@ updates (`update_failures`), version 6 the retries of a failed proof, version 7 
 | `GET /api/partner/pictures/<sha256>` | signed in (own) | the picture |
 | `GET /api/partner/tab` | signed in | `{partner \| null, servers, published, draft, rev, savedAt, room, size, pictures}`: `published` and `draft` are `{data, pictures}` or null |
 | `PUT /api/partner/tab` | signed in, with a partner | `{rev, data, pictures}` → `{rev, savedAt}` |
-| `POST /api/partner/tab/publish` | signed in, with a partner | `{rev}` → the same as GET, with `version`, `size` and `live`; refused: `look_invalid` with `detail.problems` `[{page, block, field, text}]` |
+| `POST /api/partner/tab/publish` | signed in, with a partner | `{rev}` → the same as GET, with `version`, `packSize` (the zip) and `live`; refused: `look_invalid` with `detail.problems` `[{page, block, field, text}]` |
 | `POST /api/partner/tab/revert`, `…/remove` | signed in, with a partner | `{rev}` → the same as GET |
 | `POST /api/partner/login-test` | signed in, with a partner | `{api?}` → `{test: {ok, lines}}` |
 | `POST /api/complaints` | anyone | `{partner, text?}` → `{ok}` |

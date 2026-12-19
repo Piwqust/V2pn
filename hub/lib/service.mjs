@@ -673,7 +673,7 @@ export class Hub {
     this.db.run('UPDATE partners SET look = ?, tab_draft = NULL, tab_rev = tab_rev + 1, tab_saved_at = ?, updated_at = ? WHERE id = ?', JSON.stringify(look), tab.at, tab.at, row.id);
     this.db.audit(actor, 'partner.tab', row.id, { version, screens: tab.data.pages.length, size });
     const result = this.publishSafely(actor);
-    return { ...this.myTab(accountId), size, version, live: Boolean(result?.partners.includes(row.id)) };
+    return { ...this.myTab(accountId), packSize: size, version, live: Boolean(result?.partners.includes(row.id)) };
   }
 
   /** POST /api/partner/tab/revert: the draft goes, the editor is back at what is published (or at nothing). */

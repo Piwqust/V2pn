@@ -417,7 +417,7 @@ function published(res) {
   const late = partner.state === 'pending' ? 'Вкладка сохранена и выйдет, как только вы подтвердите домен в «Моём партнёре».'
     : partner.state === 'down' ? 'Вкладка сохранена, но партнёра снял модератор. Люди увидят её, когда он вернёт партнёра.'
       : res.live ? (Number(res.version) > 1 ? 'У людей, которые уже поставили вкладку, она обновится при следующем запуске V2pn.' : 'Осталось поставить кнопку на свой сайт, в бота или в письмо.') : 'Вкладка сохранена, но файлы на сервере ещё не обновились. Модераторы уже видят ошибку.';
-  dlg.innerHTML = `<form method="dialog"><h2>Версия ${esc(res.version)} ${res.live ? 'опубликована' : 'сохранена'}</h2><p>${late} Вес ${sizeText(res.size)}.</p>
+  dlg.innerHTML = `<form method="dialog"><h2>Версия ${esc(res.version)} ${res.live ? 'опубликована' : 'сохранена'}</h2><p>${late} Вес ${sizeText(res.packSize)}.</p>
     <div class="te-l">Страница с кнопкой</div><div class="copyline"><code id="te-link">${esc(partner.page)}</code><button class="btn btn--secondary" type="button" data-copy-from="te-link">Скопировать</button></div>
     <details><summary>Код кнопки для своего сайта</summary><pre class="snippet snippet--wrap" id="te-html">${esc(partner.html)}</pre><button class="btn btn--secondary btn--sm" type="button" data-copy-from="te-html">Скопировать код</button></details>
     <div class="row"><a class="btn btn--secondary" href="${esc(partner.page)}" target="_blank" rel="noopener">Открыть страницу</a><button class="btn" value="ok">Готово</button></div></form>`;

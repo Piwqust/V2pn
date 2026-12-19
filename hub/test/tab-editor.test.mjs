@@ -119,7 +119,7 @@ test('a tab made in the editor: the draft, two windows, refusals by place, the p
     assert.equal(r.status, 200, JSON.stringify(r.data));
     assert.deepEqual([r.data.live, r.data.version, r.data.draft, r.data.rev], [true, '1', null, 3]);
     let pub = published(env);
-    assert.deepEqual([pub.index.partners[0].tab.screens, pub.index.partners[0].tab.accent, pub.index.partners[0].pack.size], [5, '#2F4DFF', r.data.size]);
+    assert.deepEqual([pub.index.partners[0].tab.screens, pub.index.partners[0].tab.accent, pub.index.partners[0].pack.size], [5, '#2F4DFF', r.data.packSize]);
     const zip = readZip(fs.readFileSync(path.join(pub.dir, 'partner-nordline.zip')));
     assert.deepEqual(zip.get('photo.jpg'), photo);
     assert.deepEqual(JSON.parse(zip.get('partner.json')).tab, { ...tab, version: '1' });

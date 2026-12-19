@@ -29,6 +29,8 @@ param(
     [string]$Dir = (Join-Path $env:TEMP 'v2pn-try'),
     # The provider's pack: a folder of tools/demo with a partner.json, and a listing.json for the domains its links are on.
     [string]$Pack = 'partner',
+    # A text file with the servers' names, one in a line: a subscription as long and as odd as a real one.
+    [string]$Names,
     [switch]$Lock,
     [switch]$HideUrl,
     [switch]$NoBuild,
@@ -153,6 +155,7 @@ $providerArgs = @('-I', (Join-Path $demo 'demo_partner.py'), $packDir, '--publis
 if ($Lock -or $HideUrl) { $providerArgs += '--lock' }
 if ($HideUrl) { $providerArgs += '--hide-url' }
 if ($LoginNever) { $providerArgs += '--login-never' }
+if ($Names) { $providerArgs += @('--names', (Resolve-Path $Names).Path) }
 $provider = Start-Process python -ArgumentList $providerArgs -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $Dir 'provider.log') -RedirectStandardError (Join-Path $Dir 'provider.err')
 $provider.Id | Set-Content $pidFile

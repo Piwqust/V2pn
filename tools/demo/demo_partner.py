@@ -1,7 +1,7 @@
 """A V2pn partner on this computer, for previews and screenshots: subscription, published index and API.
 
 Usage: python tools/demo/demo_partner.py <pack folder> --published <folder> [--xray <xray.exe>] [--port 18998]
-                                         [--server-port 24444] [--lock] [--hide-url] [--tls-server]
+                                         [--server-port 24444] [--lock] [--hide-url] [--tls-server] [--names <file>]
 
 Serves at http://127.0.0.1:<port>/:
   /sub             the subscription "Kestrel" (one VLESS link per server of the pack's partner.json, all to one local
@@ -10,6 +10,7 @@ Serves at http://127.0.0.1:<port>/:
                    hide-url: 1). --tls-server adds "🇺🇸 Нью-Йорк (TLS)", a VLESS link with TLS to us.kestrel.example
                    that does not answer: its generated config shows the partner's transport (transport.json fragment),
                    which V2pn puts on TLS and REALITY servers only.
+                   --names takes the servers' names from a text file, one in a line, instead of the pack.
   /state?days=&total=&used=&mode=&slow=&index=
                    changes what the next answers of /sub say, for a provider's tab (partner.json "tab"): days to the end
                    (0 ended yesterday, "none" never ends), total and used in GB (total 0: no limit), mode ok, empty (no
@@ -258,6 +259,7 @@ def main():
     parser.add_argument("--xray")
     parser.add_argument("--port", type=int, default=18998)
     parser.add_argument("--server-port", type=int, default=24444)
+    parser.add_argument("--names", help="a text file with the servers' names, one in a line")
     parser.add_argument("--lock", action="store_true")
     parser.add_argument("--hide-url", action="store_true")
     parser.add_argument("--tls-server", action="store_true")
@@ -286,6 +288,9 @@ def main():
     Handler.login_after = -1 if args.login_never else args.login_after
     Handler.login_expires = args.login_expires
     Handler.names = server_names(Handler.pack)
+    if args.names:
+        with open(args.names, encoding="utf-8") as f:
+            Handler.names = [line.strip() for line in f if line.strip()]
     Handler.title = pack_name(Handler.pack)
     httpd = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print("Subscription: http://127.0.0.1:%d/sub" % args.port, flush=True)

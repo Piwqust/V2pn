@@ -175,6 +175,7 @@ details[open] > summary::before { rotate: 45deg; }
 .copyline code mark { background: var(--paper-2); color: var(--c-muted); padding: 0 0.25rem; }
 .copyline .btn { min-height: auto; }
 .snippet, .rules { margin: 0; padding: 1rem; background: var(--tunnel); color: #D7D5DC; font: 0.8125rem/1.65 var(--f-mono); overflow-x: auto; white-space: pre; }
+.snippet--wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .snippet .c { color: #8F8D94; } .snippet .k { color: var(--flare); } .snippet .s { color: var(--protected); }
 
 /* ---------------------------------------------------------------- skeletons */

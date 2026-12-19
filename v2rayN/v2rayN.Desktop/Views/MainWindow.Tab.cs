@@ -459,7 +459,8 @@ public partial class MainWindow : ITabActions
             OpenPartnerLink(partner, CabinetLink(partner, tab, info));
             return;
         }
-        if (tab.Links.Reserve is { } reserve && !await Task.Run(() => AnswersAsync(page)))
+        // A tg:// link opens Telegram: there is no page to ask.
+        if (tab.Links.Reserve is { } reserve && page.StartsWith("http", StringComparison.OrdinalIgnoreCase) && !await Task.Run(() => AnswersAsync(page)))
         {
             Logging.SaveLog($"V2pn: the payment page of {partner.Id} does not answer; its spare one is opened");
             page = reserve;
@@ -482,7 +483,7 @@ public partial class MainWindow : ITabActions
             using var answer = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
             return true;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or NotSupportedException or UriFormatException)
         {
             return false;
         }

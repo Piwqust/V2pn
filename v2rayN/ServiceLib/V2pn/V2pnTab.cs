@@ -177,6 +177,11 @@ public static class V2pnTabReader
             problem = ex.Message;
             return null;
         }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            problem = "tab has something .NET cannot read";
+            return null;
+        }
     }
 
     /// <summary>"a | b | c" lines as rows of trimmed cells; empty lines are left out.</summary>
@@ -394,7 +399,7 @@ public static class V2pnTabReader
                 : text.Trim();
         }
 
-        private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+        private static string? Text(JsonNode? node) => V2pnPartnerTrust.Text(node);
 
         private static string Clip(string text) => text.Length <= 40 ? text : text[..40] + "…";
     }

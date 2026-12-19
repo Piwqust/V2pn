@@ -100,7 +100,7 @@ public sealed class TabInstallView : UserControl, IPopupView
         switch (offer.State)
         {
             case V2pnTabOfferState.NoIndex:
-                Content = TabSheet.Build(null, L.InstallNoListTitle, null, [TabSheet.Text($"{L.InstallNoListText} {L.InstallFailedText}")],
+                Content = TabSheet.Build(null, L.InstallNoListTitle, null, [TabSheet.Text($"{L.InstallNoListText} {L.InstallFailedText}"), .. Plain()],
                 [
                     _link.HasSubscription
                         ? TabSheet.Button(L.InstallSubOnly, () => Close(TabInstallAnswer.SubscriptionOnly))
@@ -117,7 +117,7 @@ public sealed class TabInstallView : UserControl, IPopupView
             case V2pnTabOfferState.Foreign:
                 var host = Utils.TryUri(_link.SubscriptionUrl)?.Host ?? _link.SubscriptionUrl;
                 Content = TabSheet.Build(Tile(listing!), L.InstallForeignTitle, new(string.Format(L.InstallForeignLine, HomeOf(listing!)), Good: false),
-                    [TabSheet.Text(string.Format(L.InstallForeignText, listing!.Name, host))],
+                    [TabSheet.Text(string.Format(L.InstallForeignText, listing!.Name, host)), .. Plain()],
                     [
                         TabSheet.Button(L.InstallForeignAdd, () => Close(TabInstallAnswer.SubscriptionOnly)),
                         TabSheet.Button(L.InstallForeignNo, () => Close(null), main: true, cancel: true),
@@ -125,7 +125,7 @@ public sealed class TabInstallView : UserControl, IPopupView
                 break;
             case V2pnTabOfferState.Ready when offer.Installed:
                 Content = TabSheet.Build(Tile(listing!), string.Format(L.InstallAddTitle, listing!.Name), Checked(listing),
-                    [TabSheet.Text(L.InstallAddText)],
+                    [TabSheet.Text(L.InstallAddText), .. Plain()],
                     [
                         TabSheet.Button(L.InstallCancel, () => Close(null), cancel: true),
                         TabSheet.Button(L.LinkAddYes, () => Close(TabInstallAnswer.AddToTab), main: true),
@@ -202,6 +202,10 @@ public sealed class TabInstallView : UserControl, IPopupView
             parts.Add(TabSheet.Tiles((size, L.InstallDownloads), (listing.Tab!.Screens.ToString(CultureInfo.CurrentCulture), L.InstallScreens(listing.Tab.Screens))));
             parts.Add(TabSheet.Lists(Can(listing), [L.InstallNoCode, L.InstallNoOthers, L.InstallNoLies]));
         }
+        if (!move)
+        {
+            parts.AddRange(Plain());
+        }
         if (problem != null)
         {
             parts.Add(TabSheet.Problem(problem, L.InstallFailedText));
@@ -227,6 +231,12 @@ public sealed class TabInstallView : UserControl, IPopupView
         Content = TabSheet.Build(Tile(listing), string.Format(move ? L.InstallMoveTitle : L.InstallTitle, listing.Name),
             move ? new TabSheetLine(L.InstallMoveChecked, Good: true) : Checked(listing), parts, [other, main]);
     }
+
+    /// <summary>A subscription over plain http can be read and changed on the way: the person decides knowing it, as with any other link.</summary>
+    private IEnumerable<Control> Plain() => _link.SubscriptionUrl.StartsWith(Global.HttpProtocol, StringComparison.OrdinalIgnoreCase)
+                                            && Utils.TryUri(_link.SubscriptionUrl) is not { IsLoopback: true }
+        ? [TabSheet.Problem(L.LinkAddPlainHttpTitle, L.LinkAddPlainHttp)]
+        : [];
 
     private static List<string> Can(V2pnPartnerListing listing)
     {

@@ -170,7 +170,8 @@ public partial class MainWindow
         var ids = subs.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         var inUse = await ConfigDbQuery.GetProfileItem(_config.IndexId);
         var connected = CurrentState() != ProtectionState.Unprotected && inUse?.Subid != null && ids.Contains(inUse.Subid);
-        var until = subs.Select(s => SubInfoManager.Instance.Get(s.Id)?.Expire).FirstOrDefault(e => e > 0);
+        // Past the year 9999 is a panel's "never", not a date.
+        var until = subs.Select(s => SubInfoManager.Instance.Get(s.Id)?.Expire).FirstOrDefault(e => e is > 0 and <= 253_402_300_799);
         var view = new TabRemoveView(partner, subs.Count > 0,
             until is { } at && DateTimeOffset.FromUnixTimeSeconds(at) is var term && term > DateTimeOffset.Now ? term.LocalDateTime.ToString("d MMMM", CultureInfo.CurrentUICulture) : null,
             connected);
@@ -195,6 +196,8 @@ public partial class MainWindow
         if (ViewModel != null)
         {
             await ViewModel.ProfilesViewModel.RefreshSubscriptions();
+            // The servers of the subscriptions that went are still in the list otherwise.
+            await ViewModel.ProfilesViewModel.RefreshServers();
         }
         ShowToast(ToastKind.Info, answer == TabRemoveAnswer.KeepSubscription && subs.Count > 0
             ? string.Format(L.RemoveTabDoneKept, SideSubRow.NameOf(subs[0]))

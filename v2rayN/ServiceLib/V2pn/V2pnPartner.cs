@@ -291,7 +291,16 @@ public static class V2pnPartnerTrust
             foreach (var (node, i) in array.Select((n, i) => (n, i)))
             {
                 var problem = "not an object";
-                var listing = node is JsonObject item ? ParseListing(item, out problem) : null;
+                V2pnPartnerListing? listing = null;
+                try
+                {
+                    listing = node is JsonObject item ? ParseListing(item, out problem) : null;
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or FormatException or ArgumentException)
+                {
+                    // One entry .NET cannot read takes nobody else's with it.
+                    problem = "cannot be read";
+                }
                 if (listing == null)
                 {
                     problems.Add($"partners[{i}]: {problem}; left out");
@@ -705,6 +714,11 @@ public static class V2pnPartnerTrust
                 {
                     notes.Add($"{tabProblem}; the tab keeps V2pn's own layout");
                 }
+                if (tab != null)
+                {
+                    // It has colours of its own. A theme beside it is for V2pn 1.8.1 and older, which do not know the tab.
+                    theme = V2pnThemeReader.Parse(null, accent, _ => false);
+                }
             }
 
             return new V2pnPartnerPack(
@@ -728,7 +742,7 @@ public static class V2pnPartnerTrust
                 Notes = notes,
             };
         }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or ArgumentException)
         {
             return null;
         }
@@ -744,8 +758,18 @@ public static class V2pnPartnerTrust
             : null;
     }
 
-    private static string? Text(JsonNode? node) =>
-        node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    /// <summary>The words of a JSON string; null for anything else, and for a string with half an emoji in it, which .NET throws on.</summary>
+    internal static string? Text(JsonNode? node)
+    {
+        try
+        {
+            return node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     private static IEnumerable<string> Strings(JsonNode? node) =>
         node is JsonArray array ? array.Select(Text).Where(s => s.IsNotEmpty()).Select(s => s!) : [];

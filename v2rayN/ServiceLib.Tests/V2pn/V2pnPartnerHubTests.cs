@@ -88,6 +88,20 @@ public class V2pnPartnerHubTests
 
     private static readonly string RoutingHash = new('a', 64);
 
+    [Test]
+    public async Task AnEntryWithHalfAnEmoji_LeavesTheOthersIn()
+    {
+        var (good, broken) = (Partner("nordline", domains: ["nordline.example"]).Listing with { Name = "Nordline" }, Partner().Listing);
+        // What a name cut in the middle of an emoji is in JSON: an escape without its pair.
+        var json = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(V2pnPartnerPublisher.IndexBytes([good, broken], T)).Replace($"\"name\": \"{broken.Name}\"", "\"name\": \"Nord\\ud83d\"", StringComparison.Ordinal));
+        var index = V2pnPartnerTrust.ReadIndex(json, TestPartner.Sign(_hub, json), [_owner.RootPublic], [HubPublic], out var error);
+
+        await error.Should().BeEqualTo(string.Empty);
+        await string.Join(",", index!.Partners.Select(p => p.Id).Where(id => id != broken.Id)).Should().BeEqualTo("nordline");
+        await (index.Get(broken.Id) == null).Should().BeTrue();
+        await index.Problems.Count.Should().BeEqualTo(1);
+    }
+
     #region Keys
 
     [Test]

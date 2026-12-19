@@ -66,13 +66,16 @@ public class V2pnHubFixtureTests
     {
         var listing = ReadHubIndex().Get("kontur")!;
         var folder = Path.Combine(RepoRoot(), "tools", "demo", "themes", "kontur");
-        var pack = V2pnPartnerTrust.Unpack(Bytes(listing.Zip.File), listing, out _, out var error)!;
+        var pack = V2pnPartnerTrust.Unpack(Bytes(listing.Zip.File), listing, out var files, out var error)!;
 
         await error.Should().BeEqualTo(string.Empty);
         await $"{listing.Tab!.Screens} {listing.Tab.Accent} {listing.Tab.Mark!.Name}".Should().BeEqualTo("5 #2F4DFF mark-kontur.png");
         await Bytes(listing.Tab.Mark.Name).SequenceEqual(File.ReadAllBytes(Path.Combine(folder, "mark.png"))).Should().BeTrue();
         await Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Bytes(listing.Tab.Mark.Name))).Should().BeEqualTo(listing.Tab.Mark.Sha256);
         await pack.Tab!.Pages.Count.Should().BeEqualTo(5);
+        // The hub writes a theme beside it for V2pn 1.8.1 and older; with the tab it says nothing.
+        await Encoding.UTF8.GetString(files[V2pnPartnerTrust.PackFile]).Contains("\"theme\"", StringComparison.Ordinal).Should().BeTrue();
+        await (pack.Theme!.Background.Kind == V2pnThemeBackgroundKinds.Solid && pack.Theme.Layout == V2pnThemeLayouts.V2pn).Should().BeTrue();
         // The same tab as from the folder itself, so a move between the two signers downloads nothing new to look at.
         var own = V2pnTabReader.Parse(System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllBytes(Path.Combine(folder, "partner.json")))!["tab"], listing.Domains, _ => true, out _);
         await pack.Tab.Key.Should().BeEqualTo(own!.Key);

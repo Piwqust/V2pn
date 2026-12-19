@@ -135,7 +135,7 @@ jobs:
 
       # After the build: scripts/prepare.mjs has put the app's map there by then.
       - name: Test
-        run: node --test scripts/
+        run: node --test "scripts/*.test.mjs"
 
   windows-app:
     name: Windows app starts

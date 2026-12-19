@@ -82,7 +82,7 @@ build time (the build fails if there is none).
 cd site
 npm install            # once
 npm run build          # dist/ ; then scripts/check-build.mjs fails the build on any inline script or foreign file
-node --test scripts/   # the tests of the cabinet's and the tab editor's scripts
+node --test "scripts/*.test.mjs"   # the tests of the cabinet's and the tab editor's scripts
 ```
 
 ## Work on it locally

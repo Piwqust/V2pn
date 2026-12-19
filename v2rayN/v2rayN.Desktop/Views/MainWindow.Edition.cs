@@ -52,6 +52,8 @@ public partial class MainWindow
 
     private void RefreshEdition()
     {
+        // Another tab, other servers: the map's points are the open tab's.
+        QueueMapLocations();
         var partner = Editions.Partner;
         if (_trayState is { } tray)
         {

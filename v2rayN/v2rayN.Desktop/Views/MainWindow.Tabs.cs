@@ -11,10 +11,12 @@ namespace v2rayN.Desktop.Views;
 // V2pn; a partner's puts the window into that partner's space. Only a person who came from a partner has them; for
 // anyone else the title bar shows V2pn's name as before. A click switches at once, without animation; Ctrl+Tab and
 // Ctrl+Shift+Tab go round them (on a Mac also ⌘⇧] and ⌘⇧[, since ⌘Tab is the system's). In the mini window a
-// partner's tab shows only its mark, with its name as the tooltip.
+// partner's tab shows only its mark, with its name as the tooltip. A partner's open tab has a small arrow: pressed
+// again, or with the right button, it opens its menu (MainWindow.TabInstall.cs).
 public partial class MainWindow
 {
     private readonly List<(string? Id, Button Button)> _tabButtons = [];
+    private readonly Dictionary<string, Control> _tabArrows = new(StringComparer.Ordinal);
     private string? _tabsKey;
 
     private void InitTabs()
@@ -69,6 +71,7 @@ public partial class MainWindow
             _tabsKey = key;
             panelTabs.Children.Clear();
             _tabButtons.Clear();
+            _tabArrows.Clear();
             AddTab(null, V2pnTabContent(light), L.AppName, L.TabV2pnTip, tabs.Count + 1);
             foreach (var partner in tabs)
             {
@@ -80,6 +83,10 @@ public partial class MainWindow
         {
             var isOpen = id == open;
             button.Classes.Set("open", isOpen);
+            if (id != null && _tabArrows.TryGetValue(id, out var arrow))
+            {
+                arrow.IsVisible = isOpen;
+            }
             AutomationProperties.SetItemStatus(button, isOpen ? L.TabOpen : string.Empty);
         }
     }
@@ -98,7 +105,26 @@ public partial class MainWindow
         AutomationProperties.SetControlTypeOverride(button, AutomationControlType.TabItem);
         AutomationProperties.SetPositionInSet(button, _tabButtons.Count + 1);
         AutomationProperties.SetSizeOfSet(button, count);
-        button.Click += (_, _) => Editions.Open(partnerId);
+        button.Click += (_, _) =>
+        {
+            if (partnerId != null && Editions.Partner?.Id == partnerId)
+            {
+                ShowTabMenu(button, partnerId, PlacementMode.BottomEdgeAlignedLeft);
+            }
+            else
+            {
+                Editions.Open(partnerId);
+            }
+        };
+        if (partnerId != null)
+        {
+            // The right button, and the menu key while the tab has the focus.
+            button.ContextRequested += (_, e) =>
+            {
+                e.Handled = true;
+                ShowTabMenu(button, partnerId, PlacementMode.BottomEdgeAlignedLeft);
+            };
+        }
         panelTabs.Children.Add(button);
         _tabButtons.Add((partnerId, button));
     }
@@ -124,7 +150,7 @@ public partial class MainWindow
     };
 
     /// <summary>The partner's mark from its pack (or its initial on its colour) and its name; the mark alone in the mini window.</summary>
-    private static Control PartnerTabContent(V2pnPartner partner, bool mini)
+    private Control PartnerTabContent(V2pnPartner partner, bool mini)
     {
         var accent = Editions.AccentOf(partner);
         var onAccent = Appearance.OnAccent(Color.Parse(accent));
@@ -133,6 +159,16 @@ public partial class MainWindow
         {
             return mark;
         }
+        var arrow = new PathIcon
+        {
+            Width = 10,
+            Height = 10,
+            Margin = new Thickness(-1, 1, -2, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Data = this.TryFindResource("SemiIconChevronDown", out var glyph) ? glyph as Geometry : null,
+            IsVisible = false,
+        };
+        _tabArrows[partner.Id] = arrow;
         return new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -141,6 +177,7 @@ public partial class MainWindow
             {
                 mark,
                 new TextBlock { Text = partner.Name, MaxWidth = 140, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center },
+                arrow,
             },
         };
     }

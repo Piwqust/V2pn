@@ -166,6 +166,22 @@ public partial class MainWindow : ITabActions
         }
     }
 
+    /// <summary>The tab is deleted: installed again, it starts from its first screen and reads everything anew.</summary>
+    private void ForgetTab(string partnerId)
+    {
+        if (_tabKept?.Of == partnerId)
+        {
+            _tabKept = null;
+        }
+        if (_tabServersOf == partnerId)
+        {
+            (_tabServersOf, _tabServers, _tabSubs) = (null, [], []);
+        }
+        _tabLastServer.Remove(partnerId);
+        _tabPayments.Remove(partnerId);
+        _tabStaleServers = true;
+    }
+
     /// <summary>The tab at once, not at the next tick: after something the person did.</summary>
     private void PushTabNow()
     {

@@ -178,6 +178,12 @@ public sealed partial class V2pnPartners
         }
     }
 
+    /// <summary>
+    /// The provider whose own tab a subscription lives in, whichever tab is open; null for a subscription of V2pn's own list.
+    /// </summary>
+    public V2pnPartner? TabOf(string? subscriptionUrl) => _partners.Values.FirstOrDefault(p =>
+        p.Pack.Tab != null && !IsDebug(p.Id) && _edition.IsFrom(p.Id) && V2pnPartnerTrust.DomainAllowed(p.Listing, subscriptionUrl));
+
     /// <summary>A newer version of the tab is here and takes its place at the next start.</summary>
     public bool HasWaitingTab(string? partnerId) => partnerId != null && _waiting.ContainsKey(partnerId);
 

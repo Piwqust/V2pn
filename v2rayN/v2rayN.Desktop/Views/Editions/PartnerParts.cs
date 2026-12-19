@@ -144,10 +144,14 @@ internal static class Scene
     };
 
     /// <summary>The partner's mark in a rounded square, or the first letter of its name in its colour.</summary>
-    public static Control Mark(V2pnPartner partner, string accent, string onAccent, double size)
+    public static Control Mark(V2pnPartner partner, string accent, string onAccent, double size) =>
+        Mark(Picture(partner, partner.Pack.Mark), partner.Name, accent, onAccent, size);
+
+    /// <summary>The same for a provider whose pack is not here yet: its picture, if one came, and its name.</summary>
+    public static Control Mark(Bitmap? picture, string name, string accent, string onAccent, double size)
     {
         var radius = new CornerRadius(Math.Round(size * 0.28));
-        if (Picture(partner, partner.Pack.Mark) is { } mark)
+        if (picture is { } mark)
         {
             // A cut-out mark (a white glyph, say) vanishes on a ground of its own lightness: it gets a tile that sets it off.
             var tile = CutOutLight(mark) is { } light ? light > 0.55 ? "#18181B" : light < 0.45 ? "#F2F2F4" : null : null;
@@ -163,7 +167,7 @@ internal static class Scene
                 Child = new Image { Source = mark, Stretch = tile == null ? Stretch.UniformToFill : Stretch.Uniform },
             };
         }
-        var letter = Text(partner.Name[..1].ToUpperInvariant(), size * 0.45, onAccent, FontWeight.SemiBold);
+        var letter = Text(name[..1].ToUpperInvariant(), size * 0.45, onAccent, FontWeight.SemiBold);
         letter.HorizontalAlignment = HorizontalAlignment.Center;
         return new Border
         {

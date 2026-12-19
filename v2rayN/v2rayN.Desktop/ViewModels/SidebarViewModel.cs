@@ -507,8 +507,9 @@ public sealed partial class SidebarViewModel : ReactiveObject
     private static UIItem Ui => ConfigTextHandler.Config.UiItem;
 
     // V2pn: in a partner's tab the list holds that partner's subscriptions and their servers only (Common/Editions.cs);
-    // null in V2pn's tab, which lists everything, a partner's subscriptions included.
+    // null in V2pn's tab, which lists everything but what lives in a provider's own tab (_away).
     private HashSet<string>? _scope;
+    private HashSet<string> _away = [];
 
     private void UpdateScope()
     {
@@ -516,24 +517,37 @@ public sealed partial class SidebarViewModel : ReactiveObject
         _scope = partner == null
             ? null
             : _profiles.SubNavItems.Where(s => V2pnPartners.Instance.ForSubscription(s.Item)?.Id == partner.Id).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        _away = partner != null || Editions.Tabs.All(p => p.Pack.Tab == null)
+            ? []
+            : _profiles.SubNavItems.Where(s => V2pnPartners.Instance.TabOf(s.Item?.Url) != null).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
     }
 
-    private bool InScope(ProfileItemModel m) => _scope == null || (m.Subid != null && _scope.Contains(m.Subid));
+    private bool SubInScope(string? subId) => _scope?.Contains(subId ?? string.Empty) ?? !_away.Contains(subId ?? string.Empty);
 
-    private List<ProfileItemModel> Scoped(IEnumerable<ProfileItemModel> items) => _scope == null ? items.ToList() : items.Where(InScope).ToList();
+    private bool InScope(ProfileItemModel m) => _scope == null ? !_away.Contains(m.Subid ?? string.Empty) : m.Subid != null && _scope.Contains(m.Subid);
+
+    private List<ProfileItemModel> Scoped(IEnumerable<ProfileItemModel> items) => _scope == null && _away.Count == 0 ? items.ToList() : items.Where(InScope).ToList();
+
+    /// <summary>The servers of the open tab: what the map's points and "Fastest server" go by, as the list does.</summary>
+    public List<ProfileItemModel> ServersHere()
+    {
+        UpdateScope();
+        return Scoped(_profiles.ProfileItems);
+    }
 
     private List<ProfileItemModel> Favorites => Scoped(_profiles.FavoriteItems);
 
     // Nothing to list: no server at all, or in a partner's tab no subscription of that partner yet.
-    private bool NoServers => _scope == null ? _profiles.AllServersCount == 0 : _scope.Count == 0;
+    private bool NoServers => _scope != null ? _scope.Count == 0 : _away.Count == 0 ? _profiles.AllServersCount == 0 : !_profiles.ProfileItems.Any(InScope);
 
-    private string NoServersText => _scope != null && Editions.Partner is { } partner ? string.Format(L.TabNoServers, partner.Name) : L.NoServersYet;
+    private string NoServersText => _scope != null && Editions.Partner is { } partner ? string.Format(L.TabNoServers, partner.Name)
+        : _away.Count > 0 ? L.NoServersBesideTabs : L.NoServersYet;
 
     /// <summary>Another tab opened: the list shows its subscriptions; one opened from another tab closes.</summary>
     private void OnTabChanged()
     {
         UpdateScope();
-        if (OpenedSub is { } opened && _scope != null && !_scope.Contains(opened.Id))
+        if (OpenedSub is { } opened && !SubInScope(opened.Id))
         {
             // Setting it rebuilds the list.
             OpenedSub = null;
@@ -1065,7 +1079,7 @@ public sealed partial class SidebarViewModel : ReactiveObject
 
     /// <summary>The subscriptions of the open tab, as the Subscriptions tab lists them.</summary>
     public List<SubItem> MenuSubscriptions() =>
-        _profiles.SubNavItems.Where(s => s.Id.IsNotEmpty() && (_scope == null || _scope.Contains(s.Id))).Select(s => s.Item).ToList();
+        _profiles.SubNavItems.Where(s => s.Id.IsNotEmpty() && SubInScope(s.Id)).Select(s => s.Item).ToList();
 
     #endregion The Mac's menus
 
@@ -1229,11 +1243,11 @@ public sealed partial class SidebarViewModel : ReactiveObject
         }
 
         _pingScope = [];
-        var subs = _profiles.SubNavItems.Where(s => _scope == null || _scope.Contains(s.Id)).ToList();
+        var subs = _profiles.SubNavItems.Where(s => SubInScope(s.Id)).ToList();
         if (subs.Count == 0)
         {
             rows.Add(new SideHeaderRow(L.TabSubscriptions));
-            rows.Add(new SideHintRow(_scope == null ? L.SubsEmpty : NoServersText));
+            rows.Add(new SideHintRow(_scope == null && _away.Count == 0 ? L.SubsEmpty : NoServersText));
             rows.Add(new SideActionRow(SideActionKind.AddSubscription, L.AddSubscription, L.SubsEmptyAction));
             return;
         }

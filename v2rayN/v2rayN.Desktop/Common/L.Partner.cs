@@ -53,7 +53,7 @@ public static partial class L
     // The title bar's tabs: V2pn's and each partner's the person came from (MainWindow.Tabs.cs).
     public static string Tabs => T("Tabs", "Вкладки");
     public static string TabOpen => T("open", "открыта");
-    public static string TabV2pnTip => T("V2pn: all your servers, no provider's look", "V2pn: все ваши серверы, без оформления провайдера");
+    public static string TabV2pnTip => T("V2pn: your servers, no provider's look", "V2pn: ваши серверы, без оформления провайдера");
     public static string TabPartnerTip => T("{0}: its servers, plan and look", "{0}: его серверы, тариф и оформление");
 
     // The list in a partner's tab before any of its subscriptions is here.

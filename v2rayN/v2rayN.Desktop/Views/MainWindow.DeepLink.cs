@@ -3,9 +3,9 @@ using v2rayN.Desktop.Common;
 namespace v2rayN.Desktop.Views;
 
 // v2pn:// links from a provider's cabinet, bot or page (V2pnDeepLink): asked about first, then added like a pasted
-// subscription. A link with partner=<id> also makes the person come from that provider, with its tab, when the signed
-// index lists it and the subscription is on its domains (V2pnPartners.ComeFromLinkAsync); otherwise it is just a
-// subscription.
+// subscription. A link with partner=<id> of a provider with a tab of its own asks about that tab (MainWindow.TabInstall.cs),
+// with a subscription or without; for any other listed provider it makes the person come from it, with its look, when
+// the subscription is on its domains (V2pnPartners.ComeFromLinkAsync); otherwise it is just a subscription.
 public partial class MainWindow
 {
     private bool _askingAboutLink;
@@ -84,7 +84,7 @@ public partial class MainWindow
         // A second click while the question is open would stack a second dialog over the first: it waits its turn.
         if (_askingAboutLink)
         {
-            if (!_waitingLinks.Any(l => l.SubscriptionUrl == link.SubscriptionUrl) && _waitingLinks.Count < 8)
+            if (!_waitingLinks.Any(l => l.SubscriptionUrl == link.SubscriptionUrl && l.Partner == link.Partner) && _waitingLinks.Count < 8)
             {
                 _waitingLinks.Enqueue(link);
             }
@@ -93,6 +93,10 @@ public partial class MainWindow
         _askingAboutLink = true;
         try
         {
+            if (await AskToInstallTabAsync(link) || !link.HasSubscription)
+            {
+                return;
+            }
             // A link to a subscription V2pn already has (a second click in the cabinet): nothing to ask.
             var subs = await ConfigDbQuery.SubItems() ?? [];
             if (subs.FirstOrDefault(s => string.Equals(s.Url?.Trim(), link.SubscriptionUrl.Trim(), StringComparison.Ordinal)) is { } known)
@@ -124,13 +128,17 @@ public partial class MainWindow
                 await ComeFromProviderLinkAsync(link);
             }
         }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("V2pn link", ex);
+        }
         finally
         {
             _askingAboutLink = false;
-        }
-        if (_waitingLinks.TryDequeue(out var next))
-        {
-            await AskToAddLinkAsync(next);
+            if (_waitingLinks.TryDequeue(out var next))
+            {
+                Dispatcher.UIThread.Post(() => _ = AskToAddLinkAsync(next));
+            }
         }
     }
 

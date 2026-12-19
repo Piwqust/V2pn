@@ -322,6 +322,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             {
                 _ = RefreshConnectionAsync();
                 QueueMapLocations();
+                // A provider's tab reads its servers again: one of them, or its subscription, may be gone.
+                _tabStaleServers = true;
             }
             profiles.ProfileItems.CollectionChanged += OnProfilesChanged;
             new ActionDisposable(() => profiles.ProfileItems.CollectionChanged -= OnProfilesChanged).DisposeWith(disposables);
@@ -486,7 +488,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         Dispatcher.UIThread.Post(() =>
         {
             _mapQueued = false;
-            var items = ViewModel?.ProfilesViewModel.ProfileItems.ToList() ?? [];
+            var items = _sidebar?.ServersHere() ?? [];
             var locations = items
                 .GroupBy(m => CountryResolver.Resolve(m.Remarks))
                 .Where(g => g.Key.IsNotEmpty() && !string.Equals(g.Key, "EU", StringComparison.OrdinalIgnoreCase))
@@ -2007,7 +2009,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         {
             return;
         }
-        var ids = profiles.ProfileItems.Select(m => m.IndexId).ToList();
+        var ids = _sidebar.ServersHere().Select(m => m.IndexId).ToList();
         if (ids.Count == 0 || !await PingAndWaitAsync(_sidebar.PingAllAsync))
         {
             return;
@@ -2717,6 +2719,19 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         }
 
         await ViewModel.ProfilesViewModel.RefreshSubscriptions();
+        // V2pn: a subscription of a provider whose own tab is here lives in that tab, not in V2pn's list.
+        if (links.Count == 1 && V2pnPartners.Instance.TabOf(links[0]) is { } owner)
+        {
+            OpenTab(owner.Id);
+            ShowToast(ToastKind.Info, string.Format(L.SubAddedToTab, owner.Name));
+            foreach (var id in added.Concat(existing))
+            {
+                await UpdateAddedSubscriptionAsync(id);
+            }
+            _tabStaleServers = true;
+            PushTabNow();
+            return;
+        }
         // Show where the new subscription is, so its row and spinner are in view while it downloads.
         txtSearch.Text = string.Empty;
         if (_sidebar != null)

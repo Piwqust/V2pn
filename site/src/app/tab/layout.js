@@ -16,7 +16,8 @@ export const rowOf = (height, gap, across) => (across < COLUMNS ? 72 : Math.max(
 /** Each tile's columns and rows. In a narrow window the small ones go in pairs, one left without a pair takes the width. */
 function sizes(blocks, across) {
   if (across === COLUMNS) return blocks.map((b) => [b.w, b.h]);
-  const tall = (b) => Math.max(b.w >= 8 && b.h === 1 ? 1 : 2, b.h);
+  // A drawing as tall as the whole window would push everything under it out of sight.
+  const tall = (b) => Math.max(b.w >= 8 && b.h === 1 ? 1 : 2, b.kind === 'ascii' ? Math.min(4, b.h) : b.h);
   const list = blocks.map((b) => [COLUMNS, tall(b)]);
   if (across === 2) {
     const small = blocks.map((b, i) => i).filter((i) => blocks[i].w <= 4);

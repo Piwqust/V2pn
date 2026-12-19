@@ -17,6 +17,36 @@ function seeThrough(image) {
   return false;
 }
 
+/**
+ * The ground V2pn puts under a logo that is cut out (Scene.Mark in PartnerParts.cs): a white glyph on a pale tab would
+ * not be seen. <data> is RGBA. Null for a logo that has a ground of its own, or is neither light nor dark.
+ */
+export function tileUnder({ data, width, height }) {
+  const alpha = (x, y) => data[(y * width + x) * 4 + 3];
+  if (width < 2 || height < 2 || Math.max(alpha(0, 0), alpha(width - 1, 0), alpha(0, height - 1), alpha(width - 1, height - 1)) > 24) return null;
+  let sum = 0, n = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 128) { sum += (data[i] + data[i + 1] + data[i + 2]) / 765; n++; }
+  if (!n) return null;
+  return sum / n > 0.55 ? '#18181B' : sum / n < 0.45 ? '#F2F2F4' : null;
+}
+
+/** The same for the logo at <url>. */
+export async function tileOf(url) {
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    g.drawImage(image, 0, 0);
+    return tileUnder(g.getImageData(0, 0, canvas.width, canvas.height));
+  } catch {
+    return null;
+  }
+}
+
 /** {blob, width, height} to upload for <file>; throws with a Russian message a person can act on. */
 export async function prepare(file) {
   if (file.size > FILE_LIMIT) throw new Error('Файл больше 30 МБ. Возьмите картинку поменьше.');

@@ -1,9 +1,10 @@
 // Puts a provider's tab on the page and keeps it there, as V2pn's window would (TabScene.cs, TabBoard.cs): the menu, the
 // line over the screens, the tiles in V2pn's grid, the sign-in, the map and the graphs. A tile stays the same element
 // while its words change, so it can slide to a new place. What a press means is the host's: player.onDo(name, value).
+import { WIDE, signChart } from './ascii.js';
 import { BLOCKS, esc, lookOf, rowsOf, textWidth } from './blocks.js';
 import { icon } from './icons.js';
-import { SLIM, acrossOf, boxes } from './layout.js';
+import { MINI, SLIM, acrossOf, boxes } from './layout.js';
 import { luminance, mix, paintOf } from './paint.js';
 import { HOME, instead, label, notice, serversOf, speed, stateOf } from './sample.js';
 
@@ -98,12 +99,12 @@ export class Player {
   }
 
   drawNav(nav, s, W) {
-    const mark = s.about.mark ? `<img src="${esc(s.about.mark)}" alt="" >` : `<span class="lt">${esc((s.name || '?').charAt(0).toUpperCase())}</span>`;
+    const mark = s.about.mark ? `<img src="${esc(s.about.mark)}" alt=""${s.about.tile ? ` class="tile" style="background:${s.about.tile}"` : ''}>` : `<span class="lt">${esc((s.name || '?').charAt(0).toUpperCase())}</span>`;
     const links = this.tab.pages.map((p) => {
       const on = p.id === this.page, named = nav !== 'bottom' || W >= 640 || (on && W >= 430);
       return `<button type="button" class="${on ? 'on' : ''}" data-do="page:${esc(p.id)}" aria-label="${esc(p.name)}" title="${nav === 'rail' ? esc(p.name) : ''}">${nav === 'top' ? '' : icon(p.icon || 'list')}${nav === 'rail' || !named ? '' : `<span>${esc(p.name)}</span>`}</button>`;
     }).join('');
-    put(this.nav, `${nav === 'bottom' ? '' : `<div class="nm">${mark}${nav === 'rail' ? '' : `<b>${esc(s.name)}</b>`}</div>`}<div class="lk"${s.state.sub === 'guest' ? ' hidden' : ''}>${links}</div>`);
+    put(this.nav, `${nav === 'bottom' ? '' : `<div class="nm">${mark}${nav === 'rail' || (nav === 'top' && W < MINI) ? '' : `<b>${esc(s.name)}</b>`}</div>`}<div class="lk"${s.state.sub === 'guest' ? ' hidden' : ''}>${links}</div>`);
     this.nav.hidden = nav === 'bottom' && s.state.sub === 'guest';
   }
 
@@ -282,6 +283,7 @@ function chart(canvas, data, on, least) {
   const [w, h] = [canvas.parentElement.clientWidth, canvas.parentElement.clientHeight];
   if (!w || h <= 6) return;
   const g = ready(canvas, w, h), start = data.findIndex((v) => !Number.isNaN(v));
+  if (canvas.dataset.signs) { signs(g, canvas, data, on, least, w, h); return; }
   if (start < 0 || data.length - start < 2) return;
   const style = getComputedStyle(canvas), peak = Math.max(least, ...data.slice(start)) * 1.15;
   const x = (i) => (w * i) / (data.length - 1), y = (i) => h - 3 - (data[i] / peak) * (h - 8);
@@ -291,6 +293,19 @@ function chart(canvas, data, on, least) {
   g.beginPath(); g.moveTo(x(start), y(start)); line();
   g.globalAlpha = on ? 1 : 0.35; g.strokeStyle = style.getPropertyValue('--c'); g.lineWidth = 2.2; g.lineJoin = 'round'; g.stroke();
   g.globalAlpha = 1;
+}
+
+/** The same in characters: the line by its slope, what is under it filled (TabSignChart). */
+function signs(g, canvas, data, on, least, w, h) {
+  const high = 12, wide = high * WIDE, cols = Math.floor(w / wide), rows = Math.floor(h / high), chart = signChart(data, cols, rows, least);
+  if (!chart) return;
+  const css = (k) => getComputedStyle(canvas).getPropertyValue(`--${k}`), quiet = mix(css('b'), css('c'), 0.35), left = (w - cols * wide) / 2;
+  g.font = `400 ${high}px "Geist Mono", monospace`;
+  g.textBaseline = 'middle';
+  for (const [lines, colour] of [[chart.under, canvas.dataset.signs], [chart.line, css('c')]]) {
+    g.fillStyle = on ? colour : quiet;
+    lines.forEach((line, y) => { for (let x = 0; x < cols; x++) if (line[x] !== ' ') g.fillText(line[x], left + x * wide, h - (rows - y - 0.5) * high); });
+  }
 }
 
 function wanted(w, h, home, server) {
@@ -363,7 +378,7 @@ function paintMap(canvas, hits, map, s, home, to, tile, font, hover) {
 /** The sign-in V2pn shows while there is no subscription; nothing of it is the provider's but the colours. */
 function signIn(name, links) {
   return `<h2>${esc(name)}: вход</h2><div class="cols"><section><b>По ссылке на подписку</b><p class="m">Она есть в кабинете провайдера или в его сообщении.</p><span class="field">https://</span><button type="button" class="pv-push" data-do="signin">Добавить</button></section>
-    ${links.pay || links.cabinet ? `<section><b>Подписки ещё нет</b><p class="m">Выберите тариф на сайте провайдера и вернитесь сюда.</p><button type="button" class="pv-push quiet" data-do="${links.pay ? 'pay' : 'cabinet'}">${links.pay ? 'Выбрать тариф' : 'Открыть сайт'}</button></section>` : ''}</div>`;
+    ${links.pay || links.cabinet ? `<section><b>Подписки ещё нет</b><p class="m">${links.pay ? 'Выберите тариф' : 'Получите её'} на сайте провайдера и вернитесь сюда.</p><button type="button" class="pv-push quiet" data-do="${links.pay ? 'pay' : 'cabinet'}">${links.pay ? 'Выбрать тариф' : 'Открыть сайт'}</button></section>` : ''}</div>`;
 }
 
 /** Whether the title bar over <tab> is dark: V2pn's own bar follows the tab's ground. */

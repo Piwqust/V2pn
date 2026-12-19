@@ -6,11 +6,12 @@
 import { ApiError, api, me, isMod, toSignIn } from '../api.js';
 import { $, $$, busy, confirmStep, date, esc, plural, toast, wireCopy } from '../hubui.js';
 import { LINKS, WORDS, ownSite } from '../../../../hub/lib/tab-check.mjs';
+import { readPicture, toSigns } from './ascii.js';
 import { BLOCKS, TAPS, TONES, leastOf, lookOf } from './blocks.js';
 import { icon } from './icons.js';
 import { COLORS, COLUMNS_OF, FONTS, MAX_BLOCKS, MAX_ITEMS, MAX_PAGES, NAVS, PAGE_ICONS, Steps, addPage, cell, clone, complete, fromTemplate, nameOf, newBlock, readRows, review, setLook, shift, sized, tidy, weight, writeRows } from './model.js';
 import { mix, paintOf } from './paint.js';
-import { nameFor, prepare } from './pictures.js';
+import { nameFor, prepare, tileOf } from './pictures.js';
 import { Player, isDark, makeMoment } from './player.js';
 import { CASES, instead, renew } from './sample.js';
 import { Saver } from './saver.js';
@@ -105,13 +106,15 @@ function drawPreview() {
     for (const child of el.children) child.inert = !S.live;
   }
   $('#te-window').classList.toggle('dark', isDark(S.data));
-  const bar = `${S.about.mark ? `<img src="${esc(S.about.mark)}" alt="">` : `<i style="background:${esc(S.data.look.colors.accent)}"></i>`}${esc(S.about.name)}`;
+  const bar = `${S.about.mark ? logo() : `<i style="background:${esc(S.data.look.colors.accent)}"></i>`}${esc(S.about.name)}`;
   if ($('#te-bar-tab').innerHTML !== bar) $('#te-bar-tab').innerHTML = bar;
   for (const b of $$('#te-phase button')) b.setAttribute('aria-pressed', String(b.dataset.v === S.moment.phase));
   for (const b of $$('#te-mode button')) b.setAttribute('aria-pressed', String((b.dataset.v === 'live') === S.live));
   $('#te-phase').toggleAttribute('data-off', instead(S.player.s.state) != null);
   placeGrip();
 }
+
+const logo = () => `<img src="${esc(S.about.mark)}" alt=""${S.about.tile ? ` class="tile" style="background:${S.about.tile}"` : ''}>`;
 
 function placeGrip() {
   const grip = $('#te-grip');
@@ -203,6 +206,7 @@ function blockField(b, [key, name, kind, most]) {
   if (kind === 'text') return field(key, name, `<textarea data-f="${key}" rows="4" maxlength="${most}">${esc(value)}</textarea>`);
   if (kind === 'tap') return field(key, name, `<select data-f="${key}">${options(TAPS, value || 'cabinet')}</select>`);
   if (kind === 'picture') return pictureField(b);
+  if (kind === 'art') return artField(b);
   return rowsField(b, name, most);
 }
 
@@ -211,6 +215,16 @@ function pictureField(b) {
   const others = [...new Set(Object.entries(S.pictures).filter(([n]) => n !== b.src).map(([n]) => n))].slice(0, 8);
   return `<div class="te-f" data-at="src"><span class="te-l">Картинка</span><div class="te-picture">${here ? `<img src="${esc(picUrl(here))}" alt="">` : `<span>${icon('image', 26)}</span>`}<div><button type="button" class="te-b" data-upload>${here ? 'Заменить' : 'Загрузить картинку'}</button>${here ? '<button type="button" class="te-b" data-unpicture>Убрать</button>' : ''}</div></div>
     ${others.length ? `<small>Уже загружены:</small><div class="te-thumbs">${others.map((n) => `<button type="button" data-use="${esc(n)}" aria-label="Взять эту картинку"><img src="${esc(picUrl(S.pictures[n]))}" alt=""></button>`).join('')}</div>` : ''}<em class="te-err" hidden></em></div>`;
+}
+
+// The picture a drawing was made from, kept while the page is open: "more detail" makes it anew.
+const drawn = new Map();
+
+function artField(b) {
+  const from = drawn.get(b.id);
+  return `<div class="te-f" data-at="art"><span class="te-l">Рисунок</span><button type="button" class="te-b" data-signs>${from ? 'Взять другую картинку' : 'Собрать из картинки'}</button>
+    ${from ? `<label>Подробность<span class="te-range"><input type="range" data-detail min="20" max="120" step="2" value="${from.cols}"><output>${from.cols}</output></span></label>` : '<small>Лучше всего выходит из простых рисунков: тёмное на светлом. Цветное станет огоньками.</small>'}
+    <textarea class="te-art" data-f="art" rows="10" spellcheck="false" wrap="off" aria-label="ASCII-рисунок">${esc(b.art ?? '')}</textarea><small>Символы можно править прямо здесь.</small><em class="te-err" hidden></em></div>`;
 }
 
 /** Where a tile of "modes" connects to: the fastest of all, or of a country the subscription has servers in. */
@@ -252,7 +266,7 @@ function lookPanel() {
     ${sect('Шрифты', field('head', 'Заголовки и цифры', `<select data-font="head">${options(FONTS, look.head)}</select>`) + field('text', 'Текст', `<select data-font="text">${options(FONTS, look.text)}</select>`))}
     ${sect('Форма', `${range('radius', 'Скругление', 40)}${range('gap', 'Расстояние между блоками', 24)}<label class="te-check"><input type="checkbox" data-lines${look.lines ? ' checked' : ''}><span>Тонкая рамка у карточек</span></label>`)}
     ${sect('Слова о подключении', Object.entries(WORDS).map(([k, n]) => field(`words.${k}`, n, input(`data-word="${k}"`, words[k], 24))).join(''))}
-    ${sect('Имя и логотип', `<div class="te-who">${S.about.mark ? `<img src="${esc(S.about.mark)}" alt="">` : ''}<b>${esc(S.about.name)}</b></div><p class="te-hint">Они общие для вкладки и страницы с кнопкой. Меняются в <a href="/providers/cabinet/">«Моём партнёре»</a>.</p>`)}`;
+    ${sect('Имя и логотип', `<div class="te-who">${S.about.mark ? logo() : ''}<b>${esc(S.about.name)}</b></div><p class="te-hint">Они общие для вкладки и страницы с кнопкой. Меняются в <a href="/providers/cabinet/">«Моём партнёре»</a>.</p>`)}`;
 }
 
 function linksPanel() {
@@ -644,7 +658,17 @@ function wirePanel() {
   const box = $('#te-panel');
   box.addEventListener('input', (e) => {
     const t = e.target, d = t.dataset, type = (key, edit) => change(edit, { key, panel: false });
-    if (d.f) type(`f/${S.block}/${d.f}`, () => { block()[d.f] = t.value; });
+    if (d.f === 'art') {
+      // Lamps stay under the characters they were on; a drawing pasted over the old one has none.
+      type(`f/${S.block}/art`, () => { const b = block(); if (Math.abs(t.value.split('\n').length - String(b.art ?? '').split('\n').length) > 1) delete b.lit; b.art = t.value; });
+    } else if (d.f) type(`f/${S.block}/${d.f}`, () => { block()[d.f] = t.value; });
+    else if ('detail' in d) {
+      const from = drawn.get(S.block);
+      from.cols = Number(t.value);
+      t.nextElementSibling.textContent = t.value;
+      type(`detail/${S.block}`, () => { Object.assign(block(), toSigns(from.image, from.cols)); });
+      $('.te-art', box).value = block().art;
+    }
     else if (d.cell) {
       const [i, j] = d.cell.split(':').map(Number);
       type(`cell/${S.block}/${d.cell}`, () => { const b = block(), rows = readRows(b.items, COLUMNS_OF[b.kind].length); rows[i][j] = cell(t.value); b.items = writeRows(rows); });
@@ -685,7 +709,7 @@ function wirePanel() {
     else if (on('row-add')) { change(() => { const b = block(), width = COLUMNS_OF[b.kind].length, rows = readRows(b.items, width); rows.push(new Array(width).fill('')); b.items = `${writeRows(rows)}${rows.length === 1 ? ' ' : ''}`; }); const n = readRows(block().items, 2).length; $(`[data-cell="${n - 1}:0"]`, box)?.focus(); } else if ((d = on('row'))) {
       const [i, by] = d.row.split(':');
       change(() => { const b = block(), rows = readRows(b.items, COLUMNS_OF[b.kind].length), row = rows[Number(i)]; if (by === 'x') rows.splice(Number(i), 1); else shift(rows, row, Number(by)); b.items = writeRows(rows); });
-    } else if (on('upload')) $('#te-file').click();
+    } else if (on('upload') || on('signs')) $('#te-file').click();
     else if (on('unpicture')) change(() => { delete block().src; });
     else if ((d = on('use'))) change(() => { block().src = d.use; });
     else if ((d = on('link-to'))) go({ page: null, block: null, field: `links.${d.linkTo}` });
@@ -694,6 +718,15 @@ function wirePanel() {
     const file = e.target.files[0], id = S.block, at = S.page;
     e.target.value = '';
     if (!file || !id) return;
+    if (block()?.kind === 'ascii') {
+      try {
+        const image = await readPicture(file), cols = 64, made = toSigns(image, cols);
+        if (!made) throw new Error('На картинке нечего рисовать: она одного цвета.');
+        const b = S.data.pages.find((p) => p.id === at)?.blocks.find((x) => x.id === id);
+        if (b) { drawn.set(id, { image, cols }); change(() => { Object.assign(b, made); if (b.title === BLOCKS.ascii.fill.title) b.title = ''; }); }
+      } catch (err) { toast(err.message); }
+      return;
+    }
     const btn = $('[data-upload]', box);
     try {
       await busy(btn, async () => {
@@ -771,6 +804,7 @@ async function load() {
     S.info = info;
     S.world = world;
     S.about = { name: info.partner.name, mark: info.partner.mark ? picUrl(info.partner.mark) : null, names: info.servers, picture: (name) => (name && S.pictures[name] ? picUrl(S.pictures[name]) : null) };
+    if (S.about.mark) S.about.tile = await tileOf(S.about.mark);
     for (const p of info.pictures) S.sizes.set(p.sha256, p.size);
     S.moment = lively(makeMoment(world, S.about));
     $('#te-title').textContent = `Вкладка «${info.partner.name}»`;

@@ -8,10 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { ICONS, KINDS, TAPS as HUB_TAPS, readTab } from '../../hub/lib/tab.mjs';
 import { tabProblems } from '../../hub/lib/tab-check.mjs';
 import { BLOCKS, TAPS, TONES, esc, leastOf, lookOf, rowsOf } from '../src/app/tab/blocks.js';
+import { drawingOf, signChart, toSigns } from '../src/app/tab/ascii.js';
 import { hasIcon } from '../src/app/tab/icons.js';
 import { acrossOf, boxes, place } from '../src/app/tab/layout.js';
 import { PAGE_ICONS, Steps, addPage, cell, complete, fromTemplate, newBlock, readRows, review, setLook, shift, sized, tidy, weight, writeRows } from '../src/app/tab/model.js';
 import { contrast, paintOf } from '../src/app/tab/paint.js';
+import { tileUnder } from '../src/app/tab/pictures.js';
 import { CASES, instead, notice, serversOf, stateOf } from '../src/app/tab/sample.js';
 import { Saver } from '../src/app/tab/saver.js';
 import { TEMPLATES } from '../src/app/tab/templates.js';
@@ -146,6 +148,49 @@ test('every block draws itself at its least size, in every look and moment, with
     }
   }
   assert.equal(esc('<a href="x">\'&'), '&lt;a href=&quot;x&quot;&gt;&#39;&amp;');
+});
+
+test('a drawing of characters: whole in its tile, lamps only where something is drawn, the tab asks for the V2pn that knows it', () => {
+  const { rows, cols, high } = drawingOf({ art: ' /\\\n/##\\', lit: '1111\n011' }, 240, 400);
+  assert.deepEqual([cols, high], [4, 22]);
+  assert.deepEqual(rows, [[{ text: ' ', lit: false }, { text: '/\\', lit: true }], [{ text: '/', lit: false }, { text: '##', lit: true }, { text: '\\', lit: false }]]);
+  assert.equal(drawingOf({ art: '#'.repeat(100) }, 300, 400).high, 5);
+  const tab = start(3);
+  assert.equal(tidy({ data: tab, pictures: {} }).data.v, 1);
+  tab.pages[0].blocks.push(newBlock(tab.pages[0].blocks, 'ascii'));
+  const { data } = tidy({ data: tab, pictures: {} });
+  assert.equal(data.v, 2);
+  assert.deepEqual(tabProblems(data, DOMAINS, () => false), []);
+  readTab(data, DOMAINS, () => false);
+  // In a narrow window a drawing does not take the whole height.
+  assert.deepEqual(place([{ kind: 'ascii', w: 5, h: 8 }, { kind: 'text', w: 7, h: 2 }], 1).map((p) => p.y), [0, 4]);
+});
+
+test('a picture becomes a drawing: edges by their direction, fills, colour as lamps, nothing from an empty one', () => {
+  const width = 120, height = 100, data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const paint = (x, y, rgb) => { for (let k = 0; k < 3; k++) data[(y * width + x) * 4 + k] = rgb[k]; };
+  assert.equal(toSigns({ data, width, height }, 20), null);
+  for (let y = 10; y < 90; y++) for (let x = 10; x < 110; x++) paint(x, y, y > 40 && y < 60 && x > 50 && x < 70 ? [255, 120, 40] : [20, 20, 20]);
+  const { art, lit } = toSigns({ data, width, height }, 20), lines = art.split('\n');
+  assert.deepEqual([lines.length, lines[0].length], [10, 20]);
+  assert.ok(lines.every((l) => /^#+$/.test(l)), art);
+  assert.deepEqual(lit.split('\n').slice(4, 6), ['00000000' + '1111', '00000000' + '1111']);
+  // A slope is drawn as one.
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) paint(x, y, Math.abs(x - y - 5) < 5 ? [0, 0, 0] : [255, 255, 255]);
+  assert.ok((toSigns({ data, width, height }, 24).art.match(/\\/g) ?? []).length >= 8);
+  assert.ok(toSigns({ data, width, height }, 999).art.split('\n').length <= 60);
+});
+
+test('a cut-out logo gets the ground V2pn gives it, one with its own ground does not', () => {
+  const logo = (glyph, corner) => { const data = new Uint8ClampedArray(8 * 8 * 4); for (let i = 0; i < 64; i++) { const inside = i > 20 && i < 44; data.set(inside ? [...glyph, 255] : [0, 0, 0, corner], i * 4); } return tileUnder({ data, width: 8, height: 8 }); };
+  assert.deepEqual([logo([250, 250, 248], 0), logo([20, 20, 20], 0), logo([128, 128, 128], 0), logo([250, 250, 248], 255)], ['#18181B', '#F2F2F4', null, null]);
+});
+
+test('the graph in characters: the slope, the fill under it, nothing before the first measurement', () => {
+  const { line, under } = signChart([NaN, NaN, 0, 0, 10, 10, 10, 0, 0], 9, 4, 1);
+  assert.deepEqual([line.length, line[0].length], [4, 9]);
+  assert.ok(line.every((l) => l.startsWith('  ')) && line.join('').includes('/') && line.join('').includes('\\') && under.join('').includes('#'));
+  assert.equal(signChart(new Array(9).fill(NaN), 9, 4, 1), null);
 });
 
 test('rows of a list: an empty one stays while it is typed into, bars and line breaks never split a cell', () => {

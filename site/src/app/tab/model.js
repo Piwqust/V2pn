@@ -1,7 +1,7 @@
 // The tab as the editor changes it: partner.json "tab" with its pictures, the steps back, and what is worth telling the
 // provider. No page in here: every change is a function of the tab, tested on its own (scripts/tab-editor.test.mjs). What
 // V2pn would refuse is the hub's list (hub/lib/tab-check.mjs); here is only advice.
-import { MAX_BLOCKS, MAX_PAGES, tabPictures } from '../../../../hub/lib/tab.mjs';
+import { MAX_BLOCKS, MAX_PAGES, formatOf, tabPictures } from '../../../../hub/lib/tab.mjs';
 import { tabProblems } from '../../../../hub/lib/tab-check.mjs';
 import { BLOCKS, leastOf, lookOf } from './blocks.js';
 import { moved } from './paint.js';
@@ -76,11 +76,14 @@ export function tidy({ data, pictures }) {
   if (tab.links) { for (const k of Object.keys(tab.links)) if (!String(tab.links[k] ?? '').trim()) delete tab.links[k]; if (!Object.keys(tab.links).length) delete tab.links; }
   for (const page of tab.pages) {
     for (const block of page.blocks) {
-      for (const k of ['title', 'items', 'body', 'button', 'note', 'src']) if (block[k] != null && !String(block[k]).trim()) delete block[k];
+      for (const k of ['title', 'items', 'body', 'button', 'note', 'src', 'art', 'lit']) if (block[k] != null && !String(block[k]).trim()) delete block[k];
       if (block.items) block.items = block.items.split('\n').filter((l) => l.split('|')[0].trim()).join('\n');
       if (block.items === '') delete block.items;
+      if (block.art) block.art = block.art.split('\n').map((l) => l.trimEnd()).join('\n').replace(/\n+$/, '');
     }
   }
+  // Only a tab that has something new in it asks for a newer V2pn.
+  tab.v = formatOf(tab);
   return { data: tab, pictures: Object.fromEntries(tabPictures(tab).filter((n) => pictures[n]).map((n) => [n, pictures[n]])) };
 }
 

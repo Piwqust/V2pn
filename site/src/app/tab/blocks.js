@@ -2,6 +2,7 @@
 // draws it (TabBlocksLive.cs, TabBlocksServers.cs, TabBlocksRest.cs: the same sizes, words and order of parts). Every word
 // of a provider goes through esc(): nothing it writes becomes markup. What a press does is named in data-do and run by
 // the player's host.
+import { drawingOf, lampOf } from './ascii.js';
 import { icon } from './icons.js';
 import { big, bytes, dateIn, instead, mainLabel, many, payment, renew } from './sample.js';
 
@@ -46,6 +47,10 @@ const phaseWord = (s, words) => (s.phase === 'on' ? words.on : s.phase === 'wait
 
 const TITLE = ['title', 'Заголовок', 'line', 60];
 
+// What a new drawing starts with: a padlock whose keyhole lights up.
+const LOCK = ['    ______', '   /      \\', '  |        |', '  |        |', ' _|________|_', '|############|', '|####****####|', '|####****####|', '|#####**#####|', '|#####**#####|', '|############|', ' \\__________/'];
+const LOCK_LIT = ['', '', '', '', '', '', '000001111', '000001111', '00000011', '00000011'];
+
 /**
  * name, icon; looks {key: name}; size [w, h] when added and least [w, h] (smaller loses its words); fill: what a new one
  * starts with; fields: [key, name, kind, limit]; about: where what it shows comes from. draw(c): c is {b, w, h, pad, tab,
@@ -73,7 +78,7 @@ export const BLOCKS = {
     draw: route,
   },
   speed: {
-    name: 'График', icon: 'pulse', looks: { speed: 'Скорость', ping: 'Отклик' }, size: [5, 3], least: [3, 2], fill: { title: 'Скорость' }, fields: [TITLE],
+    name: 'График', icon: 'pulse', looks: { speed: 'Скорость', ping: 'Отклик', 'speed-ascii': 'Скорость в ASCII', 'ping-ascii': 'Отклик в ASCII' }, size: [5, 3], least: [3, 2], fill: { title: 'Скорость' }, fields: [TITLE],
     about: 'V2pn меряет сам, последние полторы минуты.',
     draw: graph,
   },
@@ -152,6 +157,13 @@ export const BLOCKS = {
     about: 'PNG или JPG. Картинка заполняет блок целиком, края могут обрезаться.',
     draw: (c) => { const url = c.s.picture(c.b.src); return url ? `<img class="pv-pic" src="${esc(url)}" alt="${esc(c.b.title)}">` : `<div class="pv-none">${icon('image', 28)}<span>Картинка не выбрана</span></div>`; },
   },
+  ascii: {
+    name: 'ASCII-рисунок', icon: 'hash', looks: { state: 'Загорается с VPN', always: 'Горит всегда' }, size: [4, 5], least: [2, 2],
+    fill: { title: 'Замок', art: LOCK.join('\n'), lit: LOCK_LIT.join('\n') },
+    fields: [['art', 'Рисунок', 'art'], ['title', 'Что на нём (для тех, кто не видит)', 'line', 60]],
+    about: 'Рисунок из обычных символов. V2pn рисует их сама: картинка весит пару килобайт, остаётся чёткой в любом размере и не обрезается. Цветные места берут ваш главный цвет.',
+    draw: ascii,
+  },
 };
 export const TAPS = { toggle: 'Включить или выключить VPN', best: 'Подключить к самому быстрому', pay: 'Открыть оплату', cabinet: 'Открыть кабинет', support: 'Написать в поддержку' };
 export const TONES = { card: 'Карточка', ink: 'Цвет текста', accent: 'Главный цвет', extra: 'Второй цвет', none: 'Без фона' };
@@ -215,7 +227,7 @@ function servers(c) {
       return `<div class="pv-row${on(v)}${line}"><button type="button" class="hit" data-do="server:${v.id}" aria-label="${esc(v.city)}, ${v.ms} мс"></button><span class="pl">${flag(v.code)}<b>${esc(v.city)}</b>${narrow || !v.country || v.country === v.city ? '' : `<span class="m">${esc(v.country)}</span>`}</span><span class="pv-ms">${ms(v)}</span>${v.pool ? '' : `<button type="button" class="pv-star${s.fav.has(v.id) ? ' on' : ''}" data-do="fav:${v.id}" aria-label="В избранное">${icon('star', 17)}</button>`}</div>`;
     }).join('');
     const head = look === 'table' ? '<div class="pv-th m"><span>Сервер</span><span>Отклик</span></div>' : '';
-    return `<div class="pv-col" style="padding:${c.pad}px">${top(c)}${tools}${narrow ? head.replace('pv-th', 'pv-th narrow') : head}<div class="pv-body scroll pv-rows${c.f.bare ? ' bare' : ''}${narrow ? ' narrow' : ''}${dim}">${rows || none}</div></div>`;
+    return `<div class="pv-col" style="padding:${c.pad}px">${top(c)}${tools}${narrow ? head.replace('pv-th', 'pv-th narrow') : head}<div class="pv-body scroll pv-rows${narrow ? ' narrow' : ''}${dim}"${c.f.bare ? ` style="--reach:${Math.min(12, Math.floor(c.paint.gap * 0.6))}px"` : ''}>${rows || none}</div></div>`;
   }
   return `<div class="pv-col" style="padding:${c.pad}px">${top(c)}${tools}<div class="pv-body scroll">${shown.length ? list : none}</div></div>`;
 }
@@ -227,9 +239,17 @@ function route(c) {
 }
 
 function graph(c) {
-  const ping = lookOf(c.b) === 'ping', size = clamp(Math.min(c.w, c.h) * 0.17, 26, 46), room = c.w - 2 * c.pad;
+  const look = lookOf(c.b), ping = look.startsWith('ping'), signs = look.endsWith('-ascii'), size = clamp(Math.min(c.w, c.h) * 0.17, 26, 46), room = c.w - 2 * c.pad;
   const up = !ping && c.w >= 330 ? `<span class="m tn" data-live="up" style="margin-bottom:${Math.round((size - 14) * 0.25)}px"></span>` : '';
-  return `<div class="pv-graph"><div style="padding:${c.pad}px ${c.pad}px 0">${top(c)}<div class="pv-two base">${number(c, ping ? { live: 'ping', size, room, words: c.w < 230 ? 'мс' : 'мс до сервера' } : { live: 'downw', size, room, words: '' })}${up}</div></div><div class="pv-chart"><canvas data-graph="${ping ? 'ping' : 'speed'}"></canvas></div></div>`;
+  return `<div class="pv-graph"><div style="padding:${c.pad}px ${c.pad}px 0">${top(c)}<div class="pv-two base">${number(c, ping ? { live: 'ping', size, room, words: c.w < 230 ? 'мс' : 'мс до сервера' } : { live: 'downw', size, room, words: '' })}${up}</div></div><div class="pv-chart"${signs ? ` style="margin:8px ${c.pad}px ${c.pad}px"` : ''}><canvas data-graph="${ping ? 'ping' : 'speed'}"${signs ? ` data-signs="${lampOf(c.f.accent, c.f.ground)}"` : ''}></canvas></div></div>`;
+}
+
+function ascii(c) {
+  const { b, f, s } = c;
+  if (!String(b.art ?? '').trim()) return `<div class="pv-none">${icon('hash', 28)}<span>Рисунка пока нет</span></div>`;
+  const { rows, high } = drawingOf(b, c.w - 2 * c.pad, c.h - 2 * c.pad);
+  const state = lookOf(b) === 'always' || s.works ? 'on' : s.phase === 'wait' ? 'wait' : 'off';
+  return `<div class="pv-ascii" data-p="${state}" role="img" aria-label="${esc(b.title)}" style="padding:${c.pad}px;--lamp:${lampOf(f.accent, f.ground)}"><pre aria-hidden="true" style="font-size:${high.toFixed(2)}px">${rows.map((r) => r.map((x) => (x.lit ? `<b>${esc(x.text)}</b>` : esc(x.text))).join('')).join('\n')}</pre></div>`;
 }
 
 function stat(c) {
@@ -323,5 +343,5 @@ function options(c) {
 function button(c) {
   const { state } = c.s, tap = c.b.tap || 'cabinet';
   const leads = tap === 'cabinet' ? state.hasCabinet : tap === 'pay' ? renew(state) != null : tap === 'support' ? state.hasSupport : true;
-  return `<button type="button" class="pv-tap" data-do="${tap}" style="padding:${c.pad}px"${leads ? '' : ' disabled'}><b style="font-size:${clamp(c.w * 0.07, 18, 28).toFixed(1)}px">${esc(c.b.title || 'Открыть сайт')}</b>${icon('right', 28)}</button>`;
+  return `<button type="button" class="pv-tap" data-do="${tap}" style="padding:${c.pad}px"${leads ? '' : ' disabled'}><b style="font-size:${clamp(Math.min(c.w * 0.07, c.h * 0.3), 18, 28).toFixed(1)}px">${esc(c.b.title || 'Открыть сайт')}</b>${icon('right', 28)}</button>`;
 }

@@ -1,0 +1,47 @@
+// V2pn's line icons for tabs, the same paths as TabIcon's (TabPaint.cs): 24 by 24, a 2 px line in the colour of the text.
+const PATHS = {
+  home: 'M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+  globe: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  card: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM2 10h20M6 15h4',
+  help: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M9.2 9a3 3 0 0 1 5.8 1c0 2-3 2.500-3 4M12 17.500v.01',
+  users: 'M5 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M2 20a7 7 0 0 1 14 0M17 5.500a3.500 3.500 0 0 1 0 6.500M19 14.500a7 7 0 0 1 3 5.500',
+  game: 'M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6zM7 12h4M9 10v4M15.500 11v.01M18 13.500v.01',
+  film: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5',
+  phone: 'M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z',
+  all: 'M7 9a3 3 0 1 0 0 6c3 0 7-6 10-6a3 3 0 1 1 0 6c-3 0-7-6-10-6z',
+  power: 'M12 3v9M6.300 6.800a8 8 0 1 0 11.400 0',
+  star: 'M12 3l2.800 5.700 6.200.9-4.500 4.400 1.100 6.200L12 17.300 6.400 20.200 7.500 14 3 9.600l6.200-.9z',
+  search: 'M3.500 11a7.500 7.500 0 1 0 15 0 7.500 7.500 0 1 0-15 0M21 21l-4.300-4.300',
+  pc: 'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 21h8M12 17v4',
+  mob: 'M8.500 2h7A2.500 2.500 0 0 1 18 4.500v15a2.500 2.500 0 0 1-2.500 2.500h-7A2.500 2.500 0 0 1 6 19.500v-15A2.500 2.500 0 0 1 8.500 2zM11 18h2',
+  tv: 'M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM8 2l4 4 4-4',
+  chat: 'M21 12a8.500 8.500 0 0 1-12.500 7.500L3 21l1.500-5A8.500 8.500 0 1 1 21 12z',
+  mail: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 7l9 6 9-6',
+  ok: 'M4 12.500l5 5L20 6.500',
+  right: 'M5 12h14M13 6l6 6-6 6',
+  down: 'M6 9l6 6 6-6',
+  up: 'M6 15l6-6 6 6',
+  bell: 'M6 9a6 6 0 1 1 12 0c0 6 2.500 7 2.500 7h-17C3.500 16 6 15 6 9M10 20a2.200 2.200 0 0 0 4 0',
+  gear: 'M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 7h10M18 7h2M4 17h2M10 17h10',
+  route: 'M2.500 18a2.500 2.500 0 1 0 5 0 2.500 2.500 0 1 0-5 0M17.500 2.800a1.500 1.500 0 1 0 3 0 1.500 1.500 0 1 0-3 0M8 18h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6',
+  text: 'M5 6V4h14v2M12 4v16M9 20h6',
+  image: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM7.500 9a1.500 1.500 0 1 0 3 0 1.500 1.500 0 1 0-3 0M4 17l5-5 4 4 3-3 4 4',
+  hash: 'M5 9h15M4 15h15M10 4 8 20M16 4l-2 16',
+  pulse: 'M2 12h5l3-8 4 16 3-8h5',
+  list: 'M8 6h13M8 12h13M8 18h13M3.500 6v.01M3.500 12v.01M3.500 18v.01',
+  cross: 'M6 6l12 12M18 6 6 18',
+  stop: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M12 8v5M12 16.500v.01',
+  // The editor's own, not names a tab may use.
+  plus: 'M12 5v14M5 12h14',
+  undo: 'M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',
+  copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM4 15V4a1 1 0 0 1 1-1h11',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  button: 'M7 7h10a5 5 0 0 1 0 10H7A5 5 0 0 1 7 7zM9 12h6',
+  map: 'M9 4 3 6.500v13L9 17l6 2.500 6-2.500v-13L15 6.500zM9 4v13M15 6.500v13',
+};
+
+/** The icon <name> as SVG; one nobody knows is drawn as "list", as V2pn does. */
+export const icon = (name, size = 20, line = 2) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${line}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${Object.hasOwn(PATHS, name) ? PATHS[name] : PATHS.list}"/></svg>`;
+export const hasIcon = (name) => Object.hasOwn(PATHS, name);

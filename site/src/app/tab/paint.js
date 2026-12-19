@@ -16,6 +16,9 @@ const fill = (ground, ink, accent, onAccent, k, bare = false) => ({
   line: mix(ground, ink, 0.13), soft: mix(ground, ink, 0.07), step: mix(ground, ink, 0.16),
 });
 
+/** The colours of a tab while the VPN works (<lit>) and, where the provider has others for it, while it does not. */
+export const lookIn = (look, lit) => (lit || !look.off ? look : { ...look, colors: look.off });
+
 /** The look of partner.json "tab" as {bg, page, pageMuted, dark, radius, gap, lines, text, head, fills: {card, ink, accent, extra, none}}. */
 export function paintOf(look) {
   const c = look.colors;
@@ -39,11 +42,13 @@ export function paintOf(look) {
   };
 }
 
-/** What V2pn will move so that it reads: [{what, from, to}], empty when the provider's colours stand as they are. */
+/** What V2pn will move so that it reads: [{set, key, from, to}], empty when the provider's colours stand as they are. */
 export function moved(look) {
-  const c = look.colors;
   const list = [];
-  const ink = readable(c.ink, c.card);
-  if (ink !== c.ink.toUpperCase()) list.push({ key: 'ink', from: c.ink.toUpperCase(), to: ink });
+  for (const [set, c] of [['colors', look.colors], ['off', look.off]]) {
+    if (!c) continue;
+    const ink = readable(c.ink, c.card);
+    if (ink !== c.ink.toUpperCase()) list.push({ set, key: 'ink', from: c.ink.toUpperCase(), to: ink });
+  }
   return list;
 }

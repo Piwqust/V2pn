@@ -1,22 +1,23 @@
 // Puts a provider's tab on the page and keeps it there, as V2pn's window would (TabScene.cs, TabBoard.cs): the menu, the
 // line over the screens, the tiles in V2pn's grid, the sign-in, the map and the graphs. A tile stays the same element
 // while its words change, so it can slide to a new place. What a press means is the host's: player.onDo(name, value).
-import { WIDE, signChart } from './ascii.js';
+import { Alive, calm, ready } from './alive.js';
+import { tonesOf } from './ascii.js';
 import { BLOCKS, esc, lookOf, rowsOf, textWidth } from './blocks.js';
 import { icon } from './icons.js';
 import { MINI, SLIM, acrossOf, boxes } from './layout.js';
-import { luminance, mix, paintOf } from './paint.js';
-import { HOME, instead, label, notice, serversOf, speed, stateOf } from './sample.js';
+import { lookIn, luminance, mix, paintOf } from './paint.js';
+import { HOME, checkOf, instead, label, notice, serversOf, speed, stateOf } from './sample.js';
+import { Sheet, WIDE, graphSheet, loadSigns, signArt } from './signs.js';
 
 const SECONDS = 90;
-const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const GB = 1024 ** 3;
 
 /** What one preview knows of "now": the moment, the connection, what was pressed. <about> is {name, mark, names, picture(src)}. */
 export function makeMoment(world, about) {
   const servers = serversOf(about.names, world);
   return {
-    world, about, servers, kase: 'ok', phase: 'off', chosen: servers[0]?.id ?? null, since: 0, q: '', filter: 'all', faq: -1, tariff: 0, task: null, diag: -1,
+    world, about, servers, kase: 'ok', phase: 'off', chosen: servers[0]?.id ?? null, since: 0, q: '', filter: 'all', faq: -1, tariff: 0, task: null, diag: -1, race: null, qr: false,
     fav: new Set(servers.slice(1, 3).map((s) => s.id)), opts: new Set(['vpn', 'ru', 'next']), hidden: new Set(),
     down: 0, up: 0, speeds: new Array(SECONDS).fill(0), pings: new Array(SECONDS).fill(NaN),
     usage: [3.1, 2.2, 4.8, 1.2, 0.6, 3.9, 5.2, 2.7, 3.3, 6.1, 1.8, 2.4, 4.4, 2.9].map((v) => v * GB),
@@ -37,13 +38,15 @@ export class Player {
     [this.nav, this.main] = root.children;
     [this.strip, this.screen] = this.main.children;
     [this.grid, this.guest] = this.screen.children;
+    this.alive = new Alive(this);
     root.addEventListener('click', (e) => {
+      if (this.alive.swallow()) return;
       const el = e.target.closest('[data-do]');
       if (!el || !el.dataset.do) return;
       const [name, ...rest] = el.dataset.do.split(':');
       this.onDo(name, rest.join(':'), el);
     });
-    root.addEventListener('scroll', (e) => { if (e.target.classList?.contains('scroll')) fade(e.target); }, true);
+    root.addEventListener('scroll', (e) => { if (e.target === this.screen || e.target.classList?.contains('scroll')) fade(e.target); }, true);
     root.addEventListener('input', (e) => { if (e.target.dataset.in === 'q') { this.m.q = e.target.value; this.draw(); } });
   }
 
@@ -69,7 +72,7 @@ export class Player {
     const guest = state.sub === 'guest';
     return {
       ...m, state, name: m.about.name, servers: guest ? [] : m.servers, server: guest ? null : m.servers.find((s) => s.id === m.chosen) ?? m.servers[0] ?? null,
-      works: m.phase === 'on', hasServers: tab.pages.some((p) => p.blocks.some((b) => b.kind === 'servers')), picture: m.about.picture,
+      works: m.phase === 'on', check: checkOf(state, m.diag), hasServers: tab.pages.some((p) => p.blocks.some((b) => b.kind === 'servers')), picture: m.about.picture,
     };
   }
 
@@ -77,7 +80,10 @@ export class Player {
     const { tab, root } = this;
     if (!tab) return;
     const s = this.s = this.snapshot();
-    const paint = this.paint = paintOf(tab.look);
+    // The provider may have other colours while the VPN is off. They stay as they are while it comes up, and change with a light.
+    const lit = !tab.look.off || (s.phase === 'wait' && !instead(s.state) && this.lit != null ? this.lit : s.works), ghost = tab.look.off && this.lit != null && this.lit !== lit && this.shown === tab ? this.alive.ghost() : null;
+    [this.lit, this.shown] = [lit, tab];
+    const paint = this.paint = paintOf(lookIn(tab.look, lit));
     const [W, H] = [root.clientWidth, root.clientHeight];
     const nav = tab.nav === 'left' && W < SLIM ? 'rail' : tab.nav || 'left';
     const set = { bg: paint.bg, page: paint.page, 'page-m': paint.pageMuted, card: paint.card, ink: paint.ink, accent: paint.accent, 'on-accent': paint.onAccent,
@@ -95,7 +101,9 @@ export class Player {
     const width = W - (nav === 'left' ? 196 : nav === 'rail' ? 64 : 0);
     const height = H - (nav === 'top' ? 58 : nav === 'bottom' && !guest ? 76 : 0) - (this.strip.hidden ? 0 : this.strip.offsetHeight + Math.max(paint.gap, 8));
     this.drawTiles(s, width, height);
+    if (ghost) this.alive.shine(ghost);
     this.tick();
+    this.alive.paint();
   }
 
   drawNav(nav, s, W) {
@@ -127,7 +135,6 @@ export class Player {
     const { boxes: places, bottom, column, row } = boxes(known, width, height, paint.gap);
     this.geometry = { width, height, column, row, across: acrossOf(width), places: new Map(known.map((b, i) => [b.id, places[i]])) };
     grid.style.height = `${bottom}px`;
-    this.screen.classList.toggle('more', bottom > height + 1);
     const seen = new Set();
     known.forEach((b, i) => {
       const key = `${page.id}/${b.id}`, at = places[i], f = paint.fills[b.tone || 'card'] ?? paint.fills.card;
@@ -165,7 +172,7 @@ export class Player {
     }
     for (const [key] of this.tiles) if (!tab.pages.some((p) => p.blocks.some((b) => `${p.id}/${b.id}` === key))) this.tiles.delete(key);
     this.slides = false;
-    for (const el of grid.querySelectorAll('.scroll')) fade(el);
+    for (const el of [this.screen, ...grid.querySelectorAll('.scroll')]) fade(el);
   }
 
   /** One second of the connection's life: samples, clocks, numbers, graphs. */
@@ -179,6 +186,7 @@ export class Player {
     m.speeds = [...m.speeds.slice(1), m.down];
     m.pings = [...m.pings.slice(1), this.ping()];
     this.tick();
+    this.alive.paint();
   }
 
   ping() {
@@ -207,7 +215,7 @@ export class Player {
       if (el.textContent !== text) el.textContent = text;
     }
     for (const el of this.root.querySelectorAll('.pv-num')) fit(el, el.dataset.live ? this.value(el.dataset.live) : el.dataset.text, this.paint);
-    for (const c of this.root.querySelectorAll('canvas[data-graph]')) chart(c, c.dataset.graph === 'ping' ? this.m.pings : this.m.speeds, this.m.phase === 'on', c.dataset.graph === 'ping' ? 40 : 64 * 1024);
+    for (const c of this.root.querySelectorAll('canvas[data-graph]')) chart(c, c.dataset.graph === 'ping' ? this.m.pings : this.m.speeds, this.m.phase === 'on', c.dataset.graph === 'ping' ? 40 : 64 * 1024, this);
     for (const c of this.root.querySelectorAll('canvas[data-map]')) this.drawMap(c);
   }
 
@@ -267,23 +275,12 @@ function fit(el, text, paint) {
   el.innerHTML = `${esc(a)}${b ? (small ? `<small style="font-size:${now / 2}px">${esc(b)}</small>` : `<span class="m">${esc(b)}</span>`) : ''}`;
 }
 
-const dpr = () => Math.min(2, (typeof devicePixelRatio === 'undefined' ? 1 : devicePixelRatio) || 1);
-function ready(canvas, w, h) {
-  const q = dpr() * (w < 1400 ? 1.5 : 1);
-  if (canvas.width !== Math.round(w * q) || canvas.height !== Math.round(h * q)) { canvas.width = Math.round(w * q); canvas.height = Math.round(h * q); }
-  Object.assign(canvas.style, { width: `${w}px`, height: `${h}px` });
-  const g = canvas.getContext('2d');
-  g.setTransform(q, 0, 0, q, 0, 0);
-  g.clearRect(0, 0, w, h);
-  return g;
-}
-
 /** A soft line over a pale fill: the last minute and a half (TabChart). */
-function chart(canvas, data, on, least) {
+function chart(canvas, data, on, least, player) {
   const [w, h] = [canvas.parentElement.clientWidth, canvas.parentElement.clientHeight];
   if (!w || h <= 6) return;
   const g = ready(canvas, w, h), start = data.findIndex((v) => !Number.isNaN(v));
-  if (canvas.dataset.signs) { signs(g, canvas, data, on, least, w, h); return; }
+  if (canvas.dataset.signs != null) { signs(g, canvas, data, on, least, w, h, player); return; }
   if (start < 0 || data.length - start < 2) return;
   const style = getComputedStyle(canvas), peak = Math.max(least, ...data.slice(start)) * 1.15;
   const x = (i) => (w * i) / (data.length - 1), y = (i) => h - 3 - (data[i] / peak) * (h - 8);
@@ -295,17 +292,11 @@ function chart(canvas, data, on, least) {
   g.globalAlpha = 1;
 }
 
-/** The same in characters: the line by its slope, what is under it filled (TabSignChart). */
-function signs(g, canvas, data, on, least, w, h) {
-  const high = 12, wide = high * WIDE, cols = Math.floor(w / wide), rows = Math.floor(h / high), chart = signChart(data, cols, rows, least);
-  if (!chart) return;
-  const css = (k) => getComputedStyle(canvas).getPropertyValue(`--${k}`), quiet = mix(css('b'), css('c'), 0.35), left = (w - cols * wide) / 2;
-  g.font = `400 ${high}px "Geist Mono", monospace`;
-  g.textBaseline = 'middle';
-  for (const [lines, colour] of [[chart.under, canvas.dataset.signs], [chart.line, css('c')]]) {
-    g.fillStyle = on ? colour : quiet;
-    lines.forEach((line, y) => { for (let x = 0; x < cols; x++) if (line[x] !== ' ') g.fillText(line[x], left + x * wide, h - (rows - y - 0.5) * high); });
-  }
+/** The same in characters (TabSignChart). */
+function signs(g, canvas, data, on, least, w, h, player) {
+  if (!signArt()) { loadSigns().then(() => player.tick(), () => {}); return; }
+  const high = 8, wide = high * WIDE, sheet = graphSheet(new Sheet(w / wide, h / high), data, on, least), css = (k) => canvas.closest('.pv-b').style.getPropertyValue(`--${k}`);
+  sheet.paint(g, (w - sheet.cols * wide) / 2, h - sheet.rows * high, high, tonesOf({ ground: css('b'), ink: css('c'), accent: css('a') }));
 }
 
 function wanted(w, h, home, server) {
@@ -381,6 +372,6 @@ function signIn(name, links) {
     ${links.pay || links.cabinet ? `<section><b>Подписки ещё нет</b><p class="m">${links.pay ? 'Выберите тариф' : 'Получите её'} на сайте провайдера и вернитесь сюда.</p><button type="button" class="pv-push quiet" data-do="${links.pay ? 'pay' : 'cabinet'}">${links.pay ? 'Выбрать тариф' : 'Открыть сайт'}</button></section>` : ''}</div>`;
 }
 
-/** Whether the title bar over <tab> is dark: V2pn's own bar follows the tab's ground. */
-export const isDark = (tab) => luminance(tab.look.colors.bg) < 0.2;
+/** Whether the title bar over <player>'s tab is dark: V2pn's own bar follows the tab's ground. */
+export const isDark = (player) => luminance(player.paint.bg) < 0.2;
 export { rowsOf };

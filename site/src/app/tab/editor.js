@@ -7,13 +7,14 @@ import { ApiError, api, me, isMod, toSignIn } from '../api.js';
 import { $, $$, busy, confirmStep, date, esc, plural, toast, wireCopy } from '../hubui.js';
 import { LINKS, WORDS, ownSite } from '../../../../hub/lib/tab-check.mjs';
 import { readPicture, toSigns } from './ascii.js';
+import { loadSigns } from './signs.js';
 import { BLOCKS, TAPS, TONES, leastOf, lookOf } from './blocks.js';
 import { icon } from './icons.js';
 import { COLORS, COLUMNS_OF, FONTS, MAX_BLOCKS, MAX_ITEMS, MAX_PAGES, NAVS, PAGE_ICONS, Steps, addPage, cell, clone, complete, fromTemplate, nameOf, newBlock, readRows, review, setLook, shift, sized, tidy, weight, writeRows } from './model.js';
-import { mix, paintOf } from './paint.js';
+import { luminance, mix, paintOf } from './paint.js';
 import { nameFor, prepare, tileOf } from './pictures.js';
 import { Player, isDark, makeMoment } from './player.js';
-import { CASES, instead, renew } from './sample.js';
+import { CASES, instead, racers, renew } from './sample.js';
 import { Saver } from './saver.js';
 import { TEMPLATES } from './templates.js';
 
@@ -105,7 +106,7 @@ function drawPreview() {
     }
     for (const child of el.children) child.inert = !S.live;
   }
-  $('#te-window').classList.toggle('dark', isDark(S.data));
+  $('#te-window').classList.toggle('dark', isDark(player));
   const bar = `${S.about.mark ? logo() : `<i style="background:${esc(S.data.look.colors.accent)}"></i>`}${esc(S.about.name)}`;
   if ($('#te-bar-tab').innerHTML !== bar) $('#te-bar-tab').innerHTML = bar;
   for (const b of $$('#te-phase button')) b.setAttribute('aria-pressed', String(b.dataset.v === S.moment.phase));
@@ -184,7 +185,7 @@ function blockPanel(b) {
     ${about.looks ? sect('Как выглядит', `<div class="te-seg te-seg--wrap" role="group" aria-label="Как выглядит">${Object.entries(about.looks).map(([k, n]) => `<button type="button" data-look="${k}" aria-pressed="${k === look}">${n}</button>`).join('')}</div>`) : ''}
     ${lacksLink(b)}
     ${about.fields.length ? `<section>${about.fields.map((f) => blockField(b, f)).join('')}</section>` : ''}
-    ${b.kind === 'picture' || b.kind === 'map' ? '' : sect('Фон', `<div class="te-tones" role="group" aria-label="Фон">${Object.entries(TONES).map(([k, n]) => `<button type="button" data-tone="${k}" aria-pressed="${k === (b.tone || 'card')}" aria-label="${n}" title="${n}" style="background:${fills[k].ground};color:${fills[k].ink}">Аа</button>`).join('')}</div>`, TONES[b.tone || 'card'])}
+    ${b.kind === 'picture' || (b.kind === 'map' && look === 'map') ? '' : sect('Фон', `<div class="te-tones" role="group" aria-label="Фон">${Object.entries(TONES).map(([k, n]) => `<button type="button" data-tone="${k}" aria-pressed="${k === (b.tone || 'card')}" aria-label="${n}" title="${n}" style="background:${fills[k].ground};color:${fills[k].ink}">Аа</button>`).join('')}</div>`, TONES[b.tone || 'card'])}
     ${sect('Размер', step('w', 'Ширина', b.w, `${b.w} из 12`, [b.w > Math.min(lw, b.w), b.w < 12]) + step('h', 'Высота', b.h, `${b.h} из 8`, [b.h > Math.min(lh, b.h), b.h < 8]))}
     ${sect('Откуда данные', `<p class="te-hint">${esc(about.about)}</p>`)}`;
 }
@@ -223,7 +224,7 @@ const drawn = new Map();
 function artField(b) {
   const from = drawn.get(b.id);
   return `<div class="te-f" data-at="art"><span class="te-l">Рисунок</span><button type="button" class="te-b" data-signs>${from ? 'Взять другую картинку' : 'Собрать из картинки'}</button>
-    ${from ? `<label>Подробность<span class="te-range"><input type="range" data-detail min="20" max="120" step="2" value="${from.cols}"><output>${from.cols}</output></span></label>` : '<small>Лучше всего выходит из простых рисунков: тёмное на светлом. Цветное станет огоньками.</small>'}
+    ${from ? `<label>Подробность<span class="te-range"><input type="range" data-detail min="20" max="160" step="2" value="${from.cols}"><output>${from.cols}</output></span></label>` : '<small>Подойдёт логотип, рисунок или фото предмета на ровном фоне. Цветное станет огоньками.</small>'}
     <textarea class="te-art" data-f="art" rows="10" spellcheck="false" wrap="off" aria-label="ASCII-рисунок">${esc(b.art ?? '')}</textarea><small>Символы можно править прямо здесь.</small><em class="te-err" hidden></em></div>`;
 }
 
@@ -257,14 +258,20 @@ function palettes(accent) {
   ].map(([name, p]) => [name, second ? { ...p, extra: second } : p]);
 }
 
+/** The five colours of <set>: "colors" are the tab's, "off" those it has while the VPN is off. */
+const colourRows = (set, c) => `<div class="te-colors">${Object.entries(COLORS).map(([k, n]) => `<div class="te-color" data-at="${set}.${k}"><input type="color" data-color="${k}" data-set="${set}" value="${esc(c[k].toLowerCase())}" aria-label="${n}"><span>${n}</span><input type="text" data-hex="${k}" data-set="${set}" value="${esc(c[k].toUpperCase())}" maxlength="7" spellcheck="false" aria-label="${n}, код цвета"></div>`).join('')}</div>`;
+/** What the tab wears without the VPN to start from: the dark palette for a light tab, the light one for a dark tab. */
+const nightOf = (c) => ({ ...c, ...palettes(c.accent)[luminance(c.bg) < 0.2 ? 0 : 3][1] });
+
 function lookPanel() {
   const { look, words } = S.data, c = look.colors;
   const range = (key, name, most) => `<div class="te-f"><label>${name}<span class="te-range"><input type="range" data-shape="${key}" min="0" max="${most}" value="${look[key]}"><output>${look[key]}</output></span></label></div>`;
   return `${sect('Цвета', `<div class="te-palettes">${palettes(c.accent).map(([n, p], i) => `<button type="button" data-palette="${i}"><span>${[p.bg, p.card, c.accent, p.extra, p.ink].map((x) => `<i style="background:${x}"></i>`).join('')}</span>${n}</button>`).join('')}</div>
-      <div class="te-colors">${Object.entries(COLORS).map(([k, n]) => `<div class="te-color" data-at="colors.${k}"><input type="color" data-color="${k}" value="${esc(c[k].toLowerCase())}" aria-label="${n}"><span>${n}</span><input type="text" data-hex="${k}" value="${esc(c[k].toUpperCase())}" maxlength="7" spellcheck="false" aria-label="${n}, код цвета"></div>`).join('')}</div>
+      ${colourRows('colors', c)}
       <p class="te-hint" id="te-colour-hint">Текст, который не читается на своём фоне, V2pn сам сделает светлее или темнее.</p>`)}
+    ${sect('Пока VPN выключен', `<label class="te-check"><input type="checkbox" data-off${look.off ? ' checked' : ''}><span>Другие цвета</span></label>${look.off ? `${colourRows('off', look.off)}<p class="te-hint">Когда VPN включают, свет расходится по вкладке от кнопки. Посмотрите: нажмите «Выключено» и «Подключено» над окном.</p>` : '<p class="te-hint">Например, тёмная вкладка без VPN и светлая с ним.</p>'}`)}
     ${sect('Шрифты', field('head', 'Заголовки и цифры', `<select data-font="head">${options(FONTS, look.head)}</select>`) + field('text', 'Текст', `<select data-font="text">${options(FONTS, look.text)}</select>`))}
-    ${sect('Форма', `${range('radius', 'Скругление', 40)}${range('gap', 'Расстояние между блоками', 24)}<label class="te-check"><input type="checkbox" data-lines${look.lines ? ' checked' : ''}><span>Тонкая рамка у карточек</span></label>`)}
+    ${sect('Форма', `${range('radius', 'Скругление', 40)}${range('gap', 'Расстояние между блоками', 24)}<label class="te-check"><input type="checkbox" data-lines${look.lines ? ' checked' : ''}><span>Тонкая рамка у карточек</span></label><label class="te-check"><input type="checkbox" data-cipher${look.cipher ? ' checked' : ''}><span>Слова меняются, как шифр</span></label>`)}
     ${sect('Слова о подключении', Object.entries(WORDS).map(([k, n]) => field(`words.${k}`, n, input(`data-word="${k}"`, words[k], 24))).join(''))}
     ${sect('Имя и логотип', `<div class="te-who">${S.about.mark ? logo() : ''}<b>${esc(S.about.name)}</b></div><p class="te-hint">Они общие для вкладки и страницы с кнопкой. Меняются в <a href="/providers/cabinet/">«Моём партнёре»</a>.</p>`)}`;
 }
@@ -280,7 +287,7 @@ function linksPanel() {
 const sizeText = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} КБ` : `${(n / 1048576).toFixed(1).replace('.', ',').replace(/,0$/, '')} МБ`);
 
 /** Whether what is open on the right is about problem <p>. */
-const openHere = (p) => (p.field.startsWith('links.') ? S.panel === 'links' : /^(colors|words)\./.test(p.field) ? S.panel === 'look'
+const openHere = (p) => (p.field.startsWith('links.') ? S.panel === 'links' : /^(colors|off|words)\./.test(p.field) ? S.panel === 'look'
   : S.panel === 'block' && p.page === S.data.pages.indexOf(page()) && (p.block == null ? !S.block : page().blocks[p.block]?.id === S.block));
 
 function drawErrors() {
@@ -307,7 +314,7 @@ function go(p) {
   if (p.page != null) {
     const to = S.data.pages[p.page];
     Object.assign(S, { page: to.id, block: p.block == null ? null : to.blocks[p.block]?.id ?? null, panel: 'block' });
-  } else S.panel = p.field.startsWith('links.') ? 'links' : /^(colors|words)\./.test(p.field) ? 'look' : S.panel;
+  } else S.panel = p.field.startsWith('links.') ? 'links' : /^(colors|off|words)\./.test(p.field) ? 'look' : S.panel;
   draw();
   const el = $(`#te-panel [data-at="${CSS.escape(p.field)}"]`);
   el?.scrollIntoView({ block: 'center' });
@@ -481,10 +488,23 @@ function connect(id, task = null) {
   const m = S.moment;
   if (id) m.chosen = id;
   m.task = task;
+  m.race = null;
   m.phase = 'wait';
   m.since = 0;
   clearTimeout(coming);
   coming = setTimeout(() => { if (m.phase === 'wait') { m.phase = 'on'; drawPreview(); } }, 1300);
+}
+/** The servers answer one after another, as they would; the first one is connected to. */
+function race() {
+  const m = S.moment, list = racers(m.servers);
+  if (m.race || !list.length) return;
+  clearTimeout(coming);
+  if (m.phase !== 'off') m.phase = 'off';
+  const run = m.race = { list, since: performance.now(), answers: new Map(), first: null }, mine = () => m.race === run;
+  const real = list.map((v) => ({ id: v.id, ms: Math.max(9, v.ms + Math.round(Math.random() * 12 - 5)) })).sort((a, b) => a.ms - b.ms);
+  for (const v of real) setTimeout(() => { if (!mine()) return; run.answers.set(v.id, { ms: v.ms, at: performance.now() }); drawPreview(); }, 500 + v.ms * 16);
+  setTimeout(() => { if (mine()) { run.first = real[0].id; drawPreview(); } }, 900 + real[0].ms * 16 + 500);
+  setTimeout(() => { if (mine()) { connect(real[0].id); drawPreview(); } }, 900 + real[0].ms * 16 + 1500);
 }
 const fastest = (list) => [...list].sort((a, b) => a.ms - b.ms)[0];
 
@@ -493,7 +513,9 @@ function press(name, value) {
   if (name === 'page') { openPage(value); return; }
   if (!S.live) return;
   const acts = {
-    toggle: () => { if (m.phase === 'off') connect(); else { m.phase = 'off'; m.task = null; } },
+    toggle: () => { if (m.phase === 'off') connect(); else { m.phase = 'off'; m.task = null; } m.race = null; },
+    race,
+    qr: () => { m.qr = !m.qr; },
     connect: () => { m.hidden.add(m.kase); connect(); },
     best: () => connect(fastest(m.servers)?.id),
     server: () => connect(value),
@@ -513,7 +535,7 @@ function press(name, value) {
     diag: () => { m.diag = 0; const next = () => { if (m.diag >= 0 && m.diag < 5) { m.diag++; drawPreview(); setTimeout(next, 420); } }; setTimeout(next, 420); },
     check: () => toast('V2pn перечитает подписку'), stop: () => toast('V2pn перестанет ждать оплату'),
     signin: () => { m.kase = 'ok'; $('#te-case').value = 'ok'; toast('Здесь человек вставит свою ссылку на подписку'); },
-    mail: () => leads('mail'), pay: () => leads('pay'), cabinet: () => leads('cabinet'), support: () => leads('support'), reopen: () => leads('reopen'),
+    mail: () => leads('mail'), pay: () => leads('pay'), cabinet: () => leads('cabinet'), support: () => { if (S.player.alive.fly()) setTimeout(() => leads('support'), 700); else leads('support'); }, reopen: () => leads('reopen'),
   };
   acts[name]?.();
   drawPreview();
@@ -611,11 +633,12 @@ function wire() {
     if (!b) return;
     clearTimeout(coming);
     if (b.dataset.v !== 'off' && instead(S.player.s.state)) { S.moment.kase = 'ok'; $('#te-case').value = 'ok'; }
+    S.moment.race = null;
     if (b.dataset.v === 'on') lively(S.moment); else Object.assign(S.moment, { phase: b.dataset.v, task: null });
     drawPreview();
   });
   put($('#te-case'), options(Object.fromEntries(Object.entries(CASES).map(([k, c]) => [k, c.name])), 'ok'));
-  $('#te-case').addEventListener('change', (e) => { Object.assign(S.moment, { kase: e.target.value, diag: -1 }); S.moment.hidden.clear(); drawPreview(); });
+  $('#te-case').addEventListener('change', (e) => { Object.assign(S.moment, { kase: e.target.value, diag: -1, race: null }); S.moment.hidden.clear(); drawPreview(); });
   put($('#te-size'), options(Object.fromEntries(Object.entries(SIZES).map(([k, v]) => [k, v[0]])), S.size));
   $('#te-size').addEventListener('change', (e) => { S.size = e.target.value; fitWindow(); });
 
@@ -654,6 +677,15 @@ function wire() {
   addEventListener('online', () => void saver.now());
 }
 
+/** The connection as colours <set> are for: the tab's own with the VPN, "off" without it. */
+function worn(set) {
+  const m = S.moment, phase = set === 'off' ? 'off' : 'on';
+  if (m.phase === phase || instead(S.player.s.state)) return;
+  clearTimeout(coming);
+  m.race = null;
+  if (phase === 'on') lively(m); else m.phase = 'off';
+}
+
 function wirePanel() {
   const box = $('#te-panel');
   box.addEventListener('input', (e) => {
@@ -677,9 +709,11 @@ function wirePanel() {
     else if (d.word) type(`word/${d.word}`, () => { S.data.words[d.word] = t.value; });
     else if (d.link) type(`link/${d.link}`, () => { S.data.links = { ...S.data.links, [d.link]: t.value.trim() }; });
     else if (d.color || (d.hex && /^#?[0-9a-f]{6}$/i.test(t.value.trim()))) {
-      const key = d.color ?? d.hex, value = `#${t.value.trim().replace('#', '')}`.toUpperCase();
-      type(`color/${key}`, () => { S.data.look.colors[key] = value; });
-      const other = $(d.color ? `[data-hex="${key}"]` : `[data-color="${key}"]`, box);
+      const key = d.color ?? d.hex, { set } = d, value = `#${t.value.trim().replace('#', '')}`.toUpperCase();
+      // The window shows the moment these colours are for.
+      if (S.data.look.off) worn(set);
+      type(`color/${set}/${key}`, () => { S.data.look[set][key] = value; });
+      const other = $(d.color ? `[data-hex="${key}"][data-set="${set}"]` : `[data-color="${key}"][data-set="${set}"]`, box);
       other.value = d.color ? value : value.toLowerCase();
     } else if (d.shape) { type(`shape/${d.shape}`, () => { S.data.look[d.shape] = Number(t.value); }); t.nextElementSibling.textContent = t.value; }
   });
@@ -687,13 +721,14 @@ function wirePanel() {
     const t = e.target, d = t.dataset;
     if ('pageIcon' in d) change(() => { page().icon = t.value; }, { panel: false });
     else if (d.font) change(() => { S.data.look[d.font] = t.value; }, { panel: false });
-    else if ('lines' in d) change(() => { if (t.checked) S.data.look.lines = true; else delete S.data.look.lines; }, { panel: false });
+    else if ('lines' in d || 'cipher' in d) { const key = 'lines' in d ? 'lines' : 'cipher'; change(() => { if (t.checked) S.data.look[key] = true; else delete S.data.look[key]; }, { panel: false }); }
+    else if ('off' in d) { const { look } = S.data; if (t.checked) worn('off'); change(() => { if (t.checked) look.off = nightOf(look.colors); else delete look.off; }); $('[data-off]', box)?.focus(); }
     else if (d.link && t.value.trim()) {
       // "t.me/x" as people type it.
       const full = d.link === 'mail' ? t.value.trim() : /^[a-z][a-z0-9+.-]*:/i.test(t.value.trim()) ? t.value.trim() : `https://${t.value.trim()}`;
       t.value = full;
       if (S.data.links[d.link] !== full) change(() => { S.data.links[d.link] = full; }, { key: `link/${d.link}`, panel: false });
-    } else if (d.hex) t.value = S.data.look.colors[d.hex].toUpperCase();
+    } else if (d.hex) t.value = S.data.look[d.set][d.hex].toUpperCase();
     else if (d.color || d.f === 'tap') drawPanel();
   });
   box.addEventListener('click', (e) => {
@@ -720,7 +755,7 @@ function wirePanel() {
     if (!file || !id) return;
     if (block()?.kind === 'ascii') {
       try {
-        const image = await readPicture(file), cols = 64, made = toSigns(image, cols);
+        const [image] = await Promise.all([readPicture(file), loadSigns().catch(() => { throw new Error('Не загрузились символы. Проверьте связь и попробуйте ещё раз.'); })]), cols = 96, made = toSigns(image, cols);
         if (!made) throw new Error('На картинке нечего рисовать: она одного цвета.');
         const b = S.data.pages.find((p) => p.id === at)?.blocks.find((x) => x.id === id);
         if (b) { drawn.set(id, { image, cols }); change(() => { Object.assign(b, made); if (b.title === BLOCKS.ascii.fill.title) b.title = ''; }); }

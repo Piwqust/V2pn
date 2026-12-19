@@ -64,7 +64,7 @@ export function serversOf(names, world) {
       }
     }
     const shown = city ? city[3] : land?.ru ?? own;
-    return { pool, id: `s${i}`, city: shown, country: city ? land?.ru ?? null : land && rest && rest !== own ? rest : null, own: rest || own, code: land ? code : null, at: city ? [city[1], city[2]] : land?.at ?? null };
+    return { pool, id: `s${i}`, city: shown, country: city ? land?.ru ?? null : land && rest && rest !== own ? rest : null, own: rest || own, code: land || code === 'EU' ? code : null, at: city ? [city[1], city[2]] : land?.at ?? null };
   });
   const seen = new Map();
   for (const s of list) seen.set(`${s.city}/${s.country}`, (seen.get(`${s.city}/${s.country}`) ?? 0) + 1);
@@ -74,6 +74,12 @@ export function serversOf(names, world) {
     ...s, country: [seen.get(`${s.city}/${s.country}`) > 1 && s.own !== s.city ? s.own : s.country === s.city ? null : s.country, s.pool ? `${s.pool} ${many(s.pool, 'сервер', 'сервера', 'серверов')}` : null].filter(Boolean).join(', ') || null,
     ms: Math.round(16 + (s.at ? Math.hypot(s.at[0] - home[0], s.at[1] - home[1]) / 6 : 40) + ((i * 37) % 11)),
   }));
+}
+
+/** A race (TabRace.Pick): one server of each country, the quickest first; a pool is of no one country and races only against other pools. */
+export function racers(servers) {
+  const single = servers.filter((v) => !v.pool || (v.code && v.code !== 'EU')), seen = new Set();
+  return [...(single.length > 1 ? single : servers)].sort((a, b) => a.ms - b.ms).filter((v) => { const key = v.code ?? v.id; return !seen.has(key) && seen.add(key); }).slice(0, 10);
 }
 
 /** The person on the map: Moscow, as most of the providers' people. */
@@ -107,6 +113,12 @@ export function stateOf(key, links, connected) {
     info: c.blind ? null : { days: c.free ? null : c.days ?? 23, total, left: total * left, used: total ? total * (1 - left) : 37.6 * GB, share: total ? left : null },
     hasPay: Boolean(links.pay), hasCabinet: Boolean(links.cabinet), hasSupport: Boolean(links.support),
   };
+}
+
+/** How far the check has gone (<n> places have answered, -1 before it was asked for) and where it stops in this moment. */
+export function checkOf(state, n) {
+  const stops = !state.online ? 0 : ['over', 'out', 'limit', 'guest'].includes(state.sub) ? 1 : -1, failed = stops >= 0 && n >= stops && n >= 0 ? stops : -1;
+  return { passed: failed >= 0 ? failed : n, failed, running: n >= 0 && n < 5 && failed < 0 };
 }
 
 /** Where "Renew" leads: the payment page, else the cabinet, else support; null when the provider gave none of them. */

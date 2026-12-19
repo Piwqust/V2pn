@@ -2,9 +2,8 @@
 // draws it (TabBlocksLive.cs, TabBlocksServers.cs, TabBlocksRest.cs: the same sizes, words and order of parts). Every word
 // of a provider goes through esc(): nothing it writes becomes markup. What a press does is named in data-do and run by
 // the player's host.
-import { drawingOf, lampOf } from './ascii.js';
 import { icon } from './icons.js';
-import { big, bytes, dateIn, instead, mainLabel, many, payment, renew } from './sample.js';
+import { big, bytes, checkOf, dateIn, instead, mainLabel, many, payment, renew } from './sample.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -40,6 +39,11 @@ const away = (c, text) => column(c, top(c), `<p class="m big">${esc(text)}</p>`,
 /** A number as large as its place lets it be; <live> is refreshed every second, <words> stand after it in ordinary letters. */
 const number = (c, { text = '', live = '', size, room = c.w - 2 * c.pad, words = null }) => `<b class="pv-num" data-size="${size.toFixed(1)}" data-room="${room.toFixed(0)}"${live ? ` data-live="${live}"` : ` data-text="${esc(text)}"`}${words == null ? '' : ` data-words="${esc(words)}"`}></b>`;
 
+/** A place for what is drawn with characters (alive.js), <inset> pixels from the edges of the tile or filling what is left of a column. */
+const sign = (name, inset = null, more = '') => `<div class="pv-sign${inset == null ? ' fills' : ''}"${inset == null ? '' : ` style="inset:${inset}px"`}${more}><canvas data-sign="${name}" aria-hidden="true"></canvas></div>`;
+/** Words that may change as a cipher does (tab.look.cipher). */
+const cipher = (key, text) => `data-cipher="${key}" data-says="${esc(text)}"`;
+
 const signal = (ms) => `<i class="pv-sig" data-q="${ms <= 0 ? 0 : ms < 100 ? 3 : ms < 250 ? 2 : 1}"><i></i><i></i><i></i></i>`;
 const phaseWord = (s, words) => (s.phase === 'on' ? words.on : s.phase === 'wait' ? words.wait : words.off);
 
@@ -58,19 +62,19 @@ const LOCK_LIT = ['', '', '', '', '', '', '000001111', '000001111', '00000011', 
  */
 export const BLOCKS = {
   connect: {
-    name: 'Подключение', icon: 'power', looks: { panel: 'Панель', switch: 'Тумблер', round: 'Круглая', line: 'Строка' }, size: [5, 4], least: { panel: [3, 3], switch: [3, 3], round: [3, 4], line: [6, 1] }, fields: [],
+    name: 'Подключение', icon: 'power', looks: { panel: 'Панель', switch: 'Тумблер', round: 'Круглая', line: 'Строка', lever: 'Рубильник' }, size: [5, 4], least: { panel: [3, 3], switch: [3, 3], round: [3, 4], line: [6, 1], lever: [3, 5] }, fields: [],
     about: 'V2pn сам знает, включён ли VPN. Когда подключиться нельзя, кнопка предложит то, что поможет: продлить или войти. Слова меняются во вкладке «Вид».',
     draw: connect,
   },
   servers: {
-    name: 'Серверы', icon: 'globe', looks: { table: 'Таблица', cards: 'Карточки', list: 'Список' }, size: [8, 8], least: [4, 3], fill: { title: 'Серверы' }, fields: [TITLE],
+    name: 'Серверы', icon: 'globe', looks: { table: 'Таблица', cards: 'Карточки', list: 'Список', race: 'С гонкой' }, size: [8, 8], least: [4, 3], fill: { title: 'Серверы' }, fields: [TITLE],
     about: 'Серверы приходят из подписки. Город и страну V2pn узнаёт по названию сервера, отклик меряет сам.',
     draw: servers,
   },
   map: {
-    name: 'Карта', icon: 'map', size: [7, 5], least: [3, 2], fields: [],
-    about: 'Точки стоят там, где ваши серверы. Нажатие на точку подключает.',
-    draw: () => '<div class="pv-map"><canvas data-map></canvas><div class="pv-hits"></div></div>',
+    name: 'Карта', icon: 'map', looks: { map: 'Карта', globe: 'Глобус из символов' }, size: [7, 5], least: { map: [3, 2], globe: [3, 4] }, fields: [],
+    about: 'Точки стоят там, где ваши серверы. Нажатие на точку подключает, на глобусе можно нажать и на страну. Глобус крутится мышью.',
+    draw: (c) => (lookOf(c.b) === 'globe' ? sign('globe', c.pad, ' role="img" aria-label="Глобус с серверами"') : '<div class="pv-map"><canvas data-map></canvas><div class="pv-hits"></div></div>'),
   },
   route: {
     name: 'Путь трафика', icon: 'route', size: [12, 2], least: [5, 1], fields: [TITLE],
@@ -78,7 +82,7 @@ export const BLOCKS = {
     draw: route,
   },
   speed: {
-    name: 'График', icon: 'pulse', looks: { speed: 'Скорость', ping: 'Отклик', 'speed-ascii': 'Скорость в ASCII', 'ping-ascii': 'Отклик в ASCII' }, size: [5, 3], least: [3, 2], fill: { title: 'Скорость' }, fields: [TITLE],
+    name: 'График', icon: 'pulse', looks: { speed: 'Скорость', ping: 'Отклик', 'speed-ascii': 'Скорость в ASCII', 'ping-ascii': 'Отклик в ASCII', 'board-ascii': 'Табло скорости' }, size: [5, 3], least: [3, 2], fill: { title: 'Скорость' }, fields: [TITLE],
     about: 'V2pn меряет сам, последние полторы минуты.',
     draw: graph,
   },
@@ -122,7 +126,7 @@ export const BLOCKS = {
     draw: news,
   },
   diag: {
-    name: 'Проверка связи', icon: 'ok', size: [6, 5], least: [4, 4], fill: { title: 'Не работает? Проверим' }, fields: [TITLE],
+    name: 'Проверка связи', icon: 'ok', looks: { list: 'Список', chain: 'Цепочка' }, size: [6, 5], least: { list: [4, 4], chain: [8, 3] }, fill: { title: 'Не работает? Проверим' }, fields: [TITLE],
     about: 'V2pn проверяет по порядку и называет, что сломалось. Если помочь можете только вы, кнопка ведёт в поддержку.',
     draw: diag,
   },
@@ -158,11 +162,16 @@ export const BLOCKS = {
     draw: (c) => { const url = c.s.picture(c.b.src); return url ? `<img class="pv-pic" src="${esc(url)}" alt="${esc(c.b.title)}">` : `<div class="pv-none">${icon('image', 28)}<span>Картинка не выбрана</span></div>`; },
   },
   ascii: {
-    name: 'ASCII-рисунок', icon: 'hash', looks: { state: 'Загорается с VPN', always: 'Горит всегда' }, size: [4, 5], least: [2, 2],
+    name: 'ASCII-рисунок', icon: 'hash', looks: { state: 'Загорается с VPN', always: 'Горит всегда', wires: 'С током по линиям', fly: 'Улетает в чат' }, size: [4, 5], least: [2, 2],
     fill: { title: 'Замок', art: LOCK.join('\n'), lit: LOCK_LIT.join('\n') },
     fields: [['art', 'Рисунок', 'art'], ['title', 'Что на нём (для тех, кто не видит)', 'line', 60]],
-    about: 'Рисунок из обычных символов. V2pn рисует их сама: картинка весит пару килобайт, остаётся чёткой в любом размере и не обрезается. Цветные места берут ваш главный цвет.',
+    about: 'Рисунок из обычных символов. V2pn рисует их сама: картинка весит пару килобайт, остаётся чёткой в любом размере и не обрезается. Цветные места берут ваш главный цвет. «С током» пускает ток по линиям рисунка, пока VPN включён. «Улетает» уносит рисунок через окно, когда человек открывает ваш чат.',
     draw: ascii,
+  },
+  qr: {
+    name: 'QR-код', icon: 'mob', size: [3, 5], least: [3, 4], fill: { title: 'Подключить телефон' }, fields: [TITLE],
+    about: 'В коде ссылка на подписку самого человека, её вставляет V2pn. Пока человек не нажмёт кнопку, код спрятан, а через минуту прячется снова. Здесь показан пример.',
+    draw: (c) => column(c, top(c.b.title ? c : { ...c, b: { ...c.b, title: 'Подключить телефон' } }), sign('qr'), `<div style="margin-top:12px">${push(c.s.qr ? 'Спрятать' : 'Показать QR-код', 'qr')}</div>`, 'signs'),
   },
 };
 export const TAPS = { toggle: 'Включить или выключить VPN', best: 'Подключить к самому быстрому', pay: 'Открыть оплату', cabinet: 'Открыть кабинет', support: 'Написать в поддержку' };
@@ -179,8 +188,9 @@ function connect(c) {
   const act = what ?? 'toggle', quiet = !what && s.phase === 'on' && look !== 'switch' && look !== 'round';
   const size = look === 'line' ? 20 : what ? clamp(c.w * 0.1, 20, 44) : clamp(Math.min(c.w, c.h) * 0.11, 22, 44);
   const high = Math.ceil(size * 1.24);
-  const words = `<b class="pv-says" style="font-size:${size.toFixed(1)}px;line-height:${high}px">${esc(says)}</b>`;
+  const words = `<b class="pv-says" ${cipher('big', says)} style="font-size:${size.toFixed(1)}px;line-height:${high}px">${esc(says)}</b>`;
   const v = s.server;
+  if (look === 'lever') return lever(c, { what, word, act, says });
   const at = v ? `<button type="button" class="pv-at" data-do="${s.hasServers ? 'servers' : ''}">${flag(v.code)}<span>${esc(v.country && v.country !== v.city ? `${v.city}, ${v.country}` : v.city)}</span></button>` : '';
   const dot = `<i class="pv-dot" data-p="${s.works ? 'on' : s.phase}"></i>`;
   const time = '<span class="m tn" data-live="time"></span>';
@@ -203,18 +213,39 @@ function connect(c) {
   const facts = c.h - 2 * c.pad - button - 12 - 3 * 42 - 16 >= above;
   const sees = s.phase === 'off' ? 'ваш адрес' : s.works ? '203.0.113.41' : '—';
   return `<div class="pv-tile" style="padding:${c.pad}px"><div class="pv-two start" style="margin-bottom:${low ? 4 : 10}px">${dot}${time}</div>${words}<div style="margin-top:${gap}px">${at}</div><span class="sp"></span>
-    ${facts ? `<dl${what ? ' style="opacity:.45"' : ''}><div><dt>Сайты видят</dt><dd>${sees}</dd></div><div><dt>Отклик</dt><dd data-live="pingms"></dd></div><div><dt>Скорость</dt><dd data-live="down"></dd></div></dl>` : ''}
+    ${facts ? `<dl${what ? ' style="opacity:.45"' : ''}><div><dt>Сайты видят</dt><dd ${cipher('sees', sees)}>${sees}</dd></div><div><dt>Отклик</dt><dd data-live="pingms"></dd></div><div><dt>Скорость</dt><dd data-live="down"></dd></div></dl>` : ''}
     ${push(word, act, { height: button, size: 16, quiet })}</div>`;
 }
 
+/** The switch on a wall (TabLeverBlock): the state over it, the address sites see under it. */
+function lever(c, { what, word, act, says }) {
+  const { s, tab } = c, w = tab.words, v = s.server, room = c.w - 2 * c.pad, place = v ? `${v.city}, ${v.ms} мс` : '';
+  let px = clamp(Math.min(c.w, c.h) * 0.1, 20, 42);
+  // The three words of the provider share one size; V2pn's own may take two lines.
+  if (what) px = Math.min(px, 26); else for (const text of [w.on, w.off, w.wait]) { const wide = textWidth(text, `600 ${px}px "${c.paint.head}"`); if (wide > room) px = Math.max(16, Math.floor((px * room) / wide)); }
+  const under = what ? place : s.race ? 'Ищем самый быстрый сервер' : s.phase === 'off' ? 'Потяните рубильник вверх' : place;
+  const sees = s.phase === 'off' ? 'ваш адрес' : s.works ? '203.0.113.41' : '—';
+  return `<div class="pv-lever" style="padding:${c.pad}px"><div class="pv-two start"><i class="pv-dot" data-p="${s.works ? 'on' : s.phase}"></i><span class="m tn" data-live="time"></span></div>
+    <b class="pv-says" ${cipher('big', says)} style="font-size:${px.toFixed(1)}px;line-height:${Math.ceil(px * 1.22)}px">${esc(says)}</b>${c.h >= 260 ? `<span class="m pv-under" ${cipher('under', under)}>${esc(under)}</span>` : ''}
+    <button type="button" class="pv-pull" data-do="${act}" aria-label="${esc(word)}">${sign('lever')}</button>
+    ${what ? push(word, act, { height: 46, size: 15 }) : c.h >= 320 ? `<dl><div><dt>Сайты видят</dt><dd ${cipher('sees', sees)}>${sees}</dd></div></dl>` : ''}</div>`;
+}
+
+/** The race (TabRace): the rows are lanes until the answers are in, who has answered goes up. */
+function lanes(c) {
+  const { race } = c.s, ms = (v) => race.answers.get(v.id)?.ms ?? 0, order = (v) => (ms(v) > 0 ? ms(v) : ms(v) === 0 ? 1e6 : 2e6);
+  return `<div class="pv-col" style="padding:${c.pad}px"><div class="pv-top"><b>Кто ответит первым</b></div><div class="pv-body scroll pv-rows"${c.f.bare ? ` style="--reach:${Math.min(12, Math.floor(c.paint.gap * 0.6))}px"` : ''}>${[...race.list].sort((a, b) => order(a) - order(b)).map((v) => `<div class="pv-row plain pv-lane${race.first === v.id ? ' on' : ''}">${flag(v.code) || '<span style="width:24px"></span>'}<span class="nm">${esc(v.city)}</span>${ms(v) ? `<span class="m tn">${ms(v) > 0 ? `${ms(v)} мс` : 'не отвечает'}</span>` : sign(`lane:${v.id}`)}</div>`).join('')}</div></div>`;
+}
+
 function servers(c) {
-  const { s } = c, look = lookOf(c.b), narrow = c.w < 560, dim = instead(s.state) ? ' dim' : '';
+  if (lookOf(c.b) === 'race' && c.s.race) return lanes(c);
+  const { s } = c, race = lookOf(c.b) === 'race', look = race ? 'list' : lookOf(c.b), narrow = c.w < 560, dim = instead(s.state) ? ' dim' : '';
   const find = s.q.trim().toLowerCase();
   const shown = s.servers.filter((v) => (s.filter === 'all' || s.fav.has(v.id)) && (!find || `${v.city} ${v.country ?? ''}`.toLowerCase().includes(find)));
   const on = (v) => (s.server?.id === v.id && !dim ? ' on' : '');
   const none = `<p class="m pv-empty">${s.filter === 'fav' && !find ? 'Отметьте сервер звёздочкой, и он появится здесь.' : 'Ничего не нашлось. Попробуйте другой город.'}</p>`;
   const chips = [['all', 'Все'], ['fav', 'Избранное']].map(([k, n]) => `<button type="button" class="pv-chip${s.filter === k ? ' on' : ''}" data-do="filter:${k}">${n}</button>`).join('');
-  const tools = look === 'list' ? '' : `<div class="pv-tools${c.w < 420 ? ' under' : ''}" style="--find:${narrow ? 170 : 260}px"><label>${icon('search', 16)}<input data-in="q" value="${esc(s.q)}" placeholder="Город или страна" aria-label="Город или страна"></label><span>${chips}</span></div>`;
+  const tools = race ? `<button type="button" class="pv-push wide pv-find${dim}" data-do="race"${dim ? ' disabled' : ''}><span>Найти самый быстрый</span></button>` : look === 'list' ? '' : `<div class="pv-tools${c.w < 420 ? ' under' : ''}" style="--find:${narrow ? 170 : 260}px"><label>${icon('search', 16)}<input data-in="q" value="${esc(s.q)}" placeholder="Город или страна" aria-label="Город или страна"></label><span>${chips}</span></div>`;
   const ms = (v) => `${signal(v.ms)}<span class="tn">${v.ms} мс</span>`;
   let list;
   if (look === 'cards') {
@@ -239,17 +270,16 @@ function route(c) {
 }
 
 function graph(c) {
-  const look = lookOf(c.b), ping = look.startsWith('ping'), signs = look.endsWith('-ascii'), size = clamp(Math.min(c.w, c.h) * 0.17, 26, 46), room = c.w - 2 * c.pad;
+  const look = lookOf(c.b);
+  if (look === 'board-ascii') return column(c, top(c), sign('board').replace('<canvas', `<canvas data-cell="${(clamp(Math.min(c.h * 0.46, c.w * 0.2) / 7, 5, 13)).toFixed(2)}"`), '', 'signs');
+  const ping = look.startsWith('ping'), signs = look.endsWith('-ascii'), size = clamp(Math.min(c.w, c.h) * 0.17, 26, 46), room = c.w - 2 * c.pad;
   const up = !ping && c.w >= 330 ? `<span class="m tn" data-live="up" style="margin-bottom:${Math.round((size - 14) * 0.25)}px"></span>` : '';
-  return `<div class="pv-graph"><div style="padding:${c.pad}px ${c.pad}px 0">${top(c)}<div class="pv-two base">${number(c, ping ? { live: 'ping', size, room, words: c.w < 230 ? 'мс' : 'мс до сервера' } : { live: 'downw', size, room, words: '' })}${up}</div></div><div class="pv-chart"${signs ? ` style="margin:8px ${c.pad}px ${c.pad}px"` : ''}><canvas data-graph="${ping ? 'ping' : 'speed'}"${signs ? ` data-signs="${lampOf(c.f.accent, c.f.ground)}"` : ''}></canvas></div></div>`;
+  return `<div class="pv-graph"><div style="padding:${c.pad}px ${c.pad}px 0">${top(c)}<div class="pv-two base">${number(c, ping ? { live: 'ping', size, room, words: c.w < 230 ? 'мс' : 'мс до сервера' } : { live: 'downw', size, room, words: '' })}${up}</div></div><div class="pv-chart"${signs ? ` style="margin:8px ${c.pad}px ${c.pad}px"` : ''}><canvas data-graph="${ping ? 'ping' : 'speed'}"${signs ? ' data-signs' : ''}></canvas></div></div>`;
 }
 
 function ascii(c) {
-  const { b, f, s } = c;
-  if (!String(b.art ?? '').trim()) return `<div class="pv-none">${icon('hash', 28)}<span>Рисунка пока нет</span></div>`;
-  const { rows, high } = drawingOf(b, c.w - 2 * c.pad, c.h - 2 * c.pad);
-  const state = lookOf(b) === 'always' || s.works ? 'on' : s.phase === 'wait' ? 'wait' : 'off';
-  return `<div class="pv-ascii" data-p="${state}" role="img" aria-label="${esc(b.title)}" style="padding:${c.pad}px;--lamp:${lampOf(f.accent, f.ground)}"><pre aria-hidden="true" style="font-size:${high.toFixed(2)}px">${rows.map((r) => r.map((x) => (x.lit ? `<b>${esc(x.text)}</b>` : esc(x.text))).join('')).join('\n')}</pre></div>`;
+  if (!String(c.b.art ?? '').trim()) return `<div class="pv-none">${icon('hash', 28)}<span>Рисунка пока нет</span></div>`;
+  return sign('ascii', c.pad, ` role="img" aria-label="${esc(c.b.title)}"`);
 }
 
 function stat(c) {
@@ -315,12 +345,19 @@ function news(c) {
 }
 
 const CHECKS = ['Интернет на компьютере', 'Подписка действует', 'Серверы отвечают', 'Адреса сайтов находятся', 'Сайты открываются через VPN'];
+// The stations of the chain: the name, what it says when it is fine and when it is not, the trouble in one sentence (L.TabChain).
+const CHAIN = [['Интернет', 'есть', 'пропал', 'На компьютере нет интернета.'], ['Подписка', 'действует', 'не действует', 'Подписка не действует.'], ['Сервер', 'отвечает', 'не отвечает', 'Серверы не отвечают.'], ['Адреса сайтов', 'находятся', 'не находятся', 'Адреса сайтов не находятся.'], ['Сайты', 'открываются', 'не открываются', 'Сайты не открываются через VPN.']];
 function diag(c) {
-  const { s } = c, n = s.diag, what = instead(s.state);
-  const stops = !s.state.online ? 0 : ['over', 'out', 'limit', 'guest'].includes(s.state.sub) ? 1 : -1;
-  const failed = stops >= 0 && n >= stops && n >= 0 ? stops : -1, running = n >= 0 && n < CHECKS.length && failed < 0;
-  const word = running ? 'Проверяем' : failed >= 0 ? (what && what !== 'check' ? mainLabel(what, c.tab.words) : s.state.hasSupport ? 'Написать' : 'Проверить ещё раз') : n >= CHECKS.length ? 'Всё в порядке, ещё раз' : 'Проверить';
-  return `<div class="pv-col" style="padding:${c.pad}px">${top(c)}<div class="pv-body scroll pv-diag">${CHECKS.map((t, i) => { const st = i === failed ? 'no' : n > i && (failed < 0 || i < failed) ? 'ok' : running && i === n ? 'now' : ''; return `<div class="${st}" style="min-height:${clamp(c.h * 0.115, 34, 58).toFixed(0)}px"><i>${st === 'no' ? icon('cross', 14, 3) : st === 'ok' ? icon('ok', 14, 3) : ''}</i>${t}</div>`; }).join('')}</div><div style="margin-top:10px">${push(word, failed >= 0 && what && what !== 'check' ? what : 'diag')}</div></div>`;
+  const { s } = c, what = instead(s.state), { passed, failed, running } = s.check ?? checkOf(s.state, s.diag), helps = failed >= 0 && what && what !== 'check';
+  const word = running ? 'Проверяем' : failed >= 0 ? (helps ? mainLabel(what, c.tab.words) : s.state.hasSupport ? 'Написать' : 'Проверить ещё раз') : passed >= CHECKS.length ? 'Всё в порядке, ещё раз' : 'Проверить';
+  const press = (o) => push(word, helps ? what : 'diag', o);
+  if (lookOf(c.b) === 'chain' && c.w >= 620 && c.h >= 170) {
+    const verdict = failed >= 0 ? CHAIN[failed][3] : running ? '' : passed >= CHECKS.length ? 'Всё в порядке.' : 'V2pn пройдёт весь путь и покажет, где обрыв.';
+    const says = (i) => (failed === i ? CHAIN[i][2] : failed >= 0 && i > failed ? 'не дошли' : i < passed ? CHAIN[i][1] : running && i === passed ? 'смотрим' : '\u00a0');
+    return `<div class="pv-col" style="padding:${c.pad}px"><div class="pv-chead"><b class="h">${esc(c.b.title || 'Сайты не открываются?')}</b><span class="m" ${cipher('verdict', verdict)}>${verdict}</span>${press({ wide: false })}</div>${sign('chain')}
+      <div class="pv-steps">${CHAIN.map(([name], i) => `<div${failed >= 0 && i > failed ? ' class="m"' : ''}><b>${name}</b><span class="m" ${cipher(`step${i}`, says(i))}>${says(i)}</span></div>`).join('')}</div></div>`;
+  }
+  return `<div class="pv-col" style="padding:${c.pad}px">${top(c)}<div class="pv-body scroll pv-diag">${CHECKS.map((t, i) => { const st = i === failed ? 'no' : i < passed ? 'ok' : running && i === passed ? 'now' : ''; return `<div class="${st}" style="min-height:${clamp(c.h * 0.115, 34, 58).toFixed(0)}px"><i>${st === 'no' ? icon('cross', 14, 3) : st === 'ok' ? icon('ok', 14, 3) : ''}</i>${t}</div>`; }).join('')}</div><div style="margin-top:10px">${press()}</div></div>`;
 }
 
 function help(c) {

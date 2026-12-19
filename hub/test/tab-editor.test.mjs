@@ -201,7 +201,7 @@ test('a tab past what a pack holds is refused before it goes out', async () => {
     tab.pages[4].blocks.splice(3);
     for (const page of tab.pages) page.blocks[0].items = 'д'.repeat(2000);
     tab.pages.push({ id: 'more', name: 'Ещё', blocks: Array.from({ length: 16 }, (_, i) => ({ id: `b${i}`, kind: 'faq', w: 4, h: 1, items: 'д'.repeat(2000) })) });
-    assert.match((await tryOut(5)).message, /слишком много текста/);
+    assert.match((await tryOut(5)).message, /занимают \d+ КБ, а можно 54/);
     assert.equal(published(env).index.partners[0].tab, undefined);
   } finally {
     await env.close();

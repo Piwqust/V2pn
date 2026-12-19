@@ -79,9 +79,13 @@ export function tidy({ data, pictures }) {
       for (const k of ['title', 'items', 'body', 'button', 'note', 'src', 'art', 'lit']) if (block[k] != null && !String(block[k]).trim()) delete block[k];
       if (block.items) block.items = block.items.split('\n').filter((l) => l.split('|')[0].trim()).join('\n');
       if (block.items === '') delete block.items;
+      // These two had no looks in the first format: the usual one is told by its absence, so that older versions still take the tab.
+      if ((block.kind === 'map' && block.look === 'map') || (block.kind === 'diag' && block.look === 'list')) delete block.look;
       if (block.art) block.art = block.art.split('\n').map((l) => l.trimEnd()).join('\n').replace(/\n+$/, '');
     }
   }
+  if (!tab.look.cipher) delete tab.look.cipher;
+  if (!tab.look.off) delete tab.look.off;
   // Only a tab that has something new in it asks for a newer V2pn.
   tab.v = formatOf(tab);
   return { data: tab, pictures: Object.fromEntries(tabPictures(tab).filter((n) => pictures[n]).map((n) => [n, pictures[n]])) };
@@ -145,7 +149,7 @@ export function review({ data, pictures }, { domains, room }) {
     const taps = { pay: 'pay', cabinet: 'cabinet', support: 'support' }[b.kind === 'button' ? b.tap || 'cabinet' : ''];
     if (taps && !links[taps] && !(taps === 'pay' && (links.cabinet || links.support))) say('tap', 'Кнопка никуда не ведёт: нет ссылки.', i, j);
   }));
-  for (const m of moved(data.look)) say('colors.ink', `Текст ${m.from} на карточках плохо читается, V2pn возьмёт ${m.to}.`);
+  for (const m of moved(data.look)) say(`${m.set}.${m.key}`, `Текст ${m.from} на карточках${m.set === 'off' ? ' без VPN' : ''} плохо читается, V2pn возьмёт ${m.to}.`);
   return { problems, advice };
 }
 

@@ -8,17 +8,19 @@ import { fileURLToPath } from 'node:url';
 import { ICONS, KINDS, TAPS as HUB_TAPS, readTab } from '../../hub/lib/tab.mjs';
 import { tabProblems } from '../../hub/lib/tab-check.mjs';
 import { BLOCKS, TAPS, TONES, esc, leastOf, lookOf, rowsOf } from '../src/app/tab/blocks.js';
-import { drawingOf, signChart, toSigns } from '../src/app/tab/ascii.js';
+import { alongOf, drawingOf, toSigns } from '../src/app/tab/ascii.js';
 import { hasIcon } from '../src/app/tab/icons.js';
 import { acrossOf, boxes, place } from '../src/app/tab/layout.js';
 import { PAGE_ICONS, Steps, addPage, cell, complete, fromTemplate, newBlock, readRows, review, setLook, shift, sized, tidy, weight, writeRows } from '../src/app/tab/model.js';
 import { contrast, paintOf } from '../src/app/tab/paint.js';
 import { tileUnder } from '../src/app/tab/pictures.js';
-import { CASES, instead, notice, serversOf, stateOf } from '../src/app/tab/sample.js';
+import { CASES, checkOf, instead, notice, racers, serversOf, stateOf } from '../src/app/tab/sample.js';
 import { Saver } from '../src/app/tab/saver.js';
+import { Earth, Sheet, chainSheet, digits, globeSheet, graphSheet, leverSheet, setSigns, toLonLat, under, vec } from '../src/app/tab/signs.js';
 import { TEMPLATES } from '../src/app/tab/templates.js';
 
 const site = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const signs = setSigns(JSON.parse(fs.readFileSync(path.join(site, '..', 'v2rayN', 'v2rayN.Desktop', 'Assets', 'Tab', 'signs.json'), 'utf8')));
 const DOMAINS = ['sub.kontur.example'];
 const LINKS = { cabinet: 'https://kontur.example/', support: 'https://t.me/kontur' };
 const start = (i = 0) => fromTemplate(TEMPLATES[i].tab, { brand: ['#1F8A5B', '#FFCB2E'], links: LINKS });
@@ -151,10 +153,14 @@ test('every block draws itself at its least size, in every look and moment, with
 });
 
 test('a drawing of characters: whole in its tile, lamps only where something is drawn, the tab asks for the V2pn that knows it', () => {
-  const { rows, cols, high } = drawingOf({ art: ' /\\\n/##\\', lit: '1111\n011' }, 240, 400);
-  assert.deepEqual([cols, high], [4, 22]);
-  assert.deepEqual(rows, [[{ text: ' ', lit: false }, { text: '/\\', lit: true }], [{ text: '/', lit: false }, { text: '##', lit: true }, { text: '\\', lit: false }]]);
-  assert.equal(drawingOf({ art: '#'.repeat(100) }, 300, 400).high, 5);
+  const d = drawingOf({ art: ' /\\  \n/##\\', lit: '1111\n011' });
+  assert.deepEqual([d.lines, d.cols, d.rows], [[' /\\', '/##\\'], 4, 2]);
+  assert.deepEqual(d.lamps, [[1, 0], [2, 0], [1, 1], [2, 1]]);
+  // A row of things lights up from left to right.
+  assert.deepEqual(drawingOf({ art: '#  #  #\n#  #  #', lit: '1001\n1001' }).lamps, [[0, 0], [0, 1], [3, 0], [3, 1]]);
+  // Current goes from the largest light along the lines and never over a gap.
+  const far = alongOf(drawingOf({ art: '##----\n     |\n\n#', lit: '11' }));
+  assert.deepEqual([far.get('0,0'), far.get('1,0'), far.get('5,1'), far.has('0,3')], [0, 0, 2, false]);
   const tab = start(3);
   assert.equal(tidy({ data: tab, pictures: {} }).data.v, 1);
   tab.pages[0].blocks.push(newBlock(tab.pages[0].blocks, 'ascii'));
@@ -173,12 +179,18 @@ test('a picture becomes a drawing: edges by their direction, fills, colour as la
   for (let y = 10; y < 90; y++) for (let x = 10; x < 110; x++) paint(x, y, y > 40 && y < 60 && x > 50 && x < 70 ? [255, 120, 40] : [20, 20, 20]);
   const { art, lit } = toSigns({ data, width, height }, 20), lines = art.split('\n');
   assert.deepEqual([lines.length, lines[0].length], [10, 20]);
-  assert.ok(lines.every((l) => /^#+$/.test(l)), art);
+  assert.ok(lines.every((l, y) => /^[@#%$&80]+$/.test(y === 4 || y === 5 ? l.slice(0, 7) : l)), art);
   assert.deepEqual(lit.split('\n').slice(4, 6), ['00000000' + '1111', '00000000' + '1111']);
-  // A slope is drawn as one.
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) paint(x, y, Math.abs(x - y - 5) < 5 ? [0, 0, 0] : [255, 255, 255]);
-  assert.ok((toSigns({ data, width, height }, 24).art.match(/\\/g) ?? []).length >= 8);
-  assert.ok(toSigns({ data, width, height }, 999).art.split('\n').length <= 60);
+  // A slope is drawn as one: a character is 0.6 as wide as it is high.
+  const large = { width: 480, height: 800, data: new Uint8ClampedArray(480 * 800 * 4).fill(255) };
+  for (let y = 0; y < 800; y++) for (let x = 0; x < 480; x++) if (Math.abs(x - y * 0.6) < 2) large.data.fill(0, (y * 480 + x) * 4, (y * 480 + x) * 4 + 3);
+  const slope = toSigns(large, 24).art;
+  assert.ok((slope.match(/\\/g) ?? []).length >= 20 && !slope.includes('/'), slope);
+  const most = toSigns({ data, width, height }, 999).art.split('\n');
+  assert.ok(most.length <= 100 && Math.max(...most.map((l) => l.length)) <= 160);
+  // A pale logo cut out of its ground is drawn too.
+  for (let i = 0; i < data.length; i += 4) { const inside = (i >> 2) % width > 30 && (i >> 2) % width < 90; data.set(inside ? [250, 250, 250, 255] : [0, 0, 0, 0], i); }
+  assert.ok(/[#@%]/.test(toSigns({ data, width, height }, 20).art));
 });
 
 test('a cut-out logo gets the ground V2pn gives it, one with its own ground does not', () => {
@@ -186,11 +198,70 @@ test('a cut-out logo gets the ground V2pn gives it, one with its own ground does
   assert.deepEqual([logo([250, 250, 248], 0), logo([20, 20, 20], 0), logo([128, 128, 128], 0), logo([250, 250, 248], 255)], ['#18181B', '#F2F2F4', null, null]);
 });
 
-test('the graph in characters: the slope, the fill under it, nothing before the first measurement', () => {
-  const { line, under } = signChart([NaN, NaN, 0, 0, 10, 10, 10, 0, 0], 9, 4, 1);
-  assert.deepEqual([line.length, line[0].length], [4, 9]);
-  assert.ok(line.every((l) => l.startsWith('  ')) && line.join('').includes('/') && line.join('').includes('\\') && under.join('').includes('#'));
-  assert.equal(signChart(new Array(9).fill(NaN), 9, 4, 1), null);
+const textOf = (sheet) => Array.from({ length: sheet.rows }, (_, y) => sheet.signs.slice(y * sheet.cols, (y + 1) * sheet.cols).join(''));
+
+test('the graph in characters: a wave with a body, nothing before the first measurement', () => {
+  const lines = textOf(graphSheet(new Sheet(18, 6), [NaN, NaN, 0, 0, 10, 10, 10, 0, 0], true, 1));
+  assert.ok(lines.every((l) => l.startsWith('    ')), lines.join('\n'));
+  assert.ok(/\S/.test(lines[1].slice(9, 12)) && !lines[0].slice(0, 6).trim() && /[%@X]/.test(lines[5]), lines.join('\n'));
+  assert.equal(textOf(graphSheet(new Sheet(9, 4), new Array(9).fill(NaN), true, 1)).join('').trim(), '');
+});
+
+test('V2pn\'s own drawings: the switch with its lights, the chain that is torn where it breaks, large digits', () => {
+  const sheet = new Sheet(), tones = () => [...sheet.tones].reduce((n, t, i) => n + (t === 1 && sheet.signs[i] !== ' ' ? 1 : 0), 0);
+  leverSheet(sheet, -1, [false, false, false], false);
+  const down = textOf(sheet).join('\n');
+  assert.equal(tones(), 0);
+  leverSheet(sheet, 1, [true, true, false], true);
+  const two = tones();
+  leverSheet(sheet, 1, [true, true, true], true);
+  assert.ok(textOf(sheet).join('\n') !== down && two > 100 && tones() > two);
+  const chain = (o) => textOf(chainSheet(new Sheet(), 300, { failed: -1, running: false, now: 0, reach: 1, ...o }))[signs.chain[0].rows >> 1];
+  assert.ok(!/=/.test(chain({ passed: -1 })));
+  assert.ok(/=.*=.*=/.test(chain({ passed: 5 })) && !/X/.test(chain({ passed: 5 }).replace(/[^X=-]/g, '').replace(/^.*?=/, '=').slice(0, 20)));
+  assert.ok(/=+ +X +[=@o]/.test(chain({ passed: 2, failed: 2 })), chain({ passed: 2, failed: 2 }));
+  assert.deepEqual([digits('1').cols, digits('12,1').cols > digits('12').cols], [6, true]);
+});
+
+test('the globe: countries where they are, the place under the pointer, the light on the chosen one', (t) => {
+  const file = path.join(site, 'static', 'assets', 'tab', 'world.json');
+  if (!fs.existsSync(file)) { t.skip('run scripts/prepare.mjs first'); return; }
+  const world = JSON.parse(fs.readFileSync(file, 'utf8')), earth = new Earth(world);
+  const what = (lon, lat) => earth.codes[earth.at(...vec([lon, lat]))] ?? null;
+  assert.deepEqual([what(2.5, 46.5), what(10, 51), what(37.6, 55.7), what(-100, 40), what(139, 36), what(134, -25), what(-30, 40)], ['FR', 'DE', 'RU', 'US', 'JP', 'AU', null]);
+  const moscow = toLonLat(world.cities.find((c) => c[3] === 'Москва').slice(1, 3));
+  assert.ok(Math.abs(moscow[0] - 37.6) < 0.3 && Math.abs(moscow[1] - 55.7) < 0.3, moscow.join());
+  const view = { lon: 10, lat: 50, r: 240 }, sheet = globeSheet(new Sheet(), earth, view, 500, 500, 7.5, { lit: 'DE', hover: null, served: new Set(['DE', 'FR']), spots: [vec([10, 51])], dark: true });
+  assert.equal(under(earth, view, 500, 500, 250, 250), 'DE');
+  assert.equal(under(earth, view, 500, 500, 2, 2), null);
+  assert.ok(textOf(sheet).join('').includes('O') && sheet.tones.includes(1) && sheet.tones.includes(2) && sheet.tones.includes(3));
+});
+
+test('the race: one server of a country, a pool only against pools; the check stops where the moment says', () => {
+  const v = (id, code, ms, pool = 0) => ({ id, code, ms, pool });
+  assert.deepEqual(racers([v('a', 'DE', 50), v('b', 'DE', 40), v('c', 'FI', 30), v('p', 'EU', 10, 54)]).map((x) => x.id), ['c', 'b']);
+  assert.deepEqual(racers([v('p', 'EU', 20, 54), v('q', 'EU', 10, 28)]).map((x) => x.id), ['q']);
+  const at = (kase, n) => checkOf(stateOf(kase, LINKS, false), n);
+  assert.deepEqual([at('ok', -1), at('ok', 2), at('over', 3), at('offline', 0)], [{ passed: -1, failed: -1, running: false }, { passed: 2, failed: -1, running: true }, { passed: 1, failed: 1, running: false }, { passed: 0, failed: 0, running: false }]);
+});
+
+test('a map and a check as they always were ask for no newer V2pn, a globe and a chain do', () => {
+  const v = (kind, look) => { const tab = start(3); tab.pages[0].blocks.push({ ...newBlock(tab.pages[0].blocks, kind), ...(look ? { look } : {}) }); return tidy({ data: tab, pictures: {} }).data.v; };
+  assert.deepEqual([v('map'), v('diag'), v('map', 'globe'), v('diag', 'chain'), v('connect', 'lever'), v('qr')], [1, 1, 2, 2, 2, 2]);
+});
+
+test('colours without the VPN and words as a cipher ask for the newer V2pn, and a mistake in them has a place', () => {
+  const tab = start(0);
+  tab.look.off = { ...tab.look.colors, bg: '#121211', card: '#1D1D1B', ink: '#E9E9E5' };
+  tab.look.cipher = true;
+  const { data } = tidy({ data: tab, pictures: {} });
+  assert.equal(data.v, 2);
+  readTab(data, DOMAINS, () => false);
+  tab.look.off.ink = 'white';
+  assert.deepEqual(tabProblems(tab, DOMAINS, () => false).map((p) => p.field), ['off.ink']);
+  delete tab.look.off;
+  tab.look.cipher = false;
+  assert.deepEqual([tidy({ data: tab, pictures: {} }).data.v, 'cipher' in tidy({ data: tab, pictures: {} }).data.look], [1, false]);
 });
 
 test('rows of a list: an empty one stays while it is typed into, bars and line breaks never split a cell', () => {

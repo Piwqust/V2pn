@@ -12,6 +12,9 @@ export const WORDS = { off: 'Когда выключено', wait: 'Пока п�
 export const LINKS = { pay: 'Оплата', reserve: 'Запасной адрес оплаты', support: 'Чат поддержки', cabinet: 'Кабинет', mail: 'Почта' };
 const TEXTS = { title: ['Заголовок', 60], items: ['Строки', 2000], body: ['Текст', 400], button: ['Надпись на кнопке', 24], note: ['Примечание', 40] };
 
+/** The tab itself at most, in bytes: partner.json with all of the provider's words is at most 64 KB (V2pnPartnerTrust.MaxPackBytes). */
+export const MAX_TAB = 54 * 1024;
+
 /** The blocks a person can turn the VPN on with. */
 export const CONNECTS = new Set(['connect', 'servers', 'map', 'modes']);
 
@@ -71,6 +74,10 @@ export function tabProblems(tab, domains, isPicture, room = MAX_ASSETS) {
 
   const colors = object(tab.look) && object(tab.look.colors) ? tab.look.colors : {};
   for (const name of ['bg', 'card', 'ink', 'accent', 'extra']) if (typeof colors[name] !== 'string' || !COLOUR.test(colors[name])) add(`colors.${name}`, 'Цвет в виде #RRGGBB.');
+  if (object(tab.look) && tab.look.off != null) {
+    const off = object(tab.look.off) ? tab.look.off : {};
+    for (const name of ['bg', 'card', 'ink', 'accent', 'extra']) if (typeof off[name] !== 'string' || !COLOUR.test(off[name])) add(`off.${name}`, 'Цвет в виде #RRGGBB.');
+  }
   const words = object(tab.words) ? tab.words : {};
   for (const name of Object.keys(WORDS)) add(`words.${name}`, textProblem(words[name], 24, true));
   const links = object(tab.links) ? tab.links : {};
@@ -97,6 +104,9 @@ export function tabProblems(tab, domains, isPicture, room = MAX_ASSETS) {
   }
   const shown = pages.length ? tabPictures({ pages: pages.map(p => ({ blocks: blocks(p) })) }).length : 0;
   if (shown > room) add('pictures', `Картинок в блоках не больше ${room}, сейчас ${shown}.`);
+
+  const bytes = new TextEncoder().encode(JSON.stringify(tab)).length;
+  if (bytes > MAX_TAB) add('size', `Тексты и рисунки из символов занимают ${Math.ceil(bytes / 1024)} КБ, а можно ${MAX_TAB / 1024}. Сократите тексты или сделайте рисунки менее подробными.`);
 
   if (!list.length) {
     const refused = read();

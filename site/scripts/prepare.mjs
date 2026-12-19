@@ -1,6 +1,6 @@
 // Before every build: files the site serves whose one source lives elsewhere in the repository (none is committed here).
 //   docs/partners/partner.schema.json -> static/providers/guide/partner.schema.json (the guide links it)
-//   the app's map, cities and flags   -> static/assets/tab/ (the tab editor draws a provider's tab as V2pn does)
+//   the app's map, cities and flags, its drawings of characters -> static/assets/tab/ (the tab editor draws a tab as V2pn does)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,10 @@ const site = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repo = path.dirname(site);
 const app = path.join(repo, 'v2rayN', 'v2rayN.Desktop');
 
-const copies = [['docs/partners/partner.schema.json', 'static/providers/guide/partner.schema.json']];
+const copies = [
+  ['docs/partners/partner.schema.json', 'static/providers/guide/partner.schema.json'],
+  ['v2rayN/v2rayN.Desktop/Assets/Tab/signs.json', 'static/assets/tab/signs.json'],
+];
 for (const [from, to] of copies) {
   const dest = path.join(site, to);
   fs.mkdirSync(path.dirname(dest), { recursive: true });

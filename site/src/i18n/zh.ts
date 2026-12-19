@@ -166,8 +166,7 @@ export const zh: Dict = {
 
     altConnected: 'V2pn 窗口：左侧是“首页”，有快速连接和最近使用的节点；欧洲地图上德国高亮，标签为“Frankfurt 38 ms”；顶部是“断开连接”、“代理”模式和“全部走 VPN”路由；底部是延迟、本次会话流量和速度曲线',
     altRouting: '同一窗口，“哪些流量走 VPN”菜单已展开：三个预设、拦截广告开关和自定义规则',
-    altPartner: 'V2pn 中服务商 Configra 的标签页：橙色的服务商背景、77 天套餐、“续费”和“支持”按钮',
-    altPartnerLight: '浅色主题下的 Configra 标签页：侧边栏中的套餐卡片和服务商配色的连接按钮',
+    altPartner: 'V2pn 中的 Configra 标签页：用字符绘制的开关、地图和速度，右侧是服务器列表和“查找最快”按钮',
   },
 
   download: {

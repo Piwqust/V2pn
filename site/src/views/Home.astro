@@ -9,7 +9,7 @@ import connectedRu from '../assets/shots/ru/connected.png';
 import routingRu from '../assets/shots/ru/routing.png';
 import connectedEn from '../assets/shots/connected.png';
 import routingEn from '../assets/shots/routing.png';
-import partnerScene from '../assets/shots/configra-scene-dark.webp';
+import partnerScene from '../assets/shots/configra-tab.webp';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -120,7 +120,7 @@ const jsonLd = [webSite(lang), softwareApplication(lang), faqPage(h.faq)];
   <section class="section tab" aria-labelledby="tab-h">
     <div class="wrap grid">
       <figure class="shot tab__shot" data-reveal="clip">
-        <Picture src={partnerScene} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280]} sizes="(max-width: 767px) 92vw, 58vw" alt={h.altPartner} loading="lazy" />
+        <Picture src={partnerScene} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280, 1920]} sizes="(max-width: 767px) 92vw, 58vw" alt={h.altPartner} loading="lazy" />
         <figcaption>{h.tabCaption}</figcaption>
       </figure>
       <div class="tab__text">

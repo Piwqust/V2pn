@@ -166,8 +166,7 @@ export const fr: Dict = {
 
     altConnected: 'La fenêtre de V2pn : à gauche Accueil avec la connexion rapide et les serveurs récents, l’Allemagne en surbrillance sur la carte de l’Europe avec l’étiquette « Frankfurt 38 ms », en haut Se déconnecter, le mode Proxy et la route « Tout via le VPN », en bas la latence, le trafic de la session et la courbe de débit',
     altRouting: 'La même fenêtre avec le menu « Ce qui passe par le VPN » ouvert : trois préréglages, l’interrupteur de blocage des publicités et vos propres règles',
-    altPartner: 'V2pn dans l’onglet du fournisseur Configra : le fond orange du fournisseur, un forfait de 77 jours, les boutons Renouveler et Assistance',
-    altPartnerLight: 'L’onglet Configra en thème clair : la carte du forfait dans le panneau latéral et le bouton de connexion aux couleurs du fournisseur',
+    altPartner: 'L’onglet Configra dans V2pn : un interrupteur, une carte et la vitesse dessinés en caractères, à droite les serveurs et le bouton qui trouve le plus rapide',
   },
 
   download: {

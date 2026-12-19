@@ -165,8 +165,7 @@ export const en: Dict = {
 
     altConnected: 'The V2pn window: on the left Home with quick connect and recent servers, Germany lit on the map of Europe with the tag "Frankfurt 38 ms", at the top Disconnect, the Proxy mode and the route "Everything through VPN", at the bottom the ping, the session\'s traffic and a speed graph',
     altRouting: 'The same window with the "What goes through the VPN" menu open: three presets, the ad-blocking switch and your own rules',
-    altPartner: 'V2pn in the tab of the provider Configra: the provider\'s orange background, a 77-day plan, the buttons Renew and Support',
-    altPartnerLight: 'The Configra tab in the light theme: the plan card in the side panel and the connect button in the provider\'s colour',
+    altPartner: 'The Configra tab in V2pn: a switch, a map and the speed drawn with characters, the servers and the button that finds the fastest on the right',
   },
 
   download: {

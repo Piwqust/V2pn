@@ -8,7 +8,7 @@ import { providersRu, providersEn } from '../i18n/providers';
 import tabEn from '../assets/shots/provider-tab.webp';
 import tabRu from '../assets/shots/ru/provider-tab.webp';
 import editor from '../assets/shots/tab-editor.webp';
-import scene from '../assets/shots/configra-scene-dark.webp';
+import scene from '../assets/shots/configra-tab.webp';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -140,7 +140,7 @@ const jsonLd = [
   <section class="section scene" aria-labelledby="scene-h">
     <div class="wrap grid">
       <figure class="shot scene__shot" data-reveal="clip">
-        <Picture src={scene} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280]} sizes="(max-width: 767px) 92vw, 58vw" alt={p.altScene} loading="lazy" />
+        <Picture src={scene} formats={['avif', 'webp']} fallbackFormat="webp" widths={[640, 960, 1280, 1920]} sizes="(max-width: 767px) 92vw, 58vw" alt={p.altScene} loading="lazy" />
       </figure>
       <div class="scene__text">
         <h2 id="scene-h" class="t-l">{p.sceneTitle}</h2>

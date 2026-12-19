@@ -166,8 +166,7 @@ export const id: Dict = {
 
     altConnected: 'Jendela V2pn: di kiri Beranda dengan koneksi cepat dan server terbaru, Jerman menyala di peta Eropa dengan label “Frankfurt 38 ms”, di atas Putuskan, mode Proksi, dan rute “Semua melalui VPN”, di bawah latensi, lalu lintas sesi, dan grafik kecepatan',
     altRouting: 'Jendela yang sama dengan menu “Apa yang melewati VPN” terbuka: tiga prasetel, sakelar pemblokir iklan, dan aturan Anda sendiri',
-    altPartner: 'V2pn di tab penyedia Configra: latar oranye milik penyedia, paket 77 hari, tombol Perpanjang dan Dukungan',
-    altPartnerLight: 'Tab Configra pada tema terang: kartu paket di panel samping dan tombol hubungkan dengan warna penyedia',
+    altPartner: 'Tab Configra di V2pn: sakelar, peta, dan kecepatan digambar dengan karakter, di kanan daftar server dan tombol pencari yang tercepat',
   },
 
   download: {

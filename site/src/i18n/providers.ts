@@ -11,7 +11,7 @@ export const providersRu = {
   guide: 'Руководство провайдера',
   heroCaption: 'Вкладка вымышленного провайдера «Контур». Экраны, меню, слова и цвета в ней его собственные.',
   altTab: 'Вкладка провайдера «Контур»: меню слева, карточка «Подключено», карта с путём до Франкфурта, скорость, остаток трафика и отклик',
-  altScene: 'V2pn во вкладке провайдера Configra: оранжевый фон провайдера, тариф на 77 дней, кнопки «Продлить» и «Поддержка»',
+  altScene: 'Вкладка Configra в V2pn: рубильник, карта и скорость нарисованы символами, справа серверы и кнопка «Найти самый быстрый»',
 
   levelsTitle: 'Три уровня. Первый не требует ничего',
   levels: [
@@ -61,7 +61,7 @@ export const providersRu = {
   toolsNote: '',
 
   sceneTitle: 'Configra, первый провайдер',
-  sceneText: 'У Configra фон на оранжевом градиенте вместо карты, вход по коду из бота и своя страница, с которой подписка открывается в V2pn сразу с её вкладкой.',
+  sceneText: 'Вся вкладка Configra нарисована символами. VPN включают рубильником, карту крутят как глобус, а серверы наперегонки отвечают, кто быстрее. Вход по коду из бота.',
   sceneCta: 'Страница Configra',
 
   faqTitle: 'Вопросы провайдеров',
@@ -90,7 +90,7 @@ export const providersEn: ProvidersDict = {
   guide: 'Provider guide',
   heroCaption: 'The tab of a made-up provider, Contour. The screens, the menu, the words and the colours are its own.',
   altTab: 'The tab of the provider Contour: a menu on the left, a "Connected" card, a map with the way to Frankfurt, the speed, the traffic left and the ping',
-  altScene: 'V2pn in the tab of the provider Configra: the provider\'s orange background, a 77-day plan, the buttons Renew and Support',
+  altScene: 'The Configra tab in V2pn: a switch, a map and the speed drawn with characters, the servers and the button that finds the fastest on the right',
 
   levelsTitle: 'Three levels. The first needs nothing',
   levels: [
@@ -140,7 +140,7 @@ export const providersEn: ProvidersDict = {
   toolsNote: 'The sign-in page, the form and the editor are in Russian for now; the guide is in English.',
 
   sceneTitle: 'Configra, the first provider',
-  sceneText: 'Configra has an orange gradient instead of the map, sign-in by code from its bot and a page of its own, from which a subscription opens in V2pn with its tab at once.',
+  sceneText: 'The whole tab is drawn with characters. A switch turns the VPN on, the map turns as a globe, and the servers race for who answers first. Sign-in by code from the bot.',
   sceneCta: 'The Configra page',
 
   faqTitle: 'Providers\' questions',

@@ -159,6 +159,9 @@ function renderShare() {
 reply_markup: { inline_keyboard: [[
   { text: <span class="s">'Подключить в V2pn'</span>, url }
 ]] }`;
+  // An older hub does not send the button yet.
+  $('#snippet-html').textContent = p.share.html || '';
+  $('#snippet-html').closest('details').hidden = !p.share.html;
   const pending = (p.pending || []).map(k => RIGHT_NAMES[k] || k);
   $('#pending-note').hidden = !pending.length;
   $('[data-pending-what]').textContent = pending.length ? `${cap(pending.join(', '))}. Пока модератор не ответит, всё остальное уже работает.` : '';

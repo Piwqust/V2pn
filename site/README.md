@@ -54,7 +54,7 @@ Ownership tokens for the webmaster consoles are not committed: set `GOOGLE_SITE_
 | `/providers/guide/`, `/providers/guide/en/` | `docs/partners/README.ru.md`, `README.md` | the provider guide, rendered from the repository's copy (edit it there) |
 | `/providers/guide/partner.schema.json` | `docs/partners/partner.schema.json` | copied at every build (`scripts/prepare.mjs`) |
 | `/404.html`, `/<lang>/404/` | `src/pages/404.astro`, `src/pages/[...lang]/404.astro` | the page Caddy shows for an unknown path, in the language of the path (see Caddy below) |
-| `/p/<id>/`, `/partners/` | not here | the hub writes them on the server (`hub/lib/page.mjs`, `hub/lib/publish.mjs`) |
+| `/p/<id>/`, `/partners/` | not here | the hub writes them on the server (`hub/lib/page.mjs`, `hub/lib/tab-page.mjs`, `hub/lib/publish.mjs`) |
 | `/api/*`, `/r/*`, `/releases/*` | not files | the hub's routes, proxied by Caddy |
 
 `static/` is the public folder (Astro's `public/` name is taken: `site/public/` holds the owner's own files and is

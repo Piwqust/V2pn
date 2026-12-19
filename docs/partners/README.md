@@ -146,9 +146,27 @@ from urllib.parse import quote
 url = "https://v2pn.angleford.co/p/kestrel/#sub=" + quote(subscription_url, safe="")
 ```
 
+The button for your own site or account page: one link, no scripts and no pictures. Your site puts the person's subscription, URL-encoded, in place of `SUBSCRIPTION_LINK`:
+
+```html
+<a href="https://v2pn.angleford.co/p/kestrel/#sub=SUBSCRIPTION_LINK" style="display:inline-flex;align-items:center;justify-content:center;gap:11px;height:54px;padding:0 24px;border-radius:12px;background:#111113;color:#fff;font:600 16px/1 system-ui,-apple-system,'Segoe UI',sans-serif;text-decoration:none"><svg width="17" height="18" viewBox="0 0 104 112" aria-hidden="true"><path fill="#FF3D1F" d="M0,0 L32,0 L32,40 L72,0 L104,0 L104,32 L85.255,32 L64,53.255 L64,112 L32,112 L32,72 L0,40 Z"/></svg>Connect with V2pn</a>
+```
+
 **Why after the hash.** A browser never sends the part of an address after `#` to the server, nor puts it in the Referer. V2pn's server sees only a request for `/p/kestrel/`; the page's script reads the subscription in the person's browser. It is the person's own link: whoever they forward it to gets the subscription too, as with a plain link.
 
-Once published, «Мой партнёр» shows your address with a copy button and a ready example of the bot's button.
+Once published, «Мой партнёр» shows your address with a copy button and ready examples of the button for a bot and for a site.
+
+## A tab with screens of its own
+
+A provider can have a tab with nothing of V2pn in it but the window's title bar: its own screens, menu, colours, words and buttons. It is described as data in the `tab` field of `partner.json` (the schema: `partner.schema.json`) and made of ready blocks: connection, servers, map, speed, usage, tariffs, devices, news, help and others. It cannot hold code, markup or an address to load anything from: V2pn and the server refuse the whole file and name the place of the mistake. For now a V2pn moderator publishes such a tab; the form does not have it.
+
+- **Installation.** The tab is installed separately, by the same button. The page `/p/<id>/` shows two steps: download V2pn, open the tab. V2pn checks the provider against its signed list, says how much will be downloaded, how many screens there are, what the tab can and cannot do, and downloads it only after the person agrees.
+- **No subscription.** The button works without `#sub=` too: the tab is installed empty, and the person signs in or pastes a link in it.
+- **Someone else's subscription.** If the subscription is not on your domains, V2pn does not install the tab under your name.
+- **The servers** of your subscription live in your tab, not in V2pn's general list.
+- **A new version** is downloaded by itself and takes its place at V2pn's next start. The tab's menu has "Check for a new version".
+- **Removal.** Only the person removes the tab, from its menu. The subscription can stay: it moves to V2pn's general list.
+- **Size:** up to 5 MB with its pictures. A picture is up to 1 MB; the mark shown in the question is up to 128 KB.
 
 ## Sign-in by code
 

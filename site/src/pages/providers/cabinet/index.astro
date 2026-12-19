@@ -195,6 +195,11 @@ import Tool from '../../../layouts/Tool.astro';
             <span class="field__hint">Поставьте её кнопкой в бота. Бот сам добавит в конец личную подписку человека: <code>#sub=…</code>. Эта часть не уходит на сервер.</span>
           </div>
           <details class="check-more"><summary>Пример кнопки для Telegram-бота</summary><pre class="snippet" id="snippet"></pre></details>
+          <details class="check-more"><summary>Кнопка для вашего сайта</summary>
+            <p class="field__hint">Одна ссылка, без скриптов и картинок. Вместо <code>ССЫЛКА_НА_ПОДПИСКУ</code> ваш сайт подставляет подписку человека в URL-кодировке.</p>
+            <pre class="snippet" id="snippet-html"></pre>
+            <button class="btn" type="button" data-copy-from="snippet-html">Копировать</button>
+          </details>
           <div class="note note--warn" id="pending-note" hidden>
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 6v4.5l2.6 1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             <div><p><b>Особые права ждут модератора.</b> <span data-pending-what></span></p></div>

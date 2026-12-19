@@ -29,6 +29,83 @@
       "deprecated": true,
       "type": "object"
     },
+    "tab": {
+      "description": "The provider's own tab: everything inside it but the window's title bar, as data. V2pn installs it by a button (v2pn://add?partner=<id>) after asking the person. A field, a block or a value not listed here refuses the whole tab; there is none for code, markup or an address to load from. At most 5 MB zipped with its pictures.",
+      "type": "object",
+      "required": ["look", "words", "pages"],
+      "additionalProperties": false,
+      "properties": {
+        "v": { "description": "The format; V2pn leaves out what a newer one has and it does not know.", "const": 1 },
+        "version": { "description": "The provider's own version, shown in the tab's menu.", "type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z.-]{0,11}$" },
+        "nav": { "description": "Where the menu of the screens is.", "enum": ["left", "top", "bottom"], "default": "left" },
+        "look": {
+          "type": "object",
+          "required": ["colors", "radius", "gap"],
+          "additionalProperties": false,
+          "properties": {
+            "colors": {
+              "type": "object",
+              "required": ["bg", "card", "ink", "accent", "extra"],
+              "additionalProperties": false,
+              "properties": {
+                "bg": { "$ref": "#/$defs/tabColour" },
+                "card": { "$ref": "#/$defs/tabColour" },
+                "ink": { "$ref": "#/$defs/tabColour" },
+                "accent": { "$ref": "#/$defs/tabColour" },
+                "extra": { "$ref": "#/$defs/tabColour" }
+              }
+            },
+            "text": { "enum": ["Geist", "Inter", "Spectral", "Geist Mono"], "default": "Geist" },
+            "head": { "enum": ["Geist", "Inter", "Spectral", "Geist Mono"], "default": "Geist" },
+            "radius": { "type": "integer", "minimum": 0, "maximum": 40 },
+            "gap": { "type": "integer", "minimum": 0, "maximum": 24 },
+            "lines": { "description": "Thin lines around the cards.", "type": "boolean", "default": false }
+          }
+        },
+        "words": {
+          "description": "The words of the connection's states and of its button.",
+          "type": "object",
+          "required": ["off", "wait", "on", "go", "cancel", "stop"],
+          "additionalProperties": false,
+          "properties": {
+            "off": { "$ref": "#/$defs/tabWord" },
+            "wait": { "$ref": "#/$defs/tabWord" },
+            "on": { "$ref": "#/$defs/tabWord" },
+            "go": { "$ref": "#/$defs/tabWord" },
+            "cancel": { "$ref": "#/$defs/tabWord" },
+            "stop": { "$ref": "#/$defs/tabWord" }
+          }
+        },
+        "links": {
+          "description": "Where the tab's buttons lead: https on the listing's domains, their site, or Telegram.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pay": { "$ref": "#/$defs/tabLink" },
+            "reserve": { "$ref": "#/$defs/tabLink" },
+            "support": { "$ref": "#/$defs/tabLink" },
+            "mail": { "description": "An address on the same domains.", "type": "string", "format": "email" },
+            "cabinet": { "$ref": "#/$defs/tabLink" }
+          }
+        },
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "blocks"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9-]{1,20}$" },
+              "name": { "type": "string", "minLength": 1, "maxLength": 16 },
+              "icon": { "enum": ["home", "globe", "chart", "card", "help", "users", "game", "film", "phone", "all", "power", "star", "pc", "mob", "tv", "chat", "mail", "bell", "gear", "route", "text", "image", "hash", "pulse", "list"], "default": "list" },
+              "blocks": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/tabBlock" } }
+            }
+          }
+        }
+      }
+    },
     "theme": {
       "description": "Your theme; needs the edition grant, which every partner has. Every field is optional. A field V2pn cannot use falls back to its default (tools/partner-check.cs says which and why); the look always works. The layout, the font (Geist) and the corners are V2pn's. The fields of former looks (template, font, corners, density, blocks, art, palette.tone, connect, window) are read without error, noted and not used. Unknown fields are ignored.",
       "type": "object",
@@ -202,6 +279,29 @@
     }
   },
   "$defs": {
+    "tabColour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+    "tabWord": { "type": "string", "minLength": 1, "maxLength": 24 },
+    "tabLink": { "type": "string", "pattern": "^https://", "maxLength": 200 },
+    "tabBlock": {
+      "type": "object",
+      "required": ["id", "kind", "w", "h"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "description": "Its own on the screen.", "type": "string", "pattern": "^[a-z0-9-]{1,20}$" },
+        "kind": { "enum": ["connect", "servers", "map", "route", "speed", "stat", "usage", "plan", "tariffs", "devices", "modes", "news", "diag", "help", "faq", "options", "text", "button", "picture"] },
+        "look": { "description": "connect: panel, switch, round, line; servers: table, cards, list; speed: speed, ping; stat: left, days, ping, down, time. The others have none.", "type": "string" },
+        "tone": { "enum": ["card", "ink", "accent", "extra", "none"], "default": "card" },
+        "w": { "description": "Columns of twelve.", "type": "integer", "minimum": 2, "maximum": 12 },
+        "h": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "title": { "type": "string", "maxLength": 60 },
+        "items": { "description": "Rows, one per line, cells divided by |.", "type": "string", "maxLength": 2000 },
+        "body": { "type": "string", "maxLength": 400 },
+        "button": { "type": "string", "maxLength": 24 },
+        "note": { "type": "string", "maxLength": 40 },
+        "tap": { "description": "What its button does.", "enum": ["toggle", "best", "cabinet", "pay", "support"], "default": "cabinet" },
+        "src": { "description": "A picture of the pack, by its name in assets.", "type": "string" }
+      }
+    },
     "colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
     "assetName": { "description": "A plain file name: ASCII letters, digits, - and _, one extension, no folder.", "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,47}\\.([Pp][Nn][Gg]|[Ww][Ee][Bb][Pp]|[Jj][Pp][Ee]?[Gg])$" },
     "reviewedName": { "enum": ["routing.json", "transport.json", "core.json"] },

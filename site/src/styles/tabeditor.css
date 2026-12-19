@@ -93,8 +93,11 @@
 #te-tab { min-height: 0; }
 #te-tab.edit .pv-b { cursor: grab; touch-action: none; user-select: none; }
 #te-tab.edit .pv-b::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; transition: box-shadow 0.12s; }
-#te-tab.edit .pv-b.bare::after { border-radius: min(8px, var(--r)); }
-#te-tab.edit .pv-b:focus-visible { outline: none; }
+/* A tile without a ground has words at its very edge: its frame stands outside. */
+#te-tab.edit .pv-b.bare::after { display: none; }
+#te-tab.edit .pv-b.bare { outline: 0 solid var(--signal); outline-offset: 4px; }
+#te-tab.edit .pv-b.bare.sel, #te-tab.edit .pv-b.bare:focus-visible { outline-width: 3px; }
+#te-tab.edit .pv-b:not(.bare):focus-visible { outline: none; }
 #te-tab.edit .pv-b:focus-visible::after { box-shadow: inset 0 0 0 2px #FFFFFF, inset 0 0 0 5px var(--signal-deep); }
 #te-tab.edit .pv-b.sel::after { box-shadow: inset 0 0 0 3px var(--signal), inset 0 0 0 4.5px #FFFFFF; }
 #te-tab.edit .pv-b.drag { cursor: grabbing; opacity: 0.86; }
@@ -193,6 +196,7 @@
   .te-seg button:not([aria-pressed='true']):hover, .te-tabs button:hover, .te-palettes button:hover { color: var(--c-fg); }
   .te-checks li button:hover { border-left-color: var(--tunnel); }
   .te-card:hover .te-mini { box-shadow: 0 0 0 3px var(--tunnel); }
+  #te-tab.edit .pv-b.bare:not(.sel):hover { outline-width: 2px; }
   #te-tab.edit .pv-b:not(.sel):hover::after { box-shadow: inset 0 0 0 2px var(--signal), inset 0 0 0 3px #FFFFFF; }
 }
 

@@ -133,6 +133,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      # After the build: scripts/prepare.mjs has put the app's map there by then.
+      - name: Test
+        run: node --test scripts/
+
   windows-app:
     name: Windows app starts
     runs-on: windows-latest

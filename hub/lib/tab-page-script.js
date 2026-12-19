@@ -31,6 +31,20 @@
     } catch { return "bad"; }
   }
 
+  // A logo that is cut out gets the ground V2pn puts under it: a white glyph on a pale page would not be seen.
+  const mark = document.querySelector("img.mark");
+  if (mark) mark.decode().then(() => {
+    const canvas = document.createElement("canvas"), w = canvas.width = mark.naturalWidth, h = canvas.height = mark.naturalHeight;
+    const g = canvas.getContext("2d");
+    g.drawImage(mark, 0, 0);
+    const px = g.getImageData(0, 0, w, h).data;
+    if ([0, w - 1, (h - 1) * w, h * w - 1].some(i => px[i * 4 + 3] > 24)) return;
+    let sum = 0, n = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 128) { sum += (px[i] + px[i + 1] + px[i + 2]) / 765; n++; }
+    const tile = !n ? null : sum / n > 0.55 ? "#18181B" : sum / n < 0.45 ? "#F2F2F4" : null;
+    if (tile) Object.assign(mark.style, { background: tile, padding: "5px", objectFit: "contain" });
+  }).catch(() => { /* the page is the same without it */ });
+
   let lang = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ru";
   let arm = false;
   const T = () => data.text[lang];

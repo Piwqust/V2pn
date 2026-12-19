@@ -133,7 +133,7 @@ test('the page\'s button: V2pn\'s link with the subscription, without one, and n
     if (!elements.has(id)) elements.set(id, { hidden: true, dataset: {}, classList: { add() {}, toggle() {} }, addEventListener() {}, setAttribute() {}, textContent: id === 'page-data' ? data : '' });
     return elements.get(id);
   };
-  const document = { body: element('body'), documentElement: element('html'), getElementById: element, querySelectorAll() { return []; } };
+  const document = { body: element('body'), documentElement: element('html'), getElementById: element, querySelector: () => null, querySelectorAll() { return []; } };
   const location = { hash: '', search: '', href: 'https://hub.test/p/kontur/' };
   let hashchange;
   const window = { addEventListener(event, listener) { if (event === 'hashchange') hashchange = listener; } };

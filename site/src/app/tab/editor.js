@@ -218,11 +218,13 @@ function pictureField(b) {
     ${others.length ? `<small>Уже загружены:</small><div class="te-thumbs">${others.map((n) => `<button type="button" data-use="${esc(n)}" aria-label="Взять эту картинку"><img src="${esc(picUrl(S.pictures[n]))}" alt=""></button>`).join('')}</div>` : ''}<em class="te-err" hidden></em></div>`;
 }
 
-// The picture a drawing was made from, kept while the page is open: "more detail" makes it anew.
+// The pictures drawings were made from, by the drawing itself, kept while the page is open: "more detail" makes it anew.
+// Not by the tile's id: ids repeat from screen to screen, and a drawing edited by hand is nobody's picture any more.
 const drawn = new Map();
+let source = null;
 
 function artField(b) {
-  const from = drawn.get(b.id);
+  const from = source = drawn.get(b.art) ?? null;
   return `<div class="te-f" data-at="art"><span class="te-l">Рисунок</span><button type="button" class="te-b" data-signs>${from ? 'Взять другую картинку' : 'Собрать из картинки'}</button>
     ${from ? `<label>Подробность<span class="te-range"><input type="range" data-detail min="20" max="160" step="2" value="${from.cols}"><output>${from.cols}</output></span></label>` : '<small>Подойдёт логотип, рисунок или фото предмета на ровном фоне. Цветное станет огоньками.</small>'}
     <textarea class="te-art" data-f="art" rows="10" spellcheck="false" wrap="off" aria-label="ASCII-рисунок">${esc(b.art ?? '')}</textarea><small>Символы можно править прямо здесь.</small><em class="te-err" hidden></em></div>`;
@@ -695,10 +697,10 @@ function wirePanel() {
       type(`f/${S.block}/art`, () => { const b = block(); if (Math.abs(t.value.split('\n').length - String(b.art ?? '').split('\n').length) > 1) delete b.lit; b.art = t.value; });
     } else if (d.f) type(`f/${S.block}/${d.f}`, () => { block()[d.f] = t.value; });
     else if ('detail' in d) {
-      const from = drawn.get(S.block);
-      from.cols = Number(t.value);
+      const cols = Number(t.value), made = toSigns(source.image, cols);
       t.nextElementSibling.textContent = t.value;
-      type(`detail/${S.block}`, () => { Object.assign(block(), toSigns(from.image, from.cols)); });
+      drawn.set(made.art, { image: source.image, cols });
+      type(`detail/${S.block}`, () => { Object.assign(block(), made); });
       $('.te-art', box).value = block().art;
     }
     else if (d.cell) {
@@ -758,7 +760,7 @@ function wirePanel() {
         const [image] = await Promise.all([readPicture(file), loadSigns().catch(() => { throw new Error('Не загрузились символы. Проверьте связь и попробуйте ещё раз.'); })]), cols = 96, made = toSigns(image, cols);
         if (!made) throw new Error('На картинке нечего рисовать: она одного цвета.');
         const b = S.data.pages.find((p) => p.id === at)?.blocks.find((x) => x.id === id);
-        if (b) { drawn.set(id, { image, cols }); change(() => { Object.assign(b, made); if (b.title === BLOCKS.ascii.fill.title) b.title = ''; }); }
+        if (b) { drawn.set(made.art, { image, cols }); change(() => { Object.assign(b, made); if (b.title === BLOCKS.ascii.fill.title) b.title = ''; }); }
       } catch (err) { toast(err.message); }
       return;
     }

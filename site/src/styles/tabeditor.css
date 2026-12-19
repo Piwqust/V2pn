@@ -76,8 +76,9 @@
 .te-seg button { flex: 1; min-height: 2.25rem; padding: 0 0.7rem; font-size: var(--t-xs); font-weight: 500; text-align: center; white-space: nowrap; color: var(--c-muted); transition: color 0.15s var(--e-standard), background-color 0.15s var(--e-standard); }
 .te-seg button + button { border-left: 1px solid rgb(11 11 13 / 0.14); }
 .te-seg button[aria-pressed='true'] { background: var(--tunnel); color: var(--paper); }
-.te-seg--wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.6rem, 1fr)); gap: 1px; background: rgb(11 11 13 / 0.14); }
-.te-seg--wrap button { border: 0; background: var(--white); }
+/* A row takes as many names as fit whole, and they share what is left. */
+.te-seg--wrap { flex-wrap: wrap; gap: 1px; background: rgb(11 11 13 / 0.14); }
+.te-seg--wrap button, .te-seg--wrap button + button { flex: 1 1 auto; border: 0; background: var(--white); }
 .te-seg--wrap button[aria-pressed='true'] { background: var(--tunnel); }
 .te-seg[data-off] button:not([data-v='off']) { opacity: 0.45; }
 .te-seg button:focus-visible, .te-tabs button:focus-visible, .te-pages button:focus-visible { outline-offset: -3px; }

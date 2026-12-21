@@ -115,6 +115,7 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
 
     [Reactive] public partial bool TunAutoRoute { get; set; }
     [Reactive] public partial bool TunStrictRoute { get; set; }
+    [Reactive] public partial bool XrayRouteOnly { get; set; }
     [Reactive] public partial string TunStack { get; set; }
     [Reactive] public partial int TunMtu { get; set; }
     [Reactive] public partial bool TunEnableIPv6Address { get; set; }
@@ -220,14 +221,14 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
         MacOSShowInDock = _config.UiItem.MacOSShowInDock;
         EnableDragDropSort = _config.UiItem.EnableDragDropSort;
         DoubleClick2Activate = _config.UiItem.DoubleClick2Activate;
-        AutoUpdateInterval = _config.GuiItem.AutoUpdateInterval;
+        AutoUpdateInterval = _config.RoutingBasicItem.AutoUpdateInterval;
         CurrentFontFamily = _config.UiItem.CurrentFontFamily;
         EnableHWA = _config.GuiItem.EnableHWA;
-        SubConvertUrl = _config.ConstItem.SubConvertUrl;
+        SubConvertUrl = _config.GuiItem.SubConvertUrl;
         MainGirdOrientation = (int)_config.UiItem.MainGirdOrientation;
-        GeoFileSourceUrl = _config.ConstItem.GeoSourceUrl;
-        SrsFileSourceUrl = _config.ConstItem.SrsSourceUrl;
-        RoutingRulesSourceUrl = _config.ConstItem.RouteRulesTemplateSourceUrl;
+        GeoFileSourceUrl = _config.RoutingBasicItem.GeoSourceUrl;
+        SrsFileSourceUrl = _config.RoutingBasicItem.SrsSourceUrl;
+        RoutingRulesSourceUrl = _config.RoutingBasicItem.RouteRulesTemplateSourceUrl;
         RootCertProvider = _config.GuiItem.RootCertProvider;
 
         #endregion UI
@@ -257,6 +258,7 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
 
         TunAutoRoute = _config.TunModeItem.AutoRoute;
         TunStrictRoute = _config.TunModeItem.StrictRoute;
+        XrayRouteOnly = _config.TunModeItem.XrayRouteOnly;
         TunStack = _config.TunModeItem.Stack;
         TunMtu = _config.TunModeItem.Mtu;
         TunEnableIPv6Address = _config.TunModeItem.EnableIPv6Address;
@@ -408,16 +410,16 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
         }
         _config.UiItem.Hide2TrayWhenClose = Hide2TrayWhenClose;
         _config.UiItem.MacOSShowInDock = MacOSShowInDock;
-        _config.GuiItem.AutoUpdateInterval = AutoUpdateInterval;
+        _config.RoutingBasicItem.AutoUpdateInterval = AutoUpdateInterval;
         _config.UiItem.EnableDragDropSort = EnableDragDropSort;
         _config.UiItem.DoubleClick2Activate = DoubleClick2Activate;
         _config.UiItem.CurrentFontFamily = CurrentFontFamily;
         _config.GuiItem.EnableHWA = EnableHWA;
-        _config.ConstItem.SubConvertUrl = SubConvertUrl;
+        _config.GuiItem.SubConvertUrl = SubConvertUrl;
         _config.UiItem.MainGirdOrientation = (EGirdOrientation)MainGirdOrientation;
-        _config.ConstItem.GeoSourceUrl = GeoFileSourceUrl;
-        _config.ConstItem.SrsSourceUrl = SrsFileSourceUrl;
-        _config.ConstItem.RouteRulesTemplateSourceUrl = RoutingRulesSourceUrl;
+        _config.RoutingBasicItem.GeoSourceUrl = GeoFileSourceUrl;
+        _config.RoutingBasicItem.SrsSourceUrl = SrsFileSourceUrl;
+        _config.RoutingBasicItem.RouteRulesTemplateSourceUrl = RoutingRulesSourceUrl;
         _config.GuiItem.RootCertProvider = RootCertProvider;
 
         // SpeedTest
@@ -438,6 +440,7 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
         //tun mode
         _config.TunModeItem.AutoRoute = TunAutoRoute;
         _config.TunModeItem.StrictRoute = TunStrictRoute;
+        _config.TunModeItem.XrayRouteOnly = XrayRouteOnly;
         _config.TunModeItem.Stack = TunStack;
         _config.TunModeItem.Mtu = TunMtu;
         _config.TunModeItem.EnableIPv6Address = TunEnableIPv6Address;

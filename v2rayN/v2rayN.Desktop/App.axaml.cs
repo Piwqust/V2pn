@@ -53,6 +53,7 @@ public partial class App : Application
 
         AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
         TaskScheduler.UnobservedTaskException += TaskScheduler_UnobservedTaskException;
+<<<<<<< HEAD
         var uptime = System.Diagnostics.Stopwatch.StartNew();
         var errors = new UiErrorBurst();
         // A one-off UI failure can be reported in place. A failing render can throw again on every frame.
@@ -103,6 +104,9 @@ public partial class App : Application
                 desktop.Shutdown();
             }
         }
+=======
+        Dispatcher.UIThread.UnhandledException += Dispatcher_UnhandledException;
+>>>>>>> 21d85c4c (V2pn: v2rayN 8.0.6 (2951b216))
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -129,6 +133,7 @@ public partial class App : Application
 
             if (OperatingSystem.IsMacOS())
             {
+                Window.KeyDownEvent.AddClassHandler<Window>(OnMacOSKeyDown, RoutingStrategies.Tunnel);
                 Current?.TryGetFeature<IActivatableLifetime>()?.Activated += OnMacOSActivated;
                 if (!Design.IsDesignMode)
                 {
@@ -140,6 +145,7 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+<<<<<<< HEAD
     #region MacOS menus
 
     private static void MacShowGesture(MenuItem item)
@@ -214,6 +220,18 @@ public partial class App : Application
     #endregion MacOS menus
 
     #region MacOS Activation
+=======
+    #region MacOS
+
+    private static void OnMacOSKeyDown(Window window, KeyEventArgs e)
+    {
+        if (e.Key == Key.W && e.KeyModifiers == KeyModifiers.Meta)
+        {
+            e.Handled = true;
+            window.Close();
+        }
+    }
+>>>>>>> 21d85c4c (V2pn: v2rayN 8.0.6 (2951b216))
 
     private void OnMacOSActivated(object? sender, ActivatedEventArgs args)
     {
@@ -290,7 +308,7 @@ public partial class App : Application
         mainWindow.Focus();
     }
 
-    #endregion MacOS Activation
+    #endregion MacOS
 
     #region App Event
 
@@ -339,8 +357,27 @@ public partial class App : Application
         Logging.SaveLog("TaskScheduler_UnobservedTaskException", e.Exception);
     }
 
+<<<<<<< HEAD
     private static MainWindow? TrayWindow =>
         (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow;
+=======
+    private void Dispatcher_UnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        // An unhandled exception escaping a dispatcher operation on the UI thread
+        // terminates the process (SIGABRT on macOS). This is observed when the Mac
+        // sleeps/wakes: shutdown- and startup-time callbacks throw while the app is
+        // already closing or not fully initialized. Log and keep the process alive.
+        try
+        {
+            Logging.SaveLog("Dispatcher_UnhandledException", e.Exception);
+        }
+        catch
+        {
+            // Ignore logging failures
+        }
+        e.Handled = true;
+    }
+>>>>>>> 21d85c4c (V2pn: v2rayN 8.0.6 (2951b216))
 
     private async void MenuAddServerViaClipboardClick(object? sender, EventArgs e)
     {

@@ -1,6 +1,9 @@
+using CliWrap;
+using CliWrap.Buffered;
+
 namespace ServiceLib.Manager;
 
-public sealed class CoreInfoManager
+public sealed partial class CoreInfoManager
 {
     private static readonly Lazy<CoreInfoManager> _instance = new(() => new());
     private List<CoreInfo>? _coreInfo;
@@ -72,12 +75,62 @@ public sealed class CoreInfoManager
         return lst;
     }
 
+    [GeneratedRegex(@"v?(?<version>\d+\.\d+\.\d+(?:-[0-9a-zA-Z.-]+)?(?:\+[0-9a-zA-Z.-]+)?)", RegexOptions.IgnoreCase)]
+    private static partial Regex SemVerRegex();
+
+    public async Task<SemanticVersion> GetCoreVersion(ECoreType coreType, CancellationToken cancellationToken = default)
+    {
+        var coreInfo = GetCoreInfo(coreType);
+        if (coreInfo == null || coreInfo.VersionArg.IsNullOrEmpty())
+        {
+            throw new ArgumentException($"CoreInfo not found or VersionArg is empty for coreType: {coreType}");
+        }
+
+        var filePath = GetCoreExecFile(coreInfo, out _);
+        if (filePath.IsNullOrEmpty())
+        {
+            throw new FileNotFoundException($"Core executable not found for coreType: {coreType}");
+        }
+
+        var result = await Cli.Wrap(filePath)
+            .WithArguments(coreInfo.VersionArg)
+            .ExecuteBufferedAsync(cancellationToken);
+        if (!result.IsSuccess)
+        {
+            throw new InvalidOperationException($"Failed to run {filePath} {coreInfo.VersionArg}: exit code {result.ExitCode}");
+        }
+        var match = SemVerRegex().Match(result.StandardOutput);
+        if (!match.Success)
+        {
+            throw new FormatException($"Failed to parse version from output for {coreType}");
+        }
+        return new SemanticVersion(match.Groups["version"].Value);
+    }
+
+    public async Task<SemanticVersion> GetCoreVersionOrZero(ECoreType coreType, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await GetCoreVersion(coreType, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog($"Failed to get core version for {coreType}: {ex.Message}");
+            return SemanticVersion.Zero;
+        }
+    }
+
     public bool IsCheckUpdateSupported(ECoreType type)
     {
         return type switch
         {
+<<<<<<< HEAD
             // V2pn: the app updates itself from V2pn's releases (V2pnAppUpdater); v2rayN's channel would replace it with v2rayN.
             ECoreType.v2rayN => false,
+=======
+            ECoreType.v2rayN => !Utils.IsPackagedInstall()
+                && (!Utils.IsLinux() || !string.IsNullOrEmpty(GetCoreInfo(type)?.GetLinuxDownloadUrl(RuntimeInformation.ProcessArchitecture))),
+>>>>>>> 21d85c4c (V2pn: v2rayN 8.0.6 (2951b216))
             ECoreType.Xray => true,
             ECoreType.mihomo => true,
             ECoreType.sing_box => true,
@@ -114,8 +167,6 @@ public sealed class CoreInfoManager
                     DownloadUrlWinArm64 = urlN + "/download/{0}/v2rayN-windows-arm64.zip",
                     DownloadUrlLinux64 = urlN + "/download/{0}/v2rayN-linux-64.zip",
                     DownloadUrlLinuxArm64 = urlN + "/download/{0}/v2rayN-linux-arm64.zip",
-                    DownloadUrlLinuxRiscV64 = urlN + "/download/{0}/v2rayN-linux-riscv64.zip",
-                    DownloadUrlLinuxLoong64 = urlN + "/download/{0}/v2rayN-linux-loong64.zip",
                     DownloadUrlOSX64 = urlN + "/download/{0}/v2rayN-macos-64.zip",
                     DownloadUrlOSXArm64 = urlN + "/download/{0}/v2rayN-macos-arm64.zip",
                 },
@@ -234,7 +285,7 @@ public sealed class CoreInfoManager
                     DownloadUrlLinuxLoong64 = urlSingbox + "/download/{0}/sing-box-{1}-linux-loong64.tar.gz",
                     DownloadUrlOSX64 = urlSingbox + "/download/{0}/sing-box-{1}-darwin-amd64.tar.gz",
                     DownloadUrlOSXArm64 = urlSingbox + "/download/{0}/sing-box-{1}-darwin-arm64.tar.gz",
-                    //LockedMaxVersion = new SemanticVersion(1, 14, int.MaxValue),
+                    //LockedMaxVersion = new SemanticVersion(1, 15, int.MaxValue),
                     Match = "sing-box",
                     VersionArg = "version",
                 },

@@ -8,6 +8,7 @@ namespace v2rayN.Desktop.Views;
 /// </summary>
 public partial class RuleEditorView : ReactiveUserControl<RoutingRuleDetailsViewModel>
 {
+<<<<<<< HEAD:v2rayN/v2rayN.Desktop/Views/RuleEditorView.axaml.cs
     // The plain "what to do" choice writes one of these into the outbound tag; any other tag
     // (a server name, a custom outbound) leaves it unselected and lives in the advanced row.
     private static readonly string[] ActionTags = [Global.ProxyTag, Global.DirectTag, Global.BlockTag];
@@ -18,6 +19,43 @@ public partial class RuleEditorView : ReactiveUserControl<RoutingRuleDetailsView
     {
         InitializeComponent();
 
+=======
+    private sealed record ConditionBlock(
+        string Name,
+        Border Row,
+        Control ValueControl,
+        Button RemoveButton,
+        Func<RulesItem, bool> IsActive)
+    {
+        public MenuItem? MenuItem { get; set; }
+    }
+
+    private readonly List<ConditionBlock> _conditionBlocks;
+
+    public RoutingRuleDetailsWindow()
+    {
+        InitializeComponent();
+
+        _conditionBlocks =
+        [
+            new(ResUI.TbRuleFieldDomain, rowDomain, txtDomain, btnRemoveDomain, r => r.Domain is { Count: > 0 }),
+            new(ResUI.TbRuleFieldIp, rowIp, txtIP, btnRemoveIp, r => r.Ip is { Count: > 0 }),
+            new(ResUI.TbRuleFieldPort, rowPort, txtPort, btnRemovePort, r => r.Port.IsNotEmpty()),
+            new(ResUI.TbRuleFieldNetwork, rowNetwork, cmbNetwork, btnRemoveNetwork, r => r.Network.IsNotEmpty()),
+            new(ResUI.TbRuleFieldProtocol, rowProtocol, clbProtocol, btnRemoveProtocol, r => r.Protocol is { Count: > 0 }),
+            new(ResUI.TbRuleFieldInboundTag, rowInboundTag, clbInboundTag, btnRemoveInboundTag, r => r.InboundTag is { Count: > 0 }),
+            new(ResUI.TbRuleFieldProcess, rowProcess, txtProcess, btnRemoveProcess, r => r.Process is { Count: > 0 }),
+        ];
+
+        foreach (var block in _conditionBlocks)
+        {
+            block.RemoveButton.Click += (_, _) => RemoveCondition(block);
+        }
+        btnAddCondition.Flyout = BuildAddConditionFlyout();
+
+        Loaded += Window_Loaded;
+        btnCancel.Click += (_, _) => Close();
+>>>>>>> 21d85c4c (V2pn: v2rayN 8.0.6 (2951b216)):v2rayN/v2rayN.Desktop/Views/RoutingRuleDetailsWindow.axaml.cs
         clbProtocol.SelectionChanged += ClbProtocol_SelectionChanged;
         clbInboundTag.SelectionChanged += ClbInboundTag_SelectionChanged;
         lstAction.SelectionChanged += LstAction_SelectionChanged;
@@ -53,17 +91,90 @@ public partial class RuleEditorView : ReactiveUserControl<RoutingRuleDetailsView
         });
     }
 
+<<<<<<< HEAD:v2rayN/v2rayN.Desktop/Views/RuleEditorView.axaml.cs
     /// <summary>The field to type in first: the sites list (the name sits behind "Show more fields").</summary>
     public void FocusFirstField() => txtDomain.Focus();
+=======
+    private MenuFlyout BuildAddConditionFlyout()
+    {
+        var flyout = new MenuFlyout();
+        foreach (var block in _conditionBlocks)
+        {
+            var menuItem = new MenuItem { Header = block.Name };
+            menuItem.Click += (_, _) => AddCondition(block);
+            block.MenuItem = menuItem;
+            flyout.Items.Add(menuItem);
+        }
+
+        var allItem = new MenuItem { Header = ResUI.TbRuleFieldAll };
+        allItem.Click += (_, _) =>
+        {
+            foreach (var block in _conditionBlocks)
+            {
+                block.Row.IsVisible = true;
+            }
+            RefreshLayout();
+        };
+        flyout.Items.Add(new Separator());
+        flyout.Items.Add(allItem);
+        return flyout;
+    }
+>>>>>>> 21d85c4c (V2pn: v2rayN 8.0.6 (2951b216)):v2rayN/v2rayN.Desktop/Views/RoutingRuleDetailsWindow.axaml.cs
 
     private void InitializeData(RulesItem rulesItem)
     {
-        if (rulesItem.Id.IsNullOrEmpty())
+        clbProtocol.SelectedItems?.Clear();
+        rulesItem.Protocol?.ForEach(it => clbProtocol.SelectedItems?.Add(it));
+
+        clbInboundTag.SelectedItems?.Clear();
+        rulesItem.InboundTag?.ForEach(it => clbInboundTag.SelectedItems?.Add(it));
+
+        foreach (var block in _conditionBlocks)
         {
-            return;
+            block.Row.IsVisible = block.IsActive(rulesItem);
         }
+<<<<<<< HEAD:v2rayN/v2rayN.Desktop/Views/RuleEditorView.axaml.cs
         rulesItem.Protocol?.ForEach(it => clbProtocol?.SelectedItems?.Add(it));
         rulesItem.InboundTag?.ForEach(it => clbInboundTag?.SelectedItems?.Add(it));
+=======
+        RefreshLayout();
+    }
+
+    private void AddCondition(ConditionBlock block)
+    {
+        block.Row.IsVisible = true;
+        RefreshLayout();
+        Dispatcher.UIThread.Post(() => block.ValueControl.Focus(), DispatcherPriority.Input);
+    }
+
+    private void RemoveCondition(ConditionBlock block)
+    {
+        switch (block.ValueControl)
+        {
+            case TextBox textBox:
+                textBox.Text = string.Empty;
+                break;
+            case ComboBox comboBox:
+                comboBox.SelectedValue = null;
+                break;
+            case ListBox listBox:
+                listBox.SelectedItems?.Clear();
+                break;
+        }
+        block.Row.IsVisible = false;
+        RefreshLayout();
+    }
+
+    private void RefreshLayout()
+    {
+        var visibleCount = _conditionBlocks.Count(block => block.Row.IsVisible);
+        foreach (var block in _conditionBlocks)
+        {
+            block.MenuItem?.IsEnabled = !block.Row.IsVisible;
+        }
+        pnlEmptyConditions.IsVisible = visibleCount == 0;
+        btnAddCondition.IsEnabled = visibleCount < _conditionBlocks.Count;
+>>>>>>> 21d85c4c (V2pn: v2rayN 8.0.6 (2951b216)):v2rayN/v2rayN.Desktop/Views/RoutingRuleDetailsWindow.axaml.cs
     }
 
     private static bool IsPlainAction(string? tag) => ActionTags.Contains(tag ?? string.Empty, StringComparer.Ordinal);
@@ -93,17 +204,17 @@ public partial class RuleEditorView : ReactiveUserControl<RoutingRuleDetailsView
 
     private void ClbProtocol_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (ViewModel != null)
+        if (ViewModel is { } viewModel)
         {
-            ViewModel.ProtocolItems = clbProtocol.SelectedItems.Cast<string>().ToList();
+            viewModel.ProtocolItems = clbProtocol.SelectedItems.Cast<string>().ToList();
         }
     }
 
     private void ClbInboundTag_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (ViewModel != null)
+        if (ViewModel is { } viewModel)
         {
-            ViewModel.InboundTagItems = clbInboundTag.SelectedItems.Cast<string>().ToList();
+            viewModel.InboundTagItems = clbInboundTag.SelectedItems.Cast<string>().ToList();
         }
     }
 

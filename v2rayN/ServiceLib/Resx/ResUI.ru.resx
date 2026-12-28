@@ -1026,8 +1026,14 @@
   <data name="TbSettingsMux4RayConcurrency" xml:space="preserve">
     <value>Лимит дочерних соединений Mux для Xray</value>
   </data>
+  <data name="TbSettingsMux4RayMaxReuseTimes" xml:space="preserve">
+    <value>Лимит повторных использований соединения Mux для Xray</value>
+  </data>
   <data name="TbSettingsMux4RayXudpConcurrency" xml:space="preserve">
     <value>Лимит дочерних XUDP-соединений Mux для Xray</value>
+  </data>
+  <data name="TbSettingsMux4RayXudpMaxReuseTimes" xml:space="preserve">
+    <value>Лимит повторных использований XUDP-соединения Mux для Xray</value>
   </data>
   <data name="TbSettingsMux4RayXudpProxyUDP443" xml:space="preserve">
     <value>Обработка UDP443 (QUIC) в Mux для Xray</value>
@@ -1077,9 +1083,6 @@
   <data name="TbSettingsTunStrictRoute" xml:space="preserve">
     <value>Строгая маршрутизация</value>
   </data>
-  <data name="TbSettingsTunStack" xml:space="preserve">
-    <value>Сетевой стек</value>
-  </data>
   <data name="TbSettingsTunDnsMode" xml:space="preserve">
     <value>Режим DNS</value>
   </data>
@@ -1105,7 +1108,7 @@
     <value>Пароль obfs</value>
   </data>
   <data name="TbRuleMatchingTips" xml:space="preserve">
-    <value>(Домен или IP или имя процесса) и порт, и протокол, и InboundTag =&gt; OutboundTag</value>
+    <value>Домен + IP + имя процесса + порт + протокол + входящий тег =&gt; исходящий тег</value>
   </data>
   <data name="TbAutoScrollToEnd" xml:space="preserve">
     <value>Автоматическая прокрутка в конец</value>
@@ -1821,6 +1824,9 @@
   <data name="MsgInsecureConfiguration" xml:space="preserve">
     <value>Обнаружена небезопасная конфигурация: AllowInsecure включён, но сертификат не предоставлен. Это может привести к атаке «человек посередине» (MITM)</value>
   </data>
+  <data name="MsgInsecureXrayNode" xml:space="preserve">
+    <value>Обнаружена небезопасная конфигурация: подключение VLESS к публичному адресу не использует TLS, REALITY или шифрование</value>
+  </data>
   <data name="TbHy2RealmUrl" xml:space="preserve">
     <value>Realm URL</value>
   </data>
@@ -2037,6 +2043,7 @@
   <data name="TransportPathTip6" xml:space="preserve">
     <value>Удаленная папка XDRIVE</value>
   </data>
+<<<<<<< HEAD
   <data name="MsgCheckUpdateViaLatest" xml:space="preserve">
     <value>Проверяю обновления {0} по ссылке на последний выпуск...</value>
   </data>
@@ -2053,3 +2060,141 @@
     <value>Теги git-репозитория {0} недоступны</value>
   </data>
 </root>
+=======
+  <data name="TbSpeedtestSettings" xml:space="preserve">
+    <value>Настройки тестирования скорости</value>
+  </data>
+  <data name="MsgCheckUpdateViaLatest" xml:space="preserve">
+    <value>Проверка обновлений {0} через перенаправление на последний релиз...</value>
+  </data>
+  <data name="MsgCheckUpdateViaApi" xml:space="preserve">
+    <value>Проверка обновлений {0} через API GitHub...</value>
+  </data>
+  <data name="MsgCheckUpdateViaApiFailed" xml:space="preserve">
+    <value>API GitHub для {0} недоступен</value>
+  </data>
+  <data name="MsgCheckUpdateViaGitRefs" xml:space="preserve">
+    <value>Проверка обновлений {0} по ссылкам Git...</value>
+  </data>
+  <data name="MsgCheckUpdateViaGitRefsFailed" xml:space="preserve">
+    <value>Ссылки Git для {0} недоступны</value>
+  </data>
+  <data name="TbFinalOutboundTag" xml:space="preserve">
+    <value>Финальный outbound</value>
+  </data>
+  <data name="RoutingRuleCatchAllNotAllowed" xml:space="preserve">
+    <value>Правило для всего трафика (без ограничений) запрещено. Вместо этого задайте «Финальный outbound»</value>
+  </data>
+  <data name="RoutingRuleCatchAllMigrated" xml:space="preserve">
+    <value>Правило для всего трафика автоматически преобразовано в «Финальный outbound»</value>
+  </data>
+  <data name="MsgFinalOutboundNodeNotFound" xml:space="preserve">
+    <value>Узел финального outbound {0} не найден. Используется только прокси-узел</value>
+  </data>
+  <data name="MsgFinalOutboundNodeWarning" xml:space="preserve">
+    <value>Узел финального outbound {0}, предупреждение: {1}</value>
+  </data>
+  <data name="MsgFinalOutboundNodeError" xml:space="preserve">
+    <value>Узел финального outbound {0}, ошибка: {1}. Используется только прокси-узел</value>
+  </data>
+  <data name="LvSubscriptionWorkflow" xml:space="preserve">
+    <value>Сценарий обновления подписок</value>
+  </data>
+  <data name="LvSubscriptionWorkflowUpdateWithProxy" xml:space="preserve">
+    <value>Обновлять через прокси</value>
+  </data>
+  <data name="LvSubscriptionWorkflowAutoTest" xml:space="preserve">
+    <value>Тестировать реальную задержку после обновления</value>
+  </data>
+  <data name="LvSubscriptionWorkflowAutoRemoveInvalid" xml:space="preserve">
+    <value>Удалять недействительные по результатам теста</value>
+  </data>
+  <data name="LvSubscriptionWorkflowAutoSort" xml:space="preserve">
+    <value>Сортировать по задержке</value>
+  </data>
+  <data name="LvSubscriptionWorkflowRun" xml:space="preserve">
+    <value>Запустить сценарий</value>
+  </data>
+  <data name="LvSubscriptionWorkflowRunTips" xml:space="preserve">
+    <value>Сценарий выполняется в фоновом режиме. Пожалуйста, подождите</value>
+  </data>
+  <data name="LvSubscriptionWorkflowCompleted" xml:space="preserve">
+    <value>Сценарий завершён</value>
+  </data>
+  <data name="LvSubscriptionWorkflowSelectNone" xml:space="preserve">
+    <value>Выберите подписку</value>
+  </data>
+  <data name="LvSubscriptionWorkflowNoSubscriptions" xml:space="preserve">
+    <value>Нет включённых подписок</value>
+  </data>
+  <data name="menuRemoveInsecureServer" xml:space="preserve">
+    <value>Удалить небезопасные конфигурации</value>
+  </data>
+  <data name="MsgRemoveInsecureServerResult" xml:space="preserve">
+    <value>Удалено небезопасных конфигураций: {0}</value>
+  </data>
+  <data name="TbRuleConditionHeader" xml:space="preserve">
+    <value>Условия совпадения (AND)</value>
+  </data>
+  <data name="TbRuleFieldDomain" xml:space="preserve">
+    <value>Домен</value>
+  </data>
+  <data name="TbRuleFieldIp" xml:space="preserve">
+    <value>IP</value>
+  </data>
+  <data name="TbRuleFieldPort" xml:space="preserve">
+    <value>Порт</value>
+  </data>
+  <data name="TbRuleFieldNetwork" xml:space="preserve">
+    <value>Сеть</value>
+  </data>
+  <data name="TbRuleFieldProtocol" xml:space="preserve">
+    <value>Протокол</value>
+  </data>
+  <data name="TbRuleFieldInboundTag" xml:space="preserve">
+    <value>Входящий тег</value>
+  </data>
+  <data name="TbRuleFieldProcess" xml:space="preserve">
+    <value>Процесс</value>
+  </data>
+  <data name="TbRuleFieldOutboundTag" xml:space="preserve">
+    <value>Исходящий тег</value>
+  </data>
+  <data name="TbRuleFieldAll" xml:space="preserve">
+    <value>Все</value>
+  </data>
+  <data name="TbSettingsMux4Sbox" xml:space="preserve">
+    <value>Настройки Mux для sing-box</value>
+  </data>
+  <data name="TbSettingsMux4SboxMaxConnections" xml:space="preserve">
+    <value>Максимальное число соединений</value>
+  </data>
+  <data name="TbSettingsMux4SboxMinStreams" xml:space="preserve">
+    <value>Минимальное число потоков</value>
+  </data>
+  <data name="TbSettingsMux4SboxMaxStreams" xml:space="preserve">
+    <value>Максимальное число потоков</value>
+  </data>
+  <data name="TbSettingsMux4SboxPadding" xml:space="preserve">
+    <value>Заполнение (padding)</value>
+  </data>
+  <data name="MsgMuxNotSupport4Ray" xml:space="preserve">
+    <value>{0} не поддерживает Mux в Xray, будут использоваться обычные соединения</value>
+  </data>
+  <data name="MsgMuxNotSupport4Sbox" xml:space="preserve">
+    <value>{0} не поддерживает Mux в sing-box, будут использоваться обычные соединения</value>
+  </data>
+  <data name="MsgMuxMaxStreamsIgnored" xml:space="preserve">
+    <value>Mux использует режим максимального числа соединений, максимальное число потоков ({0}) будет проигнорировано</value>
+  </data>
+  <data name="MsgMuxMinStreamsRequiresMaxConnections" xml:space="preserve">
+    <value>Минимальное число потоков Mux ({0}) будет проигнорировано: для него требуется максимальное число соединений больше 0</value>
+  </data>
+  <data name="MsgMuxMinStreamsIgnored" xml:space="preserve">
+    <value>Mux использует режим максимального числа потоков, минимальное число потоков ({0}) будет проигнорировано</value>
+  </data>
+  <data name="TbBridge" xml:space="preserve">
+    <value>Bridge</value>
+  </data>
+</root>
+>>>>>>> 21d85c4c (V2pn: v2rayN 8.0.6 (2951b216))

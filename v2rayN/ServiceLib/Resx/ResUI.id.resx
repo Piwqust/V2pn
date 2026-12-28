@@ -1056,9 +1056,6 @@
   <data name="TbSettingsTunStrictRoute" xml:space="preserve">
     <value>Strict Route</value>
   </data>
-  <data name="TbSettingsTunStack" xml:space="preserve">
-    <value>Stack</value>
-  </data>
   <data name="TbSettingsTunDnsMode" xml:space="preserve">
     <value>Mode DNS</value>
   </data>
@@ -1082,9 +1079,6 @@
   </data>
   <data name="TbPath7" xml:space="preserve">
     <value>Kata sandi obfs</value>
-  </data>
-  <data name="TbRuleMatchingTips" xml:space="preserve">
-    <value>(Domain atau IP atau Nama Proses) dan Port dan Protokol dan Tag Inbound =&gt; Tag Outbound</value>
   </data>
   <data name="TbAutoScrollToEnd" xml:space="preserve">
     <value>Gulir otomatis ke akhir</value>

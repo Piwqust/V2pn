@@ -117,6 +117,7 @@ public static class ConfigTextHandler
             config.GuiItem.RootCertProvider = Global.RootCertProviders.First();
         }
         config.MsgUIItem ??= new();
+        config.SubscriptionWorkflowItem ??= new();
 
         config.UiItem ??= new();
         config.UiItem.MainColumnItem ??= [];
@@ -143,8 +144,6 @@ public static class ConfigTextHandler
             // system); the others stay one click away in Appearance.
             config.UiItem.CurrentLanguage = "en";
         }
-
-        config.ConstItem ??= new ConstItem();
 
         config.SimpleDNSItem ??= ConfigDbHandler.InitBuiltinSimpleDNS();
         config.SimpleDNSItem.BlockAAAAQuery ??= false;
@@ -176,18 +175,15 @@ public static class ConfigTextHandler
             config.SpeedTestItem.UdpTestTarget = Global.UdpTestTargets.First();
         }
 
-        config.Mux4RayItem ??= new()
-        {
-            Concurrency = 8,
-            XudpConcurrency = 16,
-            XudpProxyUDP443 = "reject"
-        };
+        config.Mux4RayUIItem ??= new();
+        config.Mux4RayUIItem.MaxInnerConns ??= 8;
+        config.Mux4RayUIItem.XudpMaxInnerConns ??= 8;
 
-        config.Mux4SboxItem ??= new()
+        config.Mux4SboxUIItem ??= new();
+        if (config.Mux4SboxUIItem.MaxConnections is not > 0)
         {
-            Protocol = Global.SingboxMuxs.First(),
-            MaxConnections = 8
-        };
+            config.Mux4SboxUIItem.MaxStreams ??= 8;
+        }
 
         config.HysteriaItem ??= new()
         {
@@ -411,4 +407,36 @@ public static class ConfigTextHandler
     }
 
     #endregion DefaultServer
+
+    #region Migrate
+
+    public static async Task MigrateConfigText()
+    {
+        if (Config?.ConstItem != null)
+        {
+            Config.GuiItem ??= new GUIItem();
+            Config.RoutingBasicItem ??= new RoutingBasicItem();
+
+            Config.GuiItem.SubConvertUrl ??= Config.ConstItem.SubConvertUrl;
+
+            Config.RoutingBasicItem.GeoSourceUrl ??= Config.ConstItem.GeoSourceUrl;
+            Config.RoutingBasicItem.SrsSourceUrl ??= Config.ConstItem.SrsSourceUrl;
+            Config.RoutingBasicItem.RouteRulesTemplateSourceUrl ??= Config.ConstItem.RouteRulesTemplateSourceUrl;
+
+            Config?.ConstItem = null;
+
+            await SaveConfig();
+        }
+
+        if ((Config?.GuiItem?.AutoUpdateInterval ?? 0) != 0)
+        {
+            Config?.RoutingBasicItem?.AutoUpdateInterval = Config.GuiItem.AutoUpdateInterval;
+
+            Config.GuiItem.AutoUpdateInterval = 0;
+
+            await SaveConfig();
+        }
+    }
+
+    #endregion Migrate
 }

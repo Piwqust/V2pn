@@ -67,6 +67,7 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
             ApplyV2pnDirectFragment();
 
             var finalRule = BuildFinalRule();
+<<<<<<< HEAD
             if (context.AvailabilityProbe is { } probe)
             {
                 _coreConfig.inbounds.Add(new()
@@ -90,6 +91,10 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                 });
             }
             if (!string.IsNullOrEmpty(finalRule?.balancerTag))
+=======
+            if (!string.IsNullOrEmpty(finalRule?.balancerTag)
+                || finalRule?.outboundTag != Global.ProxyTag)
+>>>>>>> 21d85c4c (V2pn: v2rayN 8.0.6 (2951b216))
             {
                 _coreConfig.routing.rules.Add(finalRule);
             }
@@ -145,6 +150,10 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                     continue;
                 }
                 if (!it.ConfigType.IsComplexType() && it.Port <= 0)
+                {
+                    continue;
+                }
+                if (InsecureNodeChecker.IsInsecure(it.Profile, context.RunCoreType))
                 {
                     continue;
                 }
@@ -215,7 +224,6 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                 {
                     inboundTag = [inbound.tag],
                     outboundTag = tag,
-                    type = "field"
                 };
                 if (isBalancer)
                 {
@@ -237,7 +245,8 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
             ApplyOutboundSendThrough();
             //ret.Msg =string.Format(ResUI.SuccessfulConfiguration"), node.getSummary());
             ret.Success = true;
-            ret.Data = ApplyCustomOutboundReplace();
+            var coreConfigObject = ApplyCompatPatch();
+            ret.Data = ApplyCustomOutboundReplace(coreConfigObject);
             return ret;
         }
         catch (Exception ex)
@@ -299,7 +308,7 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                 },
             });
 
-            _coreConfig.routing.rules.Add(BuildFinalRule());
+            _coreConfig.routing.rules.Add(BuildFinalRule(false));
 
             if (_config.CoreBasicItem.EnableFragment)
             {
@@ -314,7 +323,8 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
 
             ret.Msg = string.Format(ResUI.SuccessfulConfiguration, "");
             ret.Success = true;
-            ret.Data = ApplyCustomOutboundReplace();
+            var coreConfigObject = ApplyCompatPatch();
+            ret.Data = ApplyCustomOutboundReplace(coreConfigObject);
             return ret;
         }
         catch (Exception ex)
@@ -326,4 +336,19 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
     }
 
     #endregion public gen function
+
+    private string ApplyFinalConfigModifiers()
+    {
+        ApplyOutboundBindInterface();
+        ApplyOutboundSendThrough();
+
+        var coreConfigObject = ApplyCompatPatch();
+
+        coreConfigObject = ApplyCustomOutboundReplace(coreConfigObject);
+
+        coreConfigObject = ApplyFullConfigTemplate(coreConfigObject);
+
+        return JsonUtils.Serialize(coreConfigObject);
+    }
+
 }

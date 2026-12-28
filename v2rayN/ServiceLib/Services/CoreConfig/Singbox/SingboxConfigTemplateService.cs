@@ -2,8 +2,9 @@ namespace ServiceLib.Services.CoreConfig;
 
 public partial class CoreConfigSingboxService
 {
-    private string ApplyFinalConfigModifiers()
+    private JsonObject ApplyCustomOutboundReplace(JsonObject coreConfigObject)
     {
+<<<<<<< HEAD
         ApplyOutboundBindInterface();
         ApplyOutboundSendThrough();
 
@@ -21,19 +22,22 @@ public partial class CoreConfigSingboxService
         }
         var coreConfigNode = JsonNode.Parse(coreConfigContent) as JsonObject;
         var coreConfigOutboundsNode = coreConfigNode?["outbounds"] as JsonArray ?? [];
+=======
+        var coreConfigOutboundsNode = coreConfigObject["outbounds"] as JsonArray ?? [];
+>>>>>>> 21d85c4c (V2pn: v2rayN 8.0.6 (2951b216))
         ReplaceCustomOutbounds(_coreConfig.outbounds, coreConfigOutboundsNode);
-        coreConfigNode!["outbounds"] = coreConfigOutboundsNode;
-        var coreConfigEndpointsNode = coreConfigNode?["endpoints"] as JsonArray ?? [];
+        coreConfigObject!["outbounds"] = coreConfigOutboundsNode;
+        var coreConfigEndpointsNode = coreConfigObject["endpoints"] as JsonArray ?? [];
         ReplaceCustomOutbounds(_coreConfig.endpoints, coreConfigEndpointsNode);
         if (coreConfigEndpointsNode.Count > 0)
         {
-            coreConfigNode!["endpoints"] = coreConfigEndpointsNode;
+            coreConfigObject["endpoints"] = coreConfigEndpointsNode;
         }
         else
         {
-            coreConfigNode?.Remove("endpoints");
+            coreConfigObject.Remove("endpoints");
         }
-        return JsonUtils.Serialize(coreConfigNode);
+        return coreConfigObject;
 
         void ReplaceCustomOutbounds(IReadOnlyList<BaseServer4Sbox>? source, JsonArray jsonArrayOutbounds)
         {
@@ -118,30 +122,28 @@ public partial class CoreConfigSingboxService
         }
     }
 
-    private string ApplyFullConfigTemplate(string coreConfigContent)
+    private JsonObject ApplyFullConfigTemplate(JsonObject coreConfigObject)
     {
         var fullConfigTemplate = context.FullConfigTemplate;
         if (fullConfigTemplate is not { Enabled: true })
         {
-            return coreConfigContent;
+            return coreConfigObject;
         }
 
         var fullConfigTemplateItem = context.IsTunEnabled ? fullConfigTemplate.TunConfig : fullConfigTemplate.Config;
         if (fullConfigTemplateItem.IsNullOrEmpty())
         {
-            return coreConfigContent;
+            return coreConfigObject;
         }
 
-        var fullConfigTemplateNode = JsonNode.Parse(fullConfigTemplateItem);
-        if (fullConfigTemplateNode == null)
+        if (JsonNode.Parse(fullConfigTemplateItem) is not JsonObject fullConfigTemplateObject)
         {
-            return coreConfigContent;
+            return coreConfigObject;
         }
 
         // Process outbounds
-        var customOutboundsNode = fullConfigTemplateNode["outbounds"] as JsonArray ?? [];
-        var coreConfigNode = JsonNode.Parse(coreConfigContent);
-        var coreConfigOutboundsNode = coreConfigNode?["outbounds"] as JsonArray ?? [];
+        var customOutboundsNode = fullConfigTemplateObject["outbounds"] as JsonArray ?? [];
+        var coreConfigOutboundsNode = coreConfigObject["outbounds"] as JsonArray ?? [];
         foreach (var outbound in coreConfigOutboundsNode)
         {
             if (outbound["type"]?.ToString()?.ToLower() is "direct" or "block")
@@ -157,13 +159,13 @@ public partial class CoreConfigSingboxService
             }
             customOutboundsNode.Add(JsonUtils.DeepCopy(outbound));
         }
-        fullConfigTemplateNode["outbounds"] = customOutboundsNode;
+        fullConfigTemplateObject["outbounds"] = customOutboundsNode;
 
         // Process endpoints
-        var coreConfigEndpointsNode = coreConfigNode?["endpoints"] as JsonArray ?? [];
+        var coreConfigEndpointsNode = coreConfigObject["endpoints"] as JsonArray ?? [];
         if (coreConfigEndpointsNode is { Count: > 0 })
         {
-            var customEndpointsNode = fullConfigTemplateNode["endpoints"] as JsonArray ?? [];
+            var customEndpointsNode = fullConfigTemplateObject["endpoints"] as JsonArray ?? [];
             foreach (var endpoint in coreConfigEndpointsNode)
             {
                 if (endpoint["detour"] is null && !fullConfigTemplate.ProxyDetour.IsNullOrEmpty())
@@ -172,10 +174,10 @@ public partial class CoreConfigSingboxService
                 }
                 customEndpointsNode.Add(JsonUtils.DeepCopy(endpoint));
             }
-            fullConfigTemplateNode["endpoints"] = customEndpointsNode;
+            fullConfigTemplateObject["endpoints"] = customEndpointsNode;
         }
 
-        return JsonUtils.Serialize(fullConfigTemplateNode);
+        return fullConfigTemplateObject;
     }
 
     private void ApplyOutboundBindInterface()

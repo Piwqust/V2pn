@@ -1056,9 +1056,6 @@
   <data name="TbSettingsTunStrictRoute" xml:space="preserve">
     <value>Szigorú útválasztás</value>
   </data>
-  <data name="TbSettingsTunStack" xml:space="preserve">
-    <value>Hálózati verem</value>
-  </data>
   <data name="TbSettingsTunDnsMode" xml:space="preserve">
     <value>DNS-mód</value>
   </data>
@@ -1082,9 +1079,6 @@
   </data>
   <data name="TbPath7" xml:space="preserve">
     <value>obfs jelszó</value>
-  </data>
-  <data name="TbRuleMatchingTips" xml:space="preserve">
-    <value>(Tartomány vagy IP vagy folyamatnév) és port és protokoll és bejövő címke =&gt; kimenő címke</value>
   </data>
   <data name="TbAutoScrollToEnd" xml:space="preserve">
     <value>Automatikus görgetés a végére</value>

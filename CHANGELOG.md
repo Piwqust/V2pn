@@ -2,6 +2,12 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## 1.10.7
+
+- Windows checks a separate copy of the active Xray configuration and local routing data before closing V2pn for an update. If the check fails, the current client stays open.
+- A running window alone cannot confirm a successful update. If the new proxy fails its connection checks, V2pn restores the previous app, profile and routing data and checks the connection again.
+- The portable copy tool now preserves custom GeoIP and GeoSite databases when copying settings. A clean extraction still uses the packaged files.
+
 ## 1.10.6
 
 - Speed up large subscriptions, refreshing favorites, processing ping results and matching servers after updates. Ctrl+K builds its results on demand. Searching for an apostrophe, percent sign or underscore now finds the literal character.

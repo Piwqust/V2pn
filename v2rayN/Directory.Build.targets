@@ -73,8 +73,8 @@
     <V2pnNumericVersion>$([System.Text.RegularExpressions.Regex]::Match('$(V2pnVersion)', '^\d+\.\d+\.\d+').Value)</V2pnNumericVersion>
   </PropertyGroup>
 
-  <!-- The app's version; v2pnctl comes with it and reports the same ("v2pnctl version"). -->
-  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'v2rayN.Desktop' Or '$(MSBuildProjectName)' == 'V2pnCtl'">
+  <!-- The standalone Windows updater must identify its own guard version too. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'v2rayN.Desktop' Or '$(MSBuildProjectName)' == 'AmazTool' Or '$(MSBuildProjectName)' == 'V2pnCtl'">
     <Version>$(V2pnVersion)</Version>
     <AssemblyVersion>$(V2pnNumericVersion)</AssemblyVersion>
     <FileVersion>$(V2pnNumericVersion)</FileVersion>

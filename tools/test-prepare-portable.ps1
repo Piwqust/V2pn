@@ -28,7 +28,7 @@ try {
         try {
             $zip = [IO.Compression.ZipArchive]::new($fs,'Create',$true)
             try {
-                $files = @('V2pn.exe','bin/xray/xray.exe','bin/sing_box/sing-box.exe','bin/mihomo/mihomo.exe','bin/xray/wintun.dll')
+                $files = @('V2pn.exe','bin/xray/xray.exe','bin/sing_box/sing-box.exe','bin/mihomo/mihomo.exe','bin/xray/wintun.dll','bin/geosite.dat','bin/geoip.dat')
                 if ($Extra) { $files += $Extra }
                 foreach ($name in $files) {
                     $stream = $zip.CreateEntry('V2pn/' + $name).Open()
@@ -56,7 +56,12 @@ try {
     $basic = '{"UiItem":{},"Inbound":[{"AllowLANConn":true,"LocalPort":10808}]}'
     [IO.File]::WriteAllText($settings,$basic)
     $arguments = @{ SourceFolder=$source; DestinationRoot=$output }
-    foreach ($v in '1.10.0','1.10.1','1.10.2','1.10.3','1.10.4','1.10.5','1.10.6') {
+    [void][IO.Directory]::CreateDirectory((Join-Path $source 'bin'))
+    foreach ($asset in 'geosite.dat','geoip.dat') {
+        [IO.File]::WriteAllText((Join-Path $source "bin/$asset"), "custom $asset")
+    }
+    $expectedCopies = 0
+    foreach ($v in '1.10.0','1.10.1','1.10.2','1.10.3','1.10.4','1.10.5','1.10.6','1.10.7') {
         New-FixtureArchive $v
         $separate = & $fixture -Version $v -Clean -DestinationRoot $output
         if (![IO.File]::Exists((Join-Path $separate 'V2pn.exe')) -or [IO.Directory]::Exists((Join-Path $separate 'guiConfigs'))) {
@@ -66,19 +71,27 @@ try {
         if ($copy -eq $source -or $copy -eq $separate -or [IO.File]::ReadAllText((Join-Path $copy 'guiConfigs/guiNConfig.json')) -cne $basic) {
             throw 'Settings mismatch.'
         }
+        $expectedCopies += 2
+        foreach ($asset in 'geosite.dat','geoip.dat') {
+            if ([IO.File]::ReadAllText((Join-Path $copy "bin/$asset")) -ne "custom $asset" -or
+                [IO.File]::ReadAllText((Join-Path $separate "bin/$asset")) -eq "custom $asset") {
+                throw 'Routing data mismatch.'
+            }
+        }
         if ([IO.File]::ReadAllText($settings) -cne $basic) { throw 'Source changed.' }
     }
     $env:V2PN_FIXTURE_RUNNING = 'yes'
-    Assert-Rejected { & $fixture -Version 1.10.6 @arguments } 'V2pn работает'
+    Assert-Rejected { & $fixture -Version 1.10.7 @arguments } 'V2pn работает'
     $env:V2PN_FIXTURE_RUNNING = 'no'
     $busy = [IO.File]::Open($db,'Open','Read','None')
-    try { Assert-Rejected { & $fixture -Version 1.10.6 @arguments } 'файлы свободны' }
+    try { Assert-Rejected { & $fixture -Version 1.10.7 @arguments } 'файлы свободны' }
     finally { $busy.Dispose() }
-    foreach ($v in '1.10.2','1.10.3','1.10.4','1.10.5','1.10.6') {
+    foreach ($v in '1.10.2','1.10.3','1.10.4','1.10.5','1.10.6','1.10.7') {
         New-FixtureArchive $v
         $limited = $basic.Replace('{}','{"V2pnTrustedLan":"demo-network"}')
         [IO.File]::WriteAllText($settings,$limited)
         $trusted = & $fixture -Version $v @arguments
+        $expectedCopies++
         if ([IO.File]::ReadAllText((Join-Path $trusted 'guiConfigs/guiNConfig.json')) -cne $limited) {
             throw 'Lost trusted LAN configuration.'
         }
@@ -101,8 +114,8 @@ try {
         Assert-Rejected { & $fixture -Version 1.10.2 @arguments } 'Недопустимый'
     }
     Assert-Rejected { & $fixture -Version 1.10.2 -Clean -DestinationRoot $source } 'внутри существующего'
-    if (([IO.Directory]::GetDirectories($output)).Length -ne 19) { throw 'Partial output left behind.' }
-    Write-Output 'PASS: 19 isolated extractions, 14 rejected cases. No application was run.'
+    if (([IO.Directory]::GetDirectories($output)).Length -ne $expectedCopies) { throw 'Partial output left behind.' }
+    Write-Output "PASS: $expectedCopies isolated extractions, 14 rejected cases. No application was run."
 } finally {
     $env:V2PN_FIXTURE_RUNNING = $previous
     $resolved = (Resolve-Path -LiteralPath $root).ProviderPath

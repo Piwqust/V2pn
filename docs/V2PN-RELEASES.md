@@ -67,15 +67,19 @@ The `<package>.sha256` files in a release are for people (`sha256sum -c`). The a
 
 ### Installing and rolling back
 
-AmazTool installs the package (`v2rayN/AmazTool/Installer.cs`, `InstallFlow.cs`):
+AmazTool checks the signed manifest and unpacks the verified package into `.v2pn-update/stage`. On Windows, the app and updater from 1.10.7 use the following sequence.
 
-1. Waits for V2pn to close.
-2. Unpacks the package into a temporary folder next to the app (`.v2pn-update/stage`) and checks it. The installed app is not touched yet.
-3. Moves the files into place; every old file goes to `.v2pn-update/backup`. If a file cannot be replaced, everything moved so far goes back.
-4. Starts V2pn and watches it for 12 seconds. If the new version exits with an error in that time, it puts the old files back and starts the old version.
-5. On a rollback it writes `guiTemps/V2pnUpdate/failed.txt` with the version number. V2pn does not install that version on its own again and shows the reason in the Updates window; "Try again" lifts the block.
+1. The serving client sends the expected connection state over a private pipe. The updater checks an isolated copy of the active Xray configuration with `xray run -test` and the executable and routing data that the installation will use. Existing files in `bin/` take precedence. The standard GeoSite file can lack `geosite:ru-blocked`. The check never launches a second VPN or writes its output to the update log.
+2. Check that the real proxy serves the configured test URL, that the app owns the listener, and that the Windows proxy and LAN binding match. A failed check, a changed profile, a protection lease or a cancelled handoff leaves the serving client running. Active TUN, PAC, separate or trusted LAN ports, multi-core configurations and other unsupported setups are deferred. A disconnected client stays disconnected and skips the network check.
+3. After normal exit, save `guiConfigs/`, `binConfigs/` and both routing databases under `.v2pn-update/settings`. This includes the closed SQLite database and any sidecars. Keep the profile and executable backups until the trial completes. Treat this folder as confidential.
+4. For a previously connected client require the same selected server and two consecutive successful checks through the new child proxy. Allow 22 seconds for startup and recovery. An open window, a foreign proxy, a redirect or a captive portal on a 204 endpoint cannot pass the check. For offline updates check startup for 12 seconds and verify the saved state.
+5. On failure, stop only the trial instance, restore the previous files and settings, mark the failed version in `guiTemps/V2pnUpdate/failed.txt` and restart the old client. Check its connection again. The failed version is held until an explicit retry. If file recovery cannot finish safely, retain the recovery marker and backups. Read `guiTemps/V2pnUpdate/update.log` locally. External outages and power loss can still interrupt service.
 
-`guiConfigs/` (settings, servers, subscriptions) is not touched. Files in `bin/` (the cores) that already exist are not overwritten. On macOS the whole `V2pn.app` is replaced, and the data lives in `~/Library/Application Support/V2pn`. The install writes its progress to `guiTemps/V2pnUpdate/update.log`.
+#### First protected upgrade from 1.10.6 on Windows
+
+The old embedded updater cannot perform this handshake. Use the separately built 1.10.7 or newer AmazTool from a trusted build, outside the installed directory, with the same Windows account and privilege level as the running client. Use an approved maintenance window. The signed pending package and its matching `.json` and `.json.sig` files must already be in the installed client's `guiTemps/V2pnUpdate` directory. Run `AmazTool.exe guard-running <V2pn-PID> <absolute-path-to-V2pn-X.Y.Z.zip>`. The bridge checks the signature, version, path, live Xray owner, copied profile and baseline before it invites a normal Quit. Exit V2pn only after that message, within 60 seconds. Otherwise the attempt expires. Wait for the updater to relaunch the client. Never overlay a full ZIP, run a second client on the same port or bypass verification for a locally built archive.
+
+On macOS the whole bundle is replaced and the data lives in `~/Library/Application Support/V2pn`. The Mac updater retains its previous process-start check.
 
 ### The Mac's updater
 

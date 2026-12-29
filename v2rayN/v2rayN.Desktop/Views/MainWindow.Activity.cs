@@ -35,7 +35,11 @@ public partial class MainWindow
     private bool _wasProtected;
     private void StartActivity()
     {
-        if (V2pnBackups.LastRestoreSucceeded is bool success)
+        if (V2pnBackups.RecoveredDamagedSettings)
+            Dispatcher.UIThread.Post(() => ShowToast(ToastKind.Warning, Txt(
+                "Настройки восстановлены из копии. Проверьте LAN и маршрут. Управление из командной строки выключено.",
+                "Settings recovered. Review LAN and routing. Command-line control is off.")));
+        else if (V2pnBackups.LastRestoreSucceeded is bool success)
             Dispatcher.UIThread.Post(() => ShowToast(success ? ToastKind.Success : ToastKind.Warning,
                 success ? Txt("Настройки восстановлены. Предыдущая копия доступна в разделе «Откат».","Settings restored. Previous settings are available under Restore.")
                         : Txt("Откат не выполнен. Сохранены текущие настройки.","Restore failed. Current settings were kept.")));

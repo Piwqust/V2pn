@@ -18,7 +18,7 @@ internal static class EditorNumbers
 
 public partial class SubEditViewModel : MyReactiveObject, ICloseable
 {
-    private readonly Func<SubItem, Task<int>> _save;
+    private readonly Func<SubItem, SubscriptionChoices?, Task<int>> _save;
 
     public event EventHandler? RequestClose;
 
@@ -116,11 +116,11 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
     public ReactiveCommand<RxVoid, RxVoid> SelectNextProfileCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> SaveCmd { get; }
 
-    public SubEditViewModel(SubItem subItem) : this(subItem, ConfigDbHandler.AddSubItem)
+    public SubEditViewModel(SubItem subItem) : this(subItem, SubInfoManager.Instance.SaveEditAsync)
     {
     }
 
-    internal SubEditViewModel(SubItem subItem, Func<SubItem, Task<int>> save)
+    internal SubEditViewModel(SubItem subItem, Func<SubItem, SubscriptionChoices?, Task<int>> save)
     {
         _config = ConfigTextHandler.Config;
         _save = save;
@@ -159,8 +159,8 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
     }
 
     // Both desktop forms need the outcome before they can close or move to the next subscription.
-    // Applying a provider's connection or routing settings may reload the core, so it must follow a successful write.
-    public async Task<bool> TrySaveAsync(Func<Task>? applyProviderChoices = null)
+    // Both rows are committed together before the UI can leave this draft or schedule a reload.
+    public async Task<bool> TrySaveAsync(SubscriptionChoices? choices = null)
     {
         var remarks = SelectedSource.Remarks;
         if (remarks.IsNullOrEmpty())
@@ -218,15 +218,15 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
         SelectedSource.PrevProfile = PrevProfile;
         SelectedSource.NextProfile = NextProfile;
 
-        if (await _save(SelectedSource) != 0)
+        var draft = JsonUtils.DeepCopy(SelectedSource);
+        if (await _save(draft, choices) != 0)
         {
             NoticeManager.Instance.Enqueue(ResUI.OperationFailed);
             return false;
         }
-        if (applyProviderChoices != null)
-        {
-            await applyProviderChoices();
-        }
+        SelectedSource.Id = draft.Id;
+        SelectedSource.UpdateTime = draft.UpdateTime;
+        SelectedSource.Sort = draft.Sort;
         NoticeManager.Instance.Enqueue(ResUI.OperationSuccess);
         return true;
     }

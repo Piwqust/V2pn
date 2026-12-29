@@ -2,6 +2,12 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## 1.10.4
+
+- Save subscription and provider options together. Errors leave the form open and keep the previous values. Late background responses no longer overwrite newer edits.
+- Remember early core exits, ignore stale restart requests and distinguish a timeout, DNS failure and TLS error without exposing server details. Avoid retrying a failed fallback request twice.
+- If Windows cannot load damaged settings, review the date and LAN access of the last usable copy before restoring it. Keep the damaged file for inspection and leave remote control disabled after emergency recovery. The portable picker also supports 1.10.4.
+
 ## 1.10.3
 
 - Select a day in connection history to review its checks, traffic and automatic server changes. Jump to the latest failed check. The median now uses both middle samples. Ctrl+K accepts arrow keys and can carry a query into Settings.

@@ -16,7 +16,7 @@ public class SubEditViewModelTests
     {
         var original = new SubItem { Id = "subscription", Remarks = "original", PreSocksPort = 10808, AutoUpdateInterval = 30 };
         SubItem? written = null;
-        var vm = new SubEditViewModel(original, item =>
+        var vm = new SubEditViewModel(original, (item, _) =>
         {
             written = item;
             return Task.FromResult(0);
@@ -53,8 +53,8 @@ public class SubEditViewModelTests
             new() { Remarks = string.Empty },
         })
         {
-            var vm = new SubEditViewModel(item, _ => throw new InvalidOperationException("Unexpected database write"));
-            var saved = await vm.TrySaveAsync(() => throw new InvalidOperationException("Unexpected provider change"));
+            var vm = new SubEditViewModel(item, (_, _) => throw new InvalidOperationException("Unexpected database write"));
+            var saved = await vm.TrySaveAsync(new(ProviderRules: true));
             await saved.Should().BeEqualTo(false);
         }
     }
@@ -62,29 +62,36 @@ public class SubEditViewModelTests
     [Test]
     public async Task FailedWriteCannotApplyProviderChoices()
     {
-        var vm = new SubEditViewModel(new SubItem { Remarks = "Test" }, _ => Task.FromResult(-1));
-        var saved = await vm.TrySaveAsync(() => throw new InvalidOperationException("Unexpected provider change"));
+        var vm = new SubEditViewModel(new SubItem { Remarks = "Test" }, (draft, _) =>
+        {
+            draft.Id = "not-committed";
+            return Task.FromResult(-1);
+        });
+        var saved = await vm.TrySaveAsync(new(ProviderRules: true));
         await saved.Should().BeEqualTo(false);
+        await string.IsNullOrEmpty(vm.SelectedSource.Id).Should().BeTrue();
     }
 
     [Test]
-    public async Task NavigationWaitsForWriteThenProviderChoices()
+    public async Task NavigationWaitsForTheWholeSubscriptionCommit()
     {
-        var order = new List<string>();
-        var vm = new SubEditViewModel(new SubItem { Remarks = "Test" }, _ =>
+        var applied = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        SubscriptionChoices? choices = null;
+        var writes = 0;
+        var vm = new SubEditViewModel(new SubItem { Remarks = "Test" }, (draft, selection) =>
         {
-            order.Add("write");
-            return Task.FromResult(0);
-        });
-        var applied = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var save = vm.TrySaveAsync(() =>
-        {
-            order.Add("apply");
+            writes++;
+            choices = selection;
+            draft.Id = "new";
             return applied.Task;
         });
+        var save = vm.TrySaveAsync(new(ProviderRules: true));
         await save.IsCompleted.Should().BeEqualTo(false);
-        applied.SetResult(true);
+        await string.IsNullOrEmpty(vm.SelectedSource.Id).Should().BeTrue();
+        applied.SetResult(0);
         await (await save).Should().BeEqualTo(true);
-        await string.Join(",", order).Should().BeEqualTo("write,apply");
+        await writes.Should().BeEqualTo(1);
+        await (choices?.ProviderRules == true).Should().BeTrue();
+        await vm.SelectedSource.Id.Should().BeEqualTo("new");
     }
 }

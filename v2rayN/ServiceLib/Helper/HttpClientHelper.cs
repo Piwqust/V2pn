@@ -129,7 +129,7 @@ public class HttpClientHelper
         return new DualHandlerFallbackHandler(primaryHandler, fallbackHandler);
     }
 
-    private class DualHandlerFallbackHandler(
+    internal sealed class DualHandlerFallbackHandler(
         HttpMessageHandler primaryHandler,
         HttpMessageHandler fallbackHandler)
         : DelegatingHandler(primaryHandler)
@@ -145,20 +145,21 @@ public class HttpClientHelper
             {
                 var response = await base.SendAsync(request, cancellationToken);
 
-                if (IsRetriableStatusCode(response.StatusCode))
+                if (!IsRetriableStatusCode(response.StatusCode))
                 {
-                    response.Dispose();
-                    ResetRequestContent(request, contentBytes);
-                    return await _fallbackInvoker.SendAsync(request, cancellationToken);
+                    return response;
                 }
-
-                return response;
+                response.Dispose();
             }
             catch (Exception ex) when (IsNetworkOrTimeoutException(ex) && !cancellationToken.IsCancellationRequested)
             {
-                ResetRequestContent(request, contentBytes);
-                return await _fallbackInvoker.SendAsync(request, cancellationToken);
+                // Retry a transport failure just as we retry a gateway failure.
             }
+
+            // Outside the catch filter: a failed fallback after a 502/503/504 must not retry itself.
+            cancellationToken.ThrowIfCancellationRequested();
+            ResetRequestContent(request, contentBytes);
+            return await _fallbackInvoker.SendAsync(request, cancellationToken);
         }
 
         private static async Task<byte[]?> BufferContentAsync(HttpRequestMessage request, CancellationToken cancellationToken)

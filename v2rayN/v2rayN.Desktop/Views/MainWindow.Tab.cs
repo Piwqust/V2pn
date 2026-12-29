@@ -605,7 +605,8 @@ public partial class MainWindow : ITabActions
         }
         if (info is { LastResult: not EV2pnSubUpdateResult.Ok, LastAttemptTime: > 0 })
         {
-            lines.Add($"{L.TabDiagSub}: {info.LastResult}{(info.LastResultDetail.IsNullOrEmpty() ? string.Empty : $", {info.LastResultDetail}")}");
+            var detail = SubscriptionHandler.SafeDetail(info.LastResultDetail);
+            lines.Add($"{L.TabDiagSub}: {info.LastResult}{(detail == null ? string.Empty : $", {detail}")}");
         }
         await AvaUtils.SetClipboardData(this, string.Join(Environment.NewLine, lines));
         ShowToast(ToastKind.Info, L.TabCopiedForSupport);

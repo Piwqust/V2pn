@@ -23,9 +23,8 @@ public partial class MainWindow
         };
         // A partner added, refreshed, unlinked, expired or revoked, or another tab opened: the presets follow.
         V2pnPartners.Instance.Changed += () => Dispatcher.UIThread.Post(() => _ = SyncPartnerRoutesAsync(refresh: true));
-        V2pnPartnerTraffics.Changed += subId => Dispatcher.UIThread.Post(() => OnPartnerTrafficChanged(subId));
-        // V2pn: the provider's rules switched on or off for the subscription of the connected server.
-        V2pnProviderRouting.Changed += subId => Dispatcher.UIThread.Post(() => OnPartnerTrafficChanged(subId));
+        // The editor can change both transport and provider rules in one transaction.
+        SubInfoManager.Instance.ConnectionSettingsChanged += subId => Dispatcher.UIThread.Post(() => OnPartnerTrafficChanged(subId));
     }
 
     /// <summary>Brings the partner presets in line with the partners; reloads the core when the active mode changed under it.</summary>
@@ -167,6 +166,12 @@ public partial class MainWindow
     {
         if (ViewModel?.StatusBarViewModel is { } status && IsConnected(status) && subId == _barSubId)
         {
+            if (V2pnWorkGuard.Active)
+            {
+                V2pnWorkGuard.MarkPending();
+                NoticeManager.Instance.SendMessageAndEnqueue(V2pnWorkGuard.Warning);
+                return;
+            }
             status.ReloadRequested.Publish();
         }
     }

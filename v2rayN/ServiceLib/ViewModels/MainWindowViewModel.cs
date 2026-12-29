@@ -896,9 +896,10 @@ public partial class MainWindowViewModel : MyReactiveObject
             StatusBarViewModel.InvalidateAvailability();
             NoticeManager.Instance.SendMessageEx($"V2pn: the core stopped (exit code {exitCode}); restarting in {delay.Value.TotalSeconds:0} s");
             await Task.Delay(delay.Value);
-            if (StillRecovering())
+            if (StillRecovering() && _reloadGate.TryRequestRecovery(requestsAtExit))
             {
-                await Reload();
+                // The gate already counted this request atomically. Reload() would count it twice.
+                await _reloadGate.RunAsync(ReloadOnceAsync, ex => Logging.SaveLog(nameof(Reload), ex));
             }
         }
         catch (Exception ex)

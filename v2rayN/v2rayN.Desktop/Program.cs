@@ -91,7 +91,7 @@ internal class Program
         StartedInTray = (Args ?? []).Any(t => t == Global.TrayArg);
         StartupLink = V2pnDeepLink.FromArgs(Args);
 
-        if (!AppManager.Instance.InitApp())
+        if (!AppManager.Instance.InitApp(StartedAtSignIn || StartedInTray ? null : V2pnRecoveryPrompt.Confirm))
         {
             return false;
         }

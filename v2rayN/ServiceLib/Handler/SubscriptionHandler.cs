@@ -8,7 +8,12 @@ public class SubscriptionHandler(
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> _updateGates = new();
 
     /// <summary>V2pn: <see cref="SubInfoItem.LastResultDetail"/> of a download that got no answer in time.</summary>
-    public const string SubTimeoutDetail = "timeout";
+    public const string SubTimeoutDetail = V2pnNetworkIssue.Timeout;
+    public const string SubTlsDetail = V2pnNetworkIssue.Tls;
+    public const string SubDnsDetail = V2pnNetworkIssue.Dns;
+
+    // Older versions saved the exception message. Never echo it into a status or a report.
+    public static string? SafeDetail(string? detail) => V2pnNetworkIssue.Safe(detail);
 
     private readonly Config _config = config;
     private readonly bool _blProxy = blProxy;
@@ -48,7 +53,7 @@ public class SubscriptionHandler(
                     continue;
                 }
 
-                using var processor = new SubscriptionHandlerProcessor(this, item, hashCode);
+                using var processor = new SubscriptionHandlerProcessor(this, item);
                 await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgStartGettingSubscriptions}");
 
                 // Get all subscription content (main subscription + additional subscriptions)
@@ -56,25 +61,19 @@ public class SubscriptionHandler(
 
                 // Process download result
                 var imported = await ProcessDownloadResult(item.Id, result, hashCode);
-                var downloadHandle = processor.DownloadService;
                 // V2pn: a verified partner's panel may move the subscription to another of its domains.
                 if (imported)
                 {
-                    await MoveIfAskedAsync(item, downloadHandle.ResponseHeaders, hashCode);
+                    await MoveIfAskedAsync(item, processor.MainHeaders, hashCode);
                 }
                 // V2pn: name, traffic, expiry and the Happ/INCY values from the panel's headers and the body's "#key: value" lines.
-                await SubInfoManager.Instance.ApplyAsync(_config, item, downloadHandle.ResponseHeaders, imported, result);
-                var (outcome, detail) = Classify(imported, result, downloadHandle.ResponseHeaders != null,
-                    downloadHandle.LastStatus, downloadHandle.LastError, downloadHandle.DeviceRefusal);
-                await SubInfoManager.Instance.RecordAttemptAsync(item.Id, outcome, detail);
+                await SubInfoManager.Instance.ApplyAsync(_config, item, processor.MainHeaders, imported, result);
+                var (outcome, detail) = Classify(imported, result, processor.MainHeaders != null,
+                    processor.MainStatus, processor.MainError, processor.MainRefusal);
+                await SubInfoManager.Instance.RecordAttemptAsync(item.Id, outcome, detail, item.Url);
                 if (imported)
                 {
                     successCount++;
-                    // Upstream records the time only for scheduled updates; the UI shows it for every update.
-                    // Always forward: the UI tells a failed update by an unchanged time, and two updates can land
-                    // in the same second.
-                    item.UpdateTime = Math.Max(((DateTimeOffset)DateTime.Now).ToUnixTimeSeconds(), item.UpdateTime + 1);
-                    await ConfigDbHandler.AddSubItem(item);
                 }
 
                 await updateFunc?.Invoke(false, "-------------------------------------------------------");
@@ -82,9 +81,11 @@ public class SubscriptionHandler(
             catch (Exception ex)
             {
                 var hashCode = $"{listed.Remarks}->";
-                Logging.SaveLog("UpdateSubscription", ex);
-                await SubInfoManager.Instance.RecordAttemptAsync(listed.Id, EV2pnSubUpdateResult.Failed, ex.Message);
-                await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgFailedImportSubscription}: {ex.Message}");
+                var detail = V2pnNetworkIssue.Detail(ex);
+                Logging.SaveLog($"V2pn: subscription update failed ({detail ?? ex.GetType().Name})");
+                await SubInfoManager.Instance.RecordAttemptAsync(listed.Id,
+                    detail == null ? EV2pnSubUpdateResult.Failed : EV2pnSubUpdateResult.Unreachable, detail, listed.Url);
+                await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgFailedImportSubscription}");
                 await updateFunc?.Invoke(false, "-------------------------------------------------------");
             }
             finally
@@ -111,9 +112,9 @@ public class SubscriptionHandler(
             {
                 return false;
             }
-            using var processor = new SubscriptionHandlerProcessor(this, item, string.Empty);
+            using var processor = new SubscriptionHandlerProcessor(this, item);
             var body = await processor.DownloadAllSubscriptions();
-            if (processor.DownloadService.ResponseHeaders is not { } headers)
+            if (processor.MainHeaders is not { } headers)
             {
                 return false;
             }
@@ -122,7 +123,7 @@ public class SubscriptionHandler(
         }
         catch (Exception ex)
         {
-            Logging.SaveLog(nameof(PeekAsync), ex);
+            Logging.SaveLog($"V2pn: subscription check failed ({V2pnNetworkIssue.Detail(ex) ?? ex.GetType().Name})");
             return false;
         }
         finally
@@ -149,7 +150,7 @@ public class SubscriptionHandler(
         var target = V2pnSubDefaults.MovedUrl(item.Url, newUrl, newDomain, partner?.Listing);
         if (target == null)
         {
-            Logging.SaveLog($"V2pn: {Utils.TryUri(item.Url)?.Host} asked to move the subscription; ignored (the new address is not a domain of a verified partner)");
+            Logging.SaveLog("V2pn: ignored a subscription move to an unverified domain");
             return;
         }
         var subs = await ConfigDbQuery.SubItems() ?? [];
@@ -158,11 +159,14 @@ public class SubscriptionHandler(
             Logging.SaveLog("V2pn: the subscription's new address belongs to another subscription already; not moved");
             return;
         }
-        var from = Utils.TryUri(item.Url)?.Host;
+        // A download can outlive an edit. Change only the URL, and only if it was not edited meanwhile.
+        var moved = false;
+        await SQLiteHelper.Instance.RunInTransactionAsync(db =>
+            moved = db.Execute("UPDATE SubItem SET Url = ? WHERE Id = ? AND Url = ?", target, item.Id, item.Url) == 1);
+        if (!moved) return;
         item.Url = target;
-        await ConfigDbHandler.AddSubItem(item);
         var to = Utils.TryUri(target)?.Host ?? target;
-        Logging.SaveLog($"V2pn: subscription {item.Id} moved from {from} to {to} ({partner!.Id})");
+        Logging.SaveLog("V2pn: subscription moved to a verified partner domain");
         await updateFunc?.Invoke(false, $"{hashCode}{string.Format(ResUI.MsgV2pnSubMoved, to)}");
     }
 
@@ -186,7 +190,8 @@ public class SubscriptionHandler(
         {
             return (EV2pnSubUpdateResult.Invalid, null);
         }
-        if (answered)
+        // A 200 response does not imply the body was read before the deadline.
+        if (answered && lastError is not (SubTimeoutDetail or SubTlsDetail or SubDnsDetail))
         {
             return (EV2pnSubUpdateResult.Empty, null);
         }
@@ -194,7 +199,7 @@ public class SubscriptionHandler(
         {
             return (EV2pnSubUpdateResult.Unreachable, $"HTTP {status}");
         }
-        return (EV2pnSubUpdateResult.Unreachable, lastError);
+        return (EV2pnSubUpdateResult.Unreachable, SafeDetail(lastError));
     }
 
     private bool IsValidSubscription(SubItem item, string subId)
@@ -230,12 +235,6 @@ public class SubscriptionHandler(
 
         await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgGetSubscriptionSuccessfully}");
 
-        // If result is too short, display content directly
-        if (result.Length < 99)
-        {
-            await updateFunc?.Invoke(false, $"{hashCode}{result}");
-        }
-
         await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgStartParsingSubscription}");
 
         // Add servers to configuration
@@ -259,18 +258,18 @@ public class SubscriptionHandler(
         private readonly DownloadService[] _downloadServices;
         private readonly SubscriptionHandler _handler;
         private readonly SubItem _item;
-        private readonly string _hashCode;
 
-        public SubscriptionHandlerProcessor(SubscriptionHandler handler, SubItem item, string hashCode)
+        public SubscriptionHandlerProcessor(SubscriptionHandler handler, SubItem item)
         {
             _handler = handler;
             _item = item;
-            _hashCode = hashCode;
             _downloadServices = CreateDownloadHandler();
         }
 
-        /// <summary>V2pn: the service whose response headers, status and error describe the main link.</summary>
-        public DownloadService DownloadService => _downloadServices[0];
+        public IReadOnlyDictionary<string, string>? MainHeaders { get; private set; }
+        public int? MainStatus { get; private set; }
+        public string? MainError { get; private set; }
+        public EV2pnDeviceRefusal MainRefusal { get; private set; }
 
         private DownloadService[] CreateDownloadHandler()
         {
@@ -298,15 +297,6 @@ public class SubscriptionHandler(
                 Handler = DownloadService.KeepResponseHeaders(headersHandler),
                 DisposeHandler = true,
             };
-            downloadHandle.Error += (sender2, args) =>
-            {
-                var error = args.GetException();
-                // A timeout's own words ("The operation was canceled.") say nothing to a person; the UI words it.
-                downloadHandle.LastError = error is OperationCanceledException or TimeoutException
-                    ? SubTimeoutDetail
-                    : error.Message;
-                _handler.ReportError($"{_hashCode}{error.Message}");
-            };
             return [downloadHandle];
         }
 
@@ -328,6 +318,12 @@ public class SubscriptionHandler(
         {
             // Download main subscription content
             var result = await DownloadMainSubscription();
+            // Extra links reuse the same HTTP handler and can return a different status or panel.
+            var main = _downloadServices[0];
+            MainHeaders = main.ResponseHeaders;
+            MainStatus = main.LastStatus;
+            MainError = main.LastError;
+            MainRefusal = main.DeviceRefusal;
 
             // Process additional subscription links (if any)
             if (_item.ConvertTarget.IsNullOrEmpty() && _item.MoreUrl.TrimEx().IsNotEmpty())
@@ -415,8 +411,4 @@ public class SubscriptionHandler(
         }
     }
 
-    private void ReportError(string message)
-    {
-        updateFunc?.Invoke(false, message);
-    }
 }

@@ -150,26 +150,21 @@ public partial class SubEditView
         }
     }
 
-    /// <summary>Keeps the person's choices next to the provider's defaults; called on Save.</summary>
-    private async Task SaveProviderChoicesAsync()
+    /// <summary>Capture only editable choices. The database writer merges them into the latest panel data.</summary>
+    private SubscriptionChoices? ReadProviderChoices()
     {
         var source = ViewModel?.SelectedSource;
-        if (_isNew || source?.Id.IsNotEmpty() != true || SubInfoManager.Instance.Get(source.Id) is not { } info
+        if (_isNew || source?.Id.IsNotEmpty() != true || SubInfoManager.Instance.Get(source.Id) == null
             || V2pnLocks.Instance.ForSub(source.Id).Settings)
         {
-            return;
+            return null;
         }
-        var ownAutoconnect = rowStartConnect.IsVisible ? cmbStartConnect.SelectedIndex == 1 : info.OwnAutoconnect;
-        var ownSort = rowOrder.IsVisible ? OrderChoices.ElementAtOrDefault(cmbOrder.SelectedIndex) : info.OwnSort;
-        await SubInfoManager.Instance.SetOwnChoicesAsync(source.Id, ownAutoconnect, ownSort);
-        if (rowPartnerConn.IsVisible)
-        {
-            await V2pnPartnerTraffics.SetOffAsync(source.Id, togPartnerConn.IsChecked != true);
-        }
-        if (rowProviderRules.IsVisible)
-        {
-            await V2pnProviderRouting.SetChosenAsync(source.Id, togProviderRules.IsChecked == true);
-        }
+        return new SubscriptionChoices(
+            OwnAutoconnect: rowStartConnect.IsVisible ? cmbStartConnect.SelectedIndex == 1 : null,
+            SetOrder: rowOrder.IsVisible,
+            OwnSort: OrderChoices.ElementAtOrDefault(cmbOrder.SelectedIndex),
+            PartnerConnectionOff: rowPartnerConn.IsVisible ? togPartnerConn.IsChecked != true : null,
+            ProviderRules: rowProviderRules.IsVisible ? togProviderRules.IsChecked == true : null);
     }
 
     /// <summary>

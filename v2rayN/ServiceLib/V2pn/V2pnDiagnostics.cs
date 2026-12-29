@@ -50,7 +50,6 @@ public static class V2pnDiagnostics
     }
 
     // Free-text details that are safe because of their shape.
-    private static readonly Regex SafeDetail = new(@"^(HTTP \d{3}|timeout)$", RegexOptions.CultureInvariant);
 
     private static readonly HashSet<string> KnownTransports = new(StringComparer.OrdinalIgnoreCase)
         { "tcp", "raw", "kcp", "ws", "h2", "http", "quic", "grpc", "httpupgrade", "xhttp", "splithttp" };
@@ -181,7 +180,7 @@ public static class V2pnDiagnostics
         for (var i = 0; i < s.Subs.Count; i++)
         {
             var sub = s.Subs[i];
-            var detail = sub.Detail != null && SafeDetail.IsMatch(sub.Detail) ? $" ({sub.Detail})" : string.Empty;
+            var detail = V2pnNetworkIssue.Safe(sub.Detail) is { } safe ? $" ({safe})" : string.Empty;
             sb.Append($"  #{i + 1}: {sub.Servers} servers, last update {sub.Result}{detail} {AgoUnix(sub.LastAttempt)}, servers from {AgoUnix(sub.LastGood)}");
             if (sub.Expire > 0)
             {

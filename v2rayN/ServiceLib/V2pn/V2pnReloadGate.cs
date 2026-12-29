@@ -21,6 +21,10 @@ public sealed class V2pnReloadGate
     /// <summary>Counts a request. Call <see cref="RunAsync"/> after it to have it answered.</summary>
     public void Request() => Interlocked.Increment(ref _requests);
 
+    // A delayed crash recovery must not queue a second restart over a new user request.
+    internal bool TryRequestRecovery(int observed) =>
+        Interlocked.CompareExchange(ref _requests, unchecked(observed + 1), observed) == observed;
+
     /// <summary>
     /// Runs <paramref name="reload"/> for the requests counted so far, unless a reload is running already: that one then
     /// answers them (and this call returns at once). A reload that throws is reported to <paramref name="failed"/> and the

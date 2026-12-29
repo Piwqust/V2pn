@@ -12,8 +12,30 @@ public partial class DownloadService
     /// <summary>V2pn: the status code of the last HTTP response, successful or not (with <see cref="KeepResponseHeaders"/>).</summary>
     public int? LastStatus => (Handler as ResponseHeadersHandler)?.LastStatus;
 
-    /// <summary>V2pn: the words of the last download error, for the subscription's update result.</summary>
-    public string? LastError { get; set; }
+    /// <summary>V2pn: a safe error code from the current subscription download.</summary>
+    public string? LastError { get; private set; }
+
+    private void ReportStringFailure(Exception error)
+    {
+        if (Handler is ResponseHeadersHandler)
+        {
+            var detail = V2pnNetworkIssue.Detail(error);
+            // The alternate downloader can mask an earlier certificate failure with a timeout.
+            if (LastError == null || detail == V2pnNetworkIssue.Tls)
+            {
+                LastError = detail;
+            }
+            Logging.SaveLog($"V2pn: subscription download failed ({LastError ?? error.GetType().Name})");
+            return;
+        }
+
+        Logging.SaveLog(_tag, error);
+        Error?.Invoke(this, new ErrorEventArgs(error));
+        if (error.InnerException != null)
+        {
+            Error?.Invoke(this, new ErrorEventArgs(error.InnerException));
+        }
+    }
 
     /// <summary>V2pn: whether a panel refused this device (Remnawave's HWID device limit), from any answer.</summary>
     public EV2pnDeviceRefusal DeviceRefusal => (Handler as ResponseHeadersHandler)?.DeviceRefusal ?? EV2pnDeviceRefusal.None;

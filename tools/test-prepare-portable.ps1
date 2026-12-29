@@ -56,7 +56,7 @@ try {
     $basic = '{"UiItem":{},"Inbound":[{"AllowLANConn":true,"LocalPort":10808}]}'
     [IO.File]::WriteAllText($settings,$basic)
     $arguments = @{ SourceFolder=$source; DestinationRoot=$output }
-    foreach ($v in '1.10.0','1.10.1','1.10.2','1.10.3') {
+    foreach ($v in '1.10.0','1.10.1','1.10.2','1.10.3','1.10.4') {
         New-FixtureArchive $v
         $separate = & $fixture -Version $v -Clean -DestinationRoot $output
         if (![IO.File]::Exists((Join-Path $separate 'V2pn.exe')) -or [IO.Directory]::Exists((Join-Path $separate 'guiConfigs'))) {
@@ -69,12 +69,12 @@ try {
         if ([IO.File]::ReadAllText($settings) -cne $basic) { throw 'Source changed.' }
     }
     $env:V2PN_FIXTURE_RUNNING = 'yes'
-    Assert-Rejected { & $fixture -Version 1.10.3 @arguments } 'V2pn работает'
+    Assert-Rejected { & $fixture -Version 1.10.4 @arguments } 'V2pn работает'
     $env:V2PN_FIXTURE_RUNNING = 'no'
     $busy = [IO.File]::Open($db,'Open','Read','None')
-    try { Assert-Rejected { & $fixture -Version 1.10.3 @arguments } 'файлы свободны' }
+    try { Assert-Rejected { & $fixture -Version 1.10.4 @arguments } 'файлы свободны' }
     finally { $busy.Dispose() }
-    foreach ($v in '1.10.2','1.10.3') {
+    foreach ($v in '1.10.2','1.10.3','1.10.4') {
         New-FixtureArchive $v
         $limited = $basic.Replace('{}','{"V2pnTrustedLan":"demo-network"}')
         [IO.File]::WriteAllText($settings,$limited)
@@ -101,8 +101,8 @@ try {
         Assert-Rejected { & $fixture -Version 1.10.2 @arguments } 'Недопустимый'
     }
     Assert-Rejected { & $fixture -Version 1.10.2 -Clean -DestinationRoot $source } 'внутри существующего'
-    if (([IO.Directory]::GetDirectories($output)).Length -ne 10) { throw 'Partial output left behind.' }
-    Write-Output 'PASS: 10 isolated extractions, 14 rejected cases. No application was run.'
+    if (([IO.Directory]::GetDirectories($output)).Length -ne 13) { throw 'Partial output left behind.' }
+    Write-Output 'PASS: 13 isolated extractions, 14 rejected cases. No application was run.'
 } finally {
     $env:V2PN_FIXTURE_RUNNING = $previous
     $resolved = (Resolve-Path -LiteralPath $root).ProviderPath

@@ -49,6 +49,45 @@ public class V2pnAvailabilityTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             send(cancellationToken);
     }
+
+    [Test]
+    public async Task GatewayErrorFollowedByTlsFailureDoesNotRetryTheFallback()
+    {
+        var calls = 0;
+        using var client = new HttpClient(new ServiceLib.Helper.HttpClientHelper.DualHandlerFallbackHandler(
+            new ProbeHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable))),
+            new ProbeHandler(_ =>
+            {
+                calls++;
+                return Task.FromException<HttpResponseMessage>(new HttpRequestException(HttpRequestError.SecureConnectionError));
+            })));
+        var result = await ConnectionHandler.ProbeHttpAsync(client, StandardUrl, TimeSpan.FromSeconds(2));
+        await result.State.Should().BeEqualTo(AvailabilityState.TlsFailed);
+        await calls.Should().BeEqualTo(1);
+    }
+
+    [Test]
+    public async Task CertificateErrorsDoNotSuggestAnotherServerOrRevealTheHost()
+    {
+        var error = new HttpRequestException("private.test/key",
+            new System.Security.Authentication.AuthenticationException("certificate for private.test"));
+        using var client = new HttpClient(new ProbeHandler(_ => Task.FromException<HttpResponseMessage>(error)));
+        var result = await ConnectionHandler.ProbeHttpAsync(client, StandardUrl, TimeSpan.FromSeconds(2));
+        await result.State.Should().BeEqualTo(AvailabilityState.TlsFailed);
+        await result.IsFailure.Should().BeTrue();
+        await result.CanSearchForReplacement.Should().BeFalse();
+        await V2pnNetworkIssue.CheckMessage(result)!.Should().Contain("TLS");
+        await V2pnNetworkIssue.CheckMessage(result)!.Should().NotContain("private.test");
+    }
+
+    [Test]
+    public async Task WrappedFailuresUseTypedTransportEvidence()
+    {
+        await V2pnNetworkIssue.Detail(new IOException("secret", new TimeoutException())).Should().BeEqualTo("timeout");
+        await V2pnNetworkIssue.Detail(new HttpRequestException(HttpRequestError.SecureConnectionError)).Should().BeEqualTo("tls");
+        await V2pnNetworkIssue.Detail(new HttpRequestException(HttpRequestError.NameResolutionError)).Should().BeEqualTo("dns");
+        await V2pnNetworkIssue.Detail(new IOException("timeout TLS private.test")).Should().BeNull();
+    }
 }
 
 public class V2pnAvailabilityProbeConfigTests
@@ -143,7 +182,39 @@ public class V2pnAvailabilityFallbackTests
             Task.FromResult(new AvailabilityCheckResult(++calls == 1 ? first : second)), Url);
 
         await result.State.Should().BeEqualTo(AvailabilityState.NoResponse);
+        await result.PrimaryFailure.Should().BeEqualTo(first);
         await result.CanSearchForReplacement.Should().BeTrue();
+    }
+
+    [Test]
+    [Arguments(AvailabilityState.TlsFailed, AvailabilityState.TimedOut)]
+    [Arguments(AvailabilityState.TimedOut, AvailabilityState.TlsFailed)]
+    [Arguments(AvailabilityState.TlsFailed, AvailabilityState.TlsFailed)]
+    public async Task TlsFailureNeverTriggersReplacement(AvailabilityState first, AvailabilityState second)
+    {
+        var calls = 0;
+        var result = await ConnectionHandler.CheckWithFallbackAsync(_ =>
+            Task.FromResult(new AvailabilityCheckResult(++calls == 1 ? first : second)), Url);
+
+        await result.State.Should().BeEqualTo(AvailabilityState.TlsFailed);
+        await result.CanSearchForReplacement.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task AHealthySecureFallbackDoesNotEraseThePrimaryTlsIssue()
+    {
+        var asked = new List<string>();
+        var result = await ConnectionHandler.CheckWithFallbackAsync(url =>
+        {
+            asked.Add(url);
+            return Task.FromResult(asked.Count == 1 ? new AvailabilityCheckResult(AvailabilityState.TlsFailed)
+                : new AvailabilityCheckResult(AvailabilityState.Available, 40));
+        }, Url);
+        await new Uri(asked[1]).Scheme.Should().BeEqualTo("https");
+        await result.IsAvailable.Should().BeTrue();
+        await result.CheckUrlFailed.Should().BeTrue();
+        await result.PrimaryFailure.Should().BeEqualTo(AvailabilityState.TlsFailed);
+        await result.CanSearchForReplacement.Should().BeFalse();
     }
 
     [Test]

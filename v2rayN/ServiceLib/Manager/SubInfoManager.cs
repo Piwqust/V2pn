@@ -1,5 +1,21 @@
 namespace ServiceLib.Manager;
 
+/// <summary>One snapshot of the subscription form. Unavailable switches leave the stored values alone.
+/// A visible sort selector can explicitly return to the provider's order (null).</summary>
+public sealed record SubscriptionChoices(bool? OwnAutoconnect = null, bool SetOrder = false,
+    string? OwnSort = null, bool? PartnerConnectionOff = null, bool? ProviderRules = null)
+{
+    internal bool Apply(SubInfoItem info)
+    {
+        var old = (info.OwnAutoconnect, info.OwnSort, info.PartnerConnectionOff, info.ProviderRules);
+        if (OwnAutoconnect is { } own) info.OwnAutoconnect = own;
+        if (SetOrder) info.OwnSort = SubPanelHeaders.ParseSortType(OwnSort);
+        if (PartnerConnectionOff is { } off) info.PartnerConnectionOff = off;
+        if (ProviderRules is { } rules) info.ProviderRules = rules;
+        return old != (info.OwnAutoconnect, info.OwnSort, info.PartnerConnectionOff, info.ProviderRules);
+    }
+}
+
 /// <summary>
 /// V2pn: the panel metadata of subscriptions (<see cref="SubInfoItem"/>), stored in its own table and
 /// cached for the UI. Applied after every subscription download; it also names the subscription and
@@ -18,9 +34,23 @@ public sealed class SubInfoManager
     private readonly ConcurrentDictionary<string, SubInfoItem> _items = new();
     private readonly object _loadLock = new();
     private Task? _load;
+    private readonly SemaphoreSlim _writer = new(1, 1);
+    private readonly Func<Action<SQLiteConnection>, Task> _transaction;
+
+    public SubInfoManager() => _transaction = action => SQLiteHelper.Instance.RunInTransactionAsync(action);
+
+    // Tests supply their own connection, schema and rows. Never open a profile through SQLiteHelper there.
+    internal SubInfoManager(Func<Action<SQLiteConnection>, Task> transaction)
+    {
+        _transaction = transaction;
+        _load = Task.CompletedTask;
+    }
 
     /// <summary>Raised with the subscription id after its panel data changed. May come from any thread.</summary>
     public event Action<string>? Changed;
+
+    /// <summary>One notification per commit even if it changed both transport and routing.</summary>
+    public event Action<string>? ConnectionSettingsChanged;
 
     public SubInfoItem? Get(string? subId) =>
         subId.IsNotEmpty() && _items.TryGetValue(subId, out var info) ? info : null;
@@ -57,10 +87,72 @@ public sealed class SubInfoManager
         }
     }
 
+    private static void Notify(Action<string>? handlers, string id)
+    {
+        if (handlers == null) return;
+        foreach (Action<string> handler in handlers.GetInvocationList())
+        {
+            try { handler(id); }
+            catch (Exception ex) { Logging.SaveLog(_tag, ex); }
+        }
+    }
+
+    // A background panel update can finish while the editor is open. Read the current rows inside
+    // the same SQLite transaction and publish a fresh cache object only after COMMIT has succeeded.
+    private async Task<bool> WriteAsync(string id, Func<SQLiteConnection, SubInfoItem?, SubInfoItem?> edit)
+    {
+        await LoadAsync();
+        await _writer.WaitAsync();
+        SubInfoItem? updated = null;
+        var connectionChanged = false;
+        try
+        {
+            await _transaction(db =>
+            {
+                var existing = db.Find<SubInfoItem>(id);
+                var oldSettings = (existing?.PartnerConnectionOff == true, existing?.ProviderRules == true);
+                updated = edit(db, existing);
+                if (updated == null) return;
+                connectionChanged = oldSettings != (updated.PartnerConnectionOff, updated.ProviderRules);
+                if (db.InsertOrReplace(updated, typeof(SubInfoItem)) != 1) throw new InvalidOperationException("Subscription metadata was not saved.");
+            });
+            if (updated == null) return false;
+            _items[id] = updated;
+        }
+        finally { _writer.Release(); }
+        Notify(Changed, id);
+        if (connectionChanged) Notify(ConnectionSettingsChanged, id);
+        return true;
+    }
+
+    internal async Task<int> SaveEditAsync(SubItem item, SubscriptionChoices? choices)
+    {
+        try
+        {
+            // A new subscription has no provider data. Keep the importer's id and sort allocation.
+            if (item.Id.IsNullOrEmpty()) return await ConfigDbHandler.AddSubItem(item);
+            await WriteAsync(item.Id, (db, info) =>
+            {
+                var current = db.Find<SubItem>(item.Id) ?? throw new InvalidOperationException("Subscription no longer exists.");
+                item.UpdateTime = current.UpdateTime;
+                if (db.Update(item, typeof(SubItem)) != 1) throw new InvalidOperationException("Subscription was not saved.");
+                if (choices == null) return null;
+                if (info == null) throw new InvalidOperationException("Subscription metadata no longer exists.");
+                return choices.Apply(info) ? info : null;
+            });
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(_tag, ex);
+            return -1;
+        }
+    }
+
     /// <summary>
     /// Stores what the panel sent with a download of <paramref name="item"/>. When the servers were
     /// imported, also takes the name and the update interval from the panel where the user has not set
-    /// their own, and saves <paramref name="item"/>. No headers (a failed or non-HTTP download): no change.
+    /// their own, and updates the latest stored subscription. No response headers leave it unchanged.
     /// The "#key: value" lines at the top of <paramref name="body"/> fill in what the headers did not say.
     /// </summary>
     public async Task ApplyAsync(Config config, SubItem item, IReadOnlyDictionary<string, string>? headers, bool imported, string? body = null)
@@ -71,35 +163,34 @@ public sealed class SubInfoManager
         }
         try
         {
-            await LoadAsync();
             var panel = SubPanelHeaders.Parse(SubPanelHeaders.WithBody(headers, body));
-            var info = Get(item.Id) ?? new SubInfoItem { Id = item.Id };
-
-            info.HasUserInfo = panel.HasUserInfo;
-            info.Upload = panel.Upload;
-            info.Download = panel.Download;
-            info.Total = panel.Total;
-            info.Expire = panel.Expire;
-            info.UpdateIntervalHours = panel.UpdateIntervalHours;
-            info.SupportUrl = panel.SupportUrl;
-            info.WebPageUrl = panel.WebPageUrl;
-            info.Announce = panel.Announce;
-            info.PartnerUrl = null;
-            info.AccountToken = panel.AccountToken;
-            CopyCompat(panel, info);
-            info.Notices = V2pnProviderConfigs.Notices(body) is { Count: > 0 } notices ? string.Join('\n', notices) : null;
-            info.HasProviderRules = V2pnProviderConfigs.Unpack(body) is { } unpacked
+            var notices = V2pnProviderConfigs.Notices(body) is { Count: > 0 } messages ? string.Join('\n', messages) : null;
+            var hasProviderRules = V2pnProviderConfigs.Unpack(body) is { } unpacked
                 && (unpacked.Servers.Any(t => t.Rules != null) || unpacked.Groups.Any(t => t.Rules != null));
-            info.ReceivedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-
-            if (imported && ApplyToSubscription(item, info, panel))
+            if (!await WriteAsync(item.Id, (db, existing) =>
             {
-                await ConfigDbHandler.AddSubItem(item);
-            }
-
-            await SQLiteHelper.Instance.ReplaceAsync(info);
-            _items[item.Id] = info;
-            Changed?.Invoke(item.Id);
+                var current = db.Find<SubItem>(item.Id);
+                if (current == null || current.Url != item.Url) return null;
+                var info = existing ?? new SubInfoItem { Id = item.Id };
+                info.HasUserInfo = panel.HasUserInfo;
+                info.Upload = panel.Upload;
+                info.Download = panel.Download;
+                info.Total = panel.Total;
+                info.Expire = panel.Expire;
+                info.UpdateIntervalHours = panel.UpdateIntervalHours;
+                info.SupportUrl = panel.SupportUrl;
+                info.WebPageUrl = panel.WebPageUrl;
+                info.Announce = panel.Announce;
+                info.PartnerUrl = null;
+                info.AccountToken = panel.AccountToken;
+                CopyCompat(panel, info);
+                info.Notices = notices;
+                info.HasProviderRules = hasProviderRules;
+                info.ReceivedTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                if (imported && ApplyToSubscription(current, info, panel) && db.Update(current, typeof(SubItem)) != 1)
+                    throw new InvalidOperationException("Subscription defaults were not saved.");
+                return info;
+            })) return;
 
             // A subscription new here may belong to a partner whose pack is not here yet. In the background: a slow
             // release page never holds up the update.
@@ -115,73 +206,40 @@ public sealed class SubInfoManager
     /// The end of an update attempt: what happened and, when servers came, the time of the last usable list.
     /// The saved servers stay whatever the result.
     /// </summary>
-    public async Task RecordAttemptAsync(string subId, EV2pnSubUpdateResult result, string? detail)
+    public async Task RecordAttemptAsync(string subId, EV2pnSubUpdateResult result, string? detail, string? expectedUrl = null)
     {
-        if (subId.IsNullOrEmpty())
-        {
-            return;
-        }
+        if (subId.IsNullOrEmpty()) return;
         try
         {
-            await LoadAsync();
-            var info = Get(subId) ?? new SubInfoItem { Id = subId };
-            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            info.LastAttemptTime = now;
-            info.LastResult = result;
-            info.FailedInRow = V2pnSubSchedule.CountFailures(info.FailedInRow, result);
-            info.LastResultDetail = detail.IsNullOrEmpty() ? null : detail!.Length > 200 ? detail[..199] + "…" : detail;
-            if (result == EV2pnSubUpdateResult.Ok)
+            await WriteAsync(subId, (db, existing) =>
             {
-                info.LastGoodTime = now;
-            }
-            await SQLiteHelper.Instance.ReplaceAsync(info);
-            _items[subId] = info;
-            Changed?.Invoke(subId);
+                var current = db.Find<SubItem>(subId);
+                if (current == null || (expectedUrl != null && current.Url != expectedUrl)) return null;
+                var info = existing ?? new SubInfoItem { Id = subId };
+                var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                info.LastAttemptTime = now;
+                info.LastResult = result;
+                info.FailedInRow = V2pnSubSchedule.CountFailures(info.FailedInRow, result);
+                info.LastResultDetail = detail.IsNullOrEmpty() ? null : detail!.Length > 200 ? detail[..199] + "…" : detail;
+                if (result == EV2pnSubUpdateResult.Ok)
+                {
+                    info.LastGoodTime = now;
+                    // The UI compares timestamps even when two updates finish in the same second.
+                    var time = Math.Max(now, current.UpdateTime + 1);
+                    if (db.Execute("UPDATE SubItem SET UpdateTime = ? WHERE Id = ?", time, subId) != 1)
+                        throw new InvalidOperationException("Subscription time was not saved.");
+                }
+                return info;
+            });
         }
-        catch (Exception ex)
-        {
-            Logging.SaveLog(_tag, ex);
-        }
+        catch (Exception ex) { Logging.SaveLog(_tag, ex); }
     }
 
-    /// <summary>
-    /// The person's own choices for a subscription whose provider set defaults: deciding about connecting at start
-    /// themselves, and the order of its servers (null follows the provider). Updates never overwrite them.
-    /// </summary>
-    public async Task SetOwnChoicesAsync(string subId, bool ownAutoconnect, string? ownSort)
+    private async Task<bool> UpdateChoicesAsync(string subId, SubscriptionChoices choices)
     {
         try
         {
-            await LoadAsync();
-            if (Get(subId) is not { } info || (info.OwnAutoconnect == ownAutoconnect && info.OwnSort == ownSort))
-            {
-                return;
-            }
-            info.OwnAutoconnect = ownAutoconnect;
-            info.OwnSort = SubPanelHeaders.ParseSortType(ownSort);
-            await SQLiteHelper.Instance.ReplaceAsync(info);
-            Changed?.Invoke(subId);
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog(_tag, ex);
-        }
-    }
-
-    /// <summary>The person's choice of the provider's rules over V2pn's routing for a subscription; true when it changed.</summary>
-    public async Task<bool> SetProviderRulesAsync(string subId, bool on)
-    {
-        try
-        {
-            await LoadAsync();
-            if (Get(subId) is not { } info || info.ProviderRules == on)
-            {
-                return false;
-            }
-            info.ProviderRules = on;
-            await SQLiteHelper.Instance.ReplaceAsync(info);
-            Changed?.Invoke(subId);
-            return true;
+            return await WriteAsync(subId, (_, info) => info != null && choices.Apply(info) ? info : null);
         }
         catch (Exception ex)
         {
@@ -190,27 +248,14 @@ public sealed class SubInfoManager
         }
     }
 
-    /// <summary>The person's switch for the partner's connection settings of a subscription; true when it changed.</summary>
-    public async Task<bool> SetPartnerConnectionOffAsync(string subId, bool off)
-    {
-        try
-        {
-            await LoadAsync();
-            if (Get(subId) is not { } info || info.PartnerConnectionOff == off)
-            {
-                return false;
-            }
-            info.PartnerConnectionOff = off;
-            await SQLiteHelper.Instance.ReplaceAsync(info);
-            Changed?.Invoke(subId);
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog(_tag, ex);
-            return false;
-        }
-    }
+    public Task SetOwnChoicesAsync(string subId, bool ownAutoconnect, string? ownSort) =>
+        UpdateChoicesAsync(subId, new(ownAutoconnect, SetOrder: true, OwnSort: ownSort));
+
+    public Task<bool> SetProviderRulesAsync(string subId, bool on) =>
+        UpdateChoicesAsync(subId, new(ProviderRules: on));
+
+    public Task<bool> SetPartnerConnectionOffAsync(string subId, bool off) =>
+        UpdateChoicesAsync(subId, new(PartnerConnectionOff: off));
 
     /// <summary>The Happ, INCY and v2RayTun values of a response; the person's own choices on <paramref name="info"/> stay.</summary>
     public static void CopyCompat(SubPanelInfo panel, SubInfoItem info)

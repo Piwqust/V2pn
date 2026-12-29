@@ -35,10 +35,31 @@ public class V2pnSubResultTests
     }
 
     [Test]
-    public async Task NoAnswerKeepsTheNetworkError()
+    public async Task NoAnswerNeverPersistsRawExceptionText()
     {
-        var (result, detail) = SubscriptionHandler.Classify(false, null, false, null, "No such host is known.");
+        var (result, detail) = SubscriptionHandler.Classify(false, null, false, null, "Failed https://private.test/key");
         await result.Should().BeEqualTo(EV2pnSubUpdateResult.Unreachable);
-        await detail.Should().BeEqualTo("No such host is known.");
+        await detail.Should().BeNull();
+    }
+
+    [Test]
+    [Arguments("tls")]
+    [Arguments("dns")]
+    [Arguments("timeout")]
+    public async Task TransportFailureSurvivesReceivingHeaders(string code)
+    {
+        var (result, detail) = SubscriptionHandler.Classify(false, null, true, 200, code);
+        await result.Should().BeEqualTo(EV2pnSubUpdateResult.Unreachable);
+        await detail.Should().BeEqualTo(code);
+        await SubscriptionHandler.SafeDetail(detail).Should().BeEqualTo(code);
+    }
+
+    [Test]
+    public async Task OnlyKnownDetailsCanLeaveLegacyStorage()
+    {
+        await SubscriptionHandler.SafeDetail("HTTP 503").Should().BeEqualTo("HTTP 503");
+        await SubscriptionHandler.SafeDetail("HTTP 503\n").Should().BeNull();
+        await SubscriptionHandler.SafeDetail("tls private.test").Should().BeNull();
+        await SubscriptionHandler.SafeDetail("https://private.test/key").Should().BeNull();
     }
 }

@@ -409,7 +409,8 @@ public partial class StatusBarViewModel : MyReactiveObject
         AvailabilityCheckedAt = DateTime.Now;
         Availability = result;
         V2pnHistory.Check(id, result.IsAvailable, result.Time);
-        var message = string.Format(ResUI.TestMeOutput, result.IsAvailable ? result.Time : -1, result.Ip ?? Global.None);
+        var message = V2pnNetworkIssue.CheckMessage(result)
+            ?? string.Format(ResUI.TestMeOutput, result.IsAvailable ? result.Time : -1, result.Ip ?? Global.None);
         RunningInfoDisplay = message;
         if (!silent)
         {

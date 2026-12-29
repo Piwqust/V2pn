@@ -63,7 +63,7 @@ function Stop-Sandbox {
 if ($Stop) { Stop-Sandbox; return }
 
 if ($From) {
-    Stop-Sandbox
+    if (Test-Path -LiteralPath $Dest) { Stop-Sandbox }
     if ((Test-Path $Dest) -and -not $KeepData) { Remove-Item -Recurse -Force $Dest }
     New-Item -ItemType Directory -Force $Dest | Out-Null
     if ($From.EndsWith('.zip')) {

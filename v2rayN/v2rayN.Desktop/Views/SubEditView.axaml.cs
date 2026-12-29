@@ -84,7 +84,7 @@ public partial class SubEditView : ReactiveUserControl<SubEditViewModel>
         FillEmptyName();
         try
         {
-            if (!await vm.TrySaveAsync(SaveProviderChoicesAsync))
+            if (!await vm.TrySaveAsync(ReadProviderChoices()))
             {
                 return false;
             }

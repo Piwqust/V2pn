@@ -40,8 +40,13 @@ public static partial class L
     {
         EV2pnSubUpdateResult.Unreachable when detail == SubscriptionHandler.SubTimeoutDetail =>
             T("The provider's site didn't answer in time.", "Сайт провайдера не ответил вовремя."),
-        EV2pnSubUpdateResult.Unreachable => detail.IsNotEmpty()
-            ? string.Format(T("The provider's site didn't answer ({0}).", "Сайт провайдера не ответил ({0})."), detail)
+        EV2pnSubUpdateResult.Unreachable when detail == SubscriptionHandler.SubTlsDetail =>
+            T("Could not establish a secure connection to the provider (TLS). Check the system clock and retry.",
+                "Не удалось установить защищённое соединение с провайдером (TLS). Проверьте дату и время и повторите попытку."),
+        EV2pnSubUpdateResult.Unreachable when detail == SubscriptionHandler.SubDnsDetail =>
+            T("DNS could not find the provider's site.", "Не удалось определить адрес сайта провайдера через DNS."),
+        EV2pnSubUpdateResult.Unreachable => SubscriptionHandler.SafeDetail(detail) is { } safe
+            ? string.Format(T("The provider's site didn't answer ({0}).", "Сайт провайдера не ответил ({0})."), safe)
             : T("The provider's site didn't answer.", "Сайт провайдера не ответил."),
         EV2pnSubUpdateResult.Empty => T("The provider's site answered with no servers.", "Сайт провайдера ответил, но не прислал серверов."),
         EV2pnSubUpdateResult.Invalid => T("The provider's site answered, but not with servers. Check the link.",
@@ -50,8 +55,8 @@ public static partial class L
             "Подписка уже работает на стольких устройствах, сколько позволяет тариф. Удалите устройство, которым не пользуетесь, в личном кабинете провайдера (в боте или на сайте) или попросите провайдера поднять лимит."),
         EV2pnSubUpdateResult.DeviceNotAccepted => T("The provider's panel did not accept this device. Ask the provider to allow it.",
             "Панель провайдера не приняла это устройство. Попросите провайдера разрешить его."),
-        _ => detail.IsNotEmpty()
-            ? string.Format(T("The update failed: {0}", "Обновление не удалось: {0}"), detail)
+        _ => SubscriptionHandler.SafeDetail(detail) is { } reason
+            ? string.Format(T("The update failed: {0}", "Обновление не удалось: {0}"), reason)
             : T("The update failed.", "Обновление не удалось."),
     };
 

@@ -59,7 +59,7 @@ public sealed class AppManager
 
     #region App
 
-    public bool InitApp()
+    public bool InitApp(Func<V2pnRecoveryPoint?, bool>? confirmRecovery = null)
     {
         if (Utils.HasWritePermission() == false)
         {
@@ -72,7 +72,7 @@ public sealed class AppManager
         // V2pn: moving from v2rayN copies its files, so it happens before V2pn reads its own.
         V2pnImport.ApplyAtStart(Environment.GetCommandLineArgs());
         V2pnWinGet.PrepareAtStart();
-        if (ConfigTextHandler.Init() != true)
+        if (!ConfigTextHandler.Init(confirmRecovery))
         {
             return false;
         }

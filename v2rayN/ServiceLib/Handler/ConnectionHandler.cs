@@ -25,28 +25,32 @@ public static class ConnectionHandler
     // Reached through the server when the check address does not answer: a different host tells a down check
     // site from a server that carries nothing.
     private static readonly string[] FallbackUrls =
-        ["https://www.gstatic.com/generate_204", "http://www.msftconnecttest.com/connecttest.txt"];
+        ["https://www.gstatic.com/generate_204", "http://www.msftconnecttest.com/connecttest.txt", "https://www.google.com/generate_204"];
 
     internal static async Task<AvailabilityCheckResult> CheckWithFallbackAsync(
         Func<string, Task<AvailabilityCheckResult>> probe, string url)
     {
         var result = await probe(url);
-        if (!result.CanSearchForReplacement)
+        if (!result.CanSearchForReplacement && result.State != AvailabilityState.TlsFailed)
         {
             return result;
         }
         var host = Uri.TryCreate(url, UriKind.Absolute, out var target) ? target.Host : string.Empty;
-        var fallback = FallbackUrls.FirstOrDefault(f => !string.Equals(new Uri(f).Host, host, StringComparison.OrdinalIgnoreCase));
+        // Never downgrade to plaintext after a TLS failure. In particular, a captive portal
+        // can answer an HTTP probe with 200 even when the real TLS connection is unavailable.
+        var fallback = FallbackUrls.FirstOrDefault(f => !string.Equals(new Uri(f).Host, host, StringComparison.OrdinalIgnoreCase)
+            && (result.State != AvailabilityState.TlsFailed || new Uri(f).Scheme == Uri.UriSchemeHttps));
         if (fallback == null)
         {
             return result;
         }
         var second = await probe(fallback);
-        return second.IsAvailable
-            ? second with { CheckUrlFailed = true }
-            : second.IsFailure && !second.CanSearchForReplacement
-                ? second
-                : new(AvailabilityState.NoResponse);
+        if (second.IsAvailable)
+            return second with { CheckUrlFailed = true, PrimaryFailure = result.State };
+        if (result.State == AvailabilityState.TlsFailed) return result;
+        return second.IsFailure && !second.CanSearchForReplacement
+            ? second with { PrimaryFailure = result.State }
+            : new(AvailabilityState.NoResponse) { PrimaryFailure = result.State };
     }
 
     /// <summary>
@@ -129,9 +133,15 @@ public static class ConnectionHandler
         {
             return new(AvailabilityState.TimedOut);
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or TimeoutException or System.Security.Authentication.AuthenticationException)
         {
-            return new(AvailabilityState.Unreachable);
+            cancellationToken.ThrowIfCancellationRequested();
+            return new(V2pnNetworkIssue.Detail(ex) switch
+            {
+                V2pnNetworkIssue.Tls => AvailabilityState.TlsFailed,
+                V2pnNetworkIssue.Timeout => AvailabilityState.TimedOut,
+                _ => AvailabilityState.Unreachable
+            });
         }
     }
 

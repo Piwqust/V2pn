@@ -553,7 +553,7 @@ public class CoreManager
     // V2pn: reported once, and only for a process that is still the current one.
     private void OnCoreExited(ProcessService proc, int exitCode)
     {
-        if (!ReferenceEquals(proc, _processService) && !ReferenceEquals(proc, _processPreService))
+        if (proc.StopRequested || (!ReferenceEquals(proc, _processService) && !ReferenceEquals(proc, _processPreService)))
         {
             return;
         }

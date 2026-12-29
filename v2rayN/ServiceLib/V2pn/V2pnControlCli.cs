@@ -406,6 +406,7 @@ public static class V2pnControlCli
         "UnexpectedStatus" => httpStatus is { } http ? $"проверочный сайт вернул HTTP {http}" : "проверочный сайт ответил неожиданно",
         "Redirected" => "проверочный сайт перенаправил запрос",
         "TimedOut" => "истекло время проверки",
+        "TlsFailed" => "ошибка TLS при проверке подключения",
         "Unreachable" => "проверочный сайт недоступен",
         "NoResponse" => "сервер не отвечает",
         _ => state ?? string.Empty,

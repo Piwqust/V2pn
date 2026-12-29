@@ -251,6 +251,7 @@ public partial class DownloadService : IDisposable
     public async Task<string?> TryDownloadString(string url,
         CancellationToken cancellationToken = default)
     {
+        LastError = null;
         try
         {
             var result1 = await DownloadStringAsync(url, cancellationToken);
@@ -265,12 +266,7 @@ public partial class DownloadService : IDisposable
         }
         catch (Exception ex)
         {
-            Logging.SaveLog(_tag, ex);
-            Error?.Invoke(this, new ErrorEventArgs(ex));
-            if (ex.InnerException != null)
-            {
-                Error?.Invoke(this, new ErrorEventArgs(ex.InnerException));
-            }
+            ReportStringFailure(ex);
         }
 
         try
@@ -278,6 +274,7 @@ public partial class DownloadService : IDisposable
             var result2 = await DownloadStringViaDownloader(url, cancellationToken);
             if (result2.IsNotEmpty())
             {
+                LastError = null;
                 return result2;
             }
         }
@@ -287,12 +284,7 @@ public partial class DownloadService : IDisposable
         }
         catch (Exception ex)
         {
-            Logging.SaveLog(_tag, ex);
-            Error?.Invoke(this, new ErrorEventArgs(ex));
-            if (ex.InnerException != null)
-            {
-                Error?.Invoke(this, new ErrorEventArgs(ex.InnerException));
-            }
+            ReportStringFailure(ex);
         }
 
         return null;
@@ -331,12 +323,7 @@ public partial class DownloadService : IDisposable
         }
         catch (Exception ex)
         {
-            Logging.SaveLog(_tag, ex);
-            Error?.Invoke(this, new ErrorEventArgs(ex));
-            if (ex.InnerException != null)
-            {
-                Error?.Invoke(this, new ErrorEventArgs(ex.InnerException));
-            }
+            ReportStringFailure(ex);
         }
 
         return null;
@@ -365,12 +352,7 @@ public partial class DownloadService : IDisposable
         }
         catch (Exception ex)
         {
-            Logging.SaveLog(_tag, ex);
-            Error?.Invoke(this, new ErrorEventArgs(ex));
-            if (ex.InnerException != null)
-            {
-                Error?.Invoke(this, new ErrorEventArgs(ex.InnerException));
-            }
+            ReportStringFailure(ex);
         }
         return null;
     }

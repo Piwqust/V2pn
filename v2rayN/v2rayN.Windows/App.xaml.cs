@@ -34,7 +34,7 @@ public partial class App
             return;
         }
 
-        if (!AppManager.Instance.InitApp())
+        if (!AppManager.Instance.InitApp(e.Args.Length == 0 ? ServiceLib.V2pnRecoveryPrompt.Confirm : null))
         {
             UI.Show($"Loading GUI configuration file is abnormal,please restart the application{Environment.NewLine}加载GUI配置文件异常,请重启应用");
             Environment.Exit(0);

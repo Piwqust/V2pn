@@ -1,5 +1,7 @@
 namespace ServiceLib;
 
+public sealed record V2pnRecoveryPoint(DateTime SavedAt, bool LanEnabled, bool TrustedOnly, string? Language);
+
 // The running process continues saving its current config until exit. A restore is therefore
 // a request for the next launch, before ConfigTextHandler reads or rewrites anything.
 public static class V2pnBackups
@@ -99,8 +101,54 @@ public static class V2pnBackups
         var bytes = File.ReadAllBytes(file.FullName);
         if (!name.EndsWith(Checksum(bytes) + ".json", StringComparison.Ordinal)) throw new InvalidDataException();
         var parsed = JsonUtils.Deserialize<Config>(Encoding.UTF8.GetString(bytes).TrimStart('\ufeff'));
-        return parsed?.UiItem != null ? parsed : throw new InvalidDataException();
+        return parsed?.UiItem != null && ConfigTextHandler.CanInitialize(parsed) ? parsed : throw new InvalidDataException();
     }
+
+    // A regular rollback preserves today's permissions. For unreadable settings there is
+    // no trustworthy current policy to merge. Require an explicit, interactive choice.
+    internal static bool RecoverDamagedSettings(Func<V2pnRecoveryPoint?, bool> confirm)
+    {
+        lock (Gate)
+        {
+            try
+            {
+                var current = new FileInfo(Current);
+                if (!current.Exists || current.LinkTarget != null || current.Length > 16_777_216 ||
+                    (Directory.Exists(Folder) && new DirectoryInfo(Folder).LinkTarget != null)) return false;
+                var before = File.ReadAllBytes(Current);
+                if (ConfigTextHandler.CanInitialize(JsonUtils.Deserialize<Config>(
+                    Encoding.UTF8.GetString(before).TrimStart('\ufeff')))) return false;
+                foreach (var name in List())
+                {
+                    var candidate = Read(name);
+                    if (!ConfigTextHandler.CanInitialize(candidate) || candidate.Inbound is not { Count: > 0 } ||
+                        candidate.Inbound[0].LocalPort is < 1 or > 65535) continue;
+                    var info = new V2pnRecoveryPoint(File.GetLastWriteTime(Path.Combine(Folder, name)),
+                        candidate.Inbound.Any(i => i.AllowLANConn), candidate.UiItem.V2pnTrustedLan != null,
+                        candidate.UiItem.CurrentLanguage);
+                    if (!confirm(info)) return false;
+                    // Do not resurrect old remote control grants or development update sources.
+                    candidate.UiItem.V2pnControl = EV2pnControlLevel.Off;
+                    candidate.UiItem.V2pnDevMode = false;
+                    candidate.UiItem.V2pnDevSource = null;
+                    var json = JsonUtils.Serialize(candidate, true, true);
+                    if (!ConfigTextHandler.CanInitialize(JsonUtils.Deserialize<Config>(json))) return false;
+                    if (!File.ReadAllBytes(Current).AsSpan().SequenceEqual(before)) return false;
+                    WriteAtomic(Path.Combine(Folder, $"damaged-{Guid.NewGuid():N}.bin"), before);
+                    if (Waiting) File.Delete(Pending);
+                    WriteAtomic(Current, Encoding.UTF8.GetBytes(json));
+                    LastRestoreSucceeded = true;
+                    RecoveredDamagedSettings = true;
+                    return true;
+                }
+                _ = confirm(null);
+                return false;
+            }
+            catch (Exception ex) { Logging.SaveLog(nameof(V2pnBackups), ex); return false; }
+        }
+    }
+
+    public static bool RecoveredDamagedSettings { get; private set; }
 
     public static void Schedule(string? name)
     {

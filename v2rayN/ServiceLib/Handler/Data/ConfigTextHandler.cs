@@ -13,12 +13,15 @@ public static class ConfigTextHandler
 
     #region Init
 
-    public static bool Init()
+    public static bool Init(Func<V2pnRecoveryPoint?, bool>? confirmRecovery = null)
     {
         var config = LoadConfig();
         if (config == null)
         {
-            return false;
+            if (confirmRecovery == null || !V2pnBackups.RecoverDamagedSettings(confirmRecovery))
+                return false;
+            config = LoadConfig();
+            if (config == null) return false;
         }
 
         if (V2pnBackups.Waiting)
@@ -31,13 +34,20 @@ public static class ConfigTextHandler
         return true;
     }
 
-    /// <summary>
-    /// Load the application configuration file
-    /// If the file exists, deserialize it from JSON
-    /// If not found, create a new Config object with default settings
-    /// Initialize default values for missing configuration sections
-    /// </summary>
-    /// <returns>Config object containing application settings or null if there's an error</returns>
+    // Accept older partial settings while rejecting empty or unusable profiles.
+    internal static bool CanInitialize(Config? config)
+    {
+        if (config == null || (config.UiItem == null && config.Inbound == null) ||
+            config.Inbound is { Count: 0 } || config.Inbound?.Any(i => i == null) == true ||
+            config.UiItem?.MainColumnItem?.Any(item => item == null) == true) return false;
+        if (config.UiItem?.CurrentLanguage is { Length: > 0 } language)
+        {
+            try { _ = System.Globalization.CultureInfo.GetCultureInfo(language); }
+            catch (System.Globalization.CultureNotFoundException) { return false; }
+        }
+        return true;
+    }
+
     private static Config? LoadConfig()
     {
         Config? config = null;
@@ -45,6 +55,9 @@ public static class ConfigTextHandler
         if (result.IsNotEmpty())
         {
             config = JsonUtils.Deserialize<Config>(result);
+            // Empty, truncated or structurally broken files are not a first launch.
+            // Never replace an unreadable profile with defaults on the next timer tick.
+            if (!CanInitialize(config)) return null;
         }
         else
         {

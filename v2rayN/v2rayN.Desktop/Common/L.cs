@@ -491,6 +491,9 @@ public static partial class L
         AvailabilityState.UnexpectedStatus => string.Format(T("Check site returned HTTP {0}", "Проверочный сайт вернул HTTP {0}"), check.HttpStatus),
         AvailabilityState.Redirected => T("Check site redirected", "Проверочный сайт перенаправил запрос"),
         AvailabilityState.TimedOut => T("Connection check timed out", "Истекло время проверки"),
+        AvailabilityState.TlsFailed => T("Check site TLS error", "Ошибка TLS при проверке"),
+        AvailabilityState.NoResponse when check.PrimaryFailure == AvailabilityState.TimedOut =>
+            T("Connection check timed out", "Истекло время проверки"),
         AvailabilityState.Unreachable => T("Check site unavailable", "Проверочный сайт недоступен"),
         AvailabilityState.NoResponse => StateNoResponse,
         _ => StateUnchecked,

@@ -53,10 +53,15 @@ public class ProcessService : IDisposable
     internal bool IsDisposed => _isDisposed;
 
     /// <summary>V2pn: a stop was asked for, so the exit that follows is not a crash.</summary>
-    public bool StopRequested { get; private set; }
+    private readonly V2pnExitSignal _exit = new();
+    public bool StopRequested => _exit.StopRequested;
 
     /// <summary>V2pn: the process exited on its own, not after StopAsync or Dispose. Carries the exit code.</summary>
-    public event Action<int>? ExitedUnexpectedly;
+    public event Action<int>? ExitedUnexpectedly
+    {
+        add => _exit.Exited += value;
+        remove => _exit.Exited -= value;
+    }
 
     public ProcessService(
         string fileName,
@@ -118,7 +123,7 @@ public class ProcessService : IDisposable
             catch
             {
             }
-            ExitedUnexpectedly?.Invoke(code);
+            _exit.Report(code);
         };
     }
 
@@ -149,7 +154,7 @@ public class ProcessService : IDisposable
     /// </summary>
     public async Task<bool> StopAsync()
     {
-        StopRequested = true; // V2pn
+        _exit.RequestStop();
         if (Exited())
         {
             return true;
@@ -261,7 +266,7 @@ public class ProcessService : IDisposable
         {
             return;
         }
-        StopRequested = true; // V2pn
+        _exit.RequestStop();
 
         try
         {

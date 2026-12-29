@@ -32,7 +32,29 @@ public partial class AddServerViewModel : MyReactiveObject, ICloseable
     public int Port
     {
         get => SelectedSource.Port;
-        set => Edit(Port, value, static (item, next) => item.Port = next);
+        set
+        {
+            _portText = null;
+            Edit(Port, value, static (item, next) => item.Port = next);
+            this.RaisePropertyChanged(nameof(PortText));
+        }
+    }
+
+    private string? _portText;
+
+    /// <summary>What is in the port field, as typed: a slip of a key must not wipe the field. Text that is no number is port 0,
+    /// which saving refuses.</summary>
+    public string PortText
+    {
+        get => _portText ?? (Port == 0 ? string.Empty : Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        set
+        {
+            if (value == PortText) return;
+            _portText = value ?? string.Empty;
+            Edit(Port, int.TryParse(_portText.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var port) ? port : 0,
+                static (item, next) => item.Port = next, nameof(Port));
+            this.RaisePropertyChanged();
+        }
     }
 
     public string Password

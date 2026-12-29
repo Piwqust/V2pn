@@ -225,6 +225,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             var profiles = vm.ProfilesViewModel;
             var status = vm.StatusBarViewModel;
             InitBypass(vm).DisposeWith(disposables);
+            vm.ConfirmInterruption = profiles.ConfirmInterruption = ConfirmWorkChangeAsync;
 
             //sub
             this.BindCommand(ViewModel, vm => vm.SubSettingCmd, v => v.menuSubSetting).DisposeWith(disposables);
@@ -1165,7 +1166,9 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         }
         else
         {
-            if (await ConfirmWorkChangeAsync()) V2pnConnectionService.Instance.Disconnect();
+            // Never behind a question: work protection is about changes nobody asked for, and this is the way out when
+            // something is wrong, from the tray and a hotkey too, where a question could not be answered.
+            V2pnConnectionService.Instance.Disconnect();
         }
     }
 
@@ -1238,6 +1241,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             if (!_routeSync && lstCustomRoutes.SelectedItem is RoutingItem item)
             {
                 if (await ConfirmWorkChangeAsync()) await ActivateRoutingAsync(item.Id, sourcesChanged: false);
+                // The list has moved its mark already; put it back to the route in use.
+                else RefreshRouteUi();
             }
         };
         SyncModeSelection();
@@ -1492,10 +1497,11 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
     }
 
     /// <summary>Switches to a preset; false when it did not (another switch running, the lists not downloaded, an error).</summary>
-    private async Task<bool> SelectPresetAsync(RoutingPresetKind kind)
+    /// <param name="confirmed">The person has already agreed that connections may be interrupted.</param>
+    private async Task<bool> SelectPresetAsync(RoutingPresetKind kind, bool confirmed = false)
     {
         var vm = ViewModel;
-        if (_routeBusy || vm == null || !await ConfirmWorkChangeAsync() || _routeBusy)
+        if (_routeBusy || vm == null || (!confirmed && !await ConfirmWorkChangeAsync()) || _routeBusy)
         {
             return false;
         }
@@ -1503,13 +1509,15 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         string? failure = null;
         try
         {
-            var sourcesChanged = RoutingPresets.NeedsRussianSources(_config, kind);
+            var newSources = RoutingPresets.NeedsRussianSources(_config, kind);
+            // The setting may name the right source while the files are others: a reinstall, a restored profile, a copied folder.
+            var sourcesChanged = newSources || kind != RoutingPresetKind.All && !await Task.Run(RoutingPresets.HasRussianLists);
             if (sourcesChanged)
             {
                 ShowRouteBusy(L.RouteDownloading);
                 // The lists didn't arrive: switching now would point the rules at tags the old files lack,
                 // and the core would not start. The previous sources are back, so a retry downloads again.
-                if (!await vm.UseRussianSourcesAsync())
+                if (!(newSources ? await vm.UseRussianSourcesAsync() : await vm.DownloadRuleListsAsync()))
                 {
                     failure = L.RouteDownloadFailed;
                     await vm.StatusBarViewModel.RefreshRoutingsMenu();
@@ -2252,7 +2260,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         if (OnboardingShown && _obStep == EV2pnFirstRunStep.Servers && ServerCount() == 0)
         {
             _obImportError = only is { LastResult: not (EV2pnSubUpdateResult.None or EV2pnSubUpdateResult.Ok) }
-                ? L.SubResultLong(only.LastResult, null) : L.ObNoServersImported;
+                ? L.SubResultLong(only.LastResult, only.LastResultDetail) : L.ObNoServersImported;
             RefreshServersStatus();
             return;
         }
@@ -2945,8 +2953,6 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         });
         WarnAboutOpenLanProxyOnce();
         _ = HandleStartupLinkAsync();
-        // V2pn: what providers ask for at start (connect, update, test), once the start itself is done.
-        _ = RunProviderStartAsync();
         if (V2pnImport.Imported is { } imported)
         {
             ShowToast(ToastKind.Success, string.Format(L.ImportDone, imported.Servers, imported.Subscriptions));
@@ -2955,6 +2961,9 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         {
             return;
         }
+        // V2pn: what providers ask for at start (connect, update, test), once the start itself is done. After a waiting
+        // update has had its try: a connection that changes under the updater puts the update off.
+        _ = RunProviderStartAsync();
         AppUpdates.Start(_config);
     }
 

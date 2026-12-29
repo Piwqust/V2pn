@@ -7,6 +7,13 @@ public sealed record V2pnLanClient(string Address, int Connections, long? Sent, 
 
 public static class V2pnLan
 {
+    /// <summary>Half a pair of credentials: a listener made from it would be open to everyone on the network.</summary>
+    internal static bool HalfCredentials(InItem inbound) => inbound.User.IsNotEmpty() != inbound.Pass.IsNotEmpty();
+
+    internal static string HalfCredentialsMessage => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru"
+        ? "Для отдельного порта локальной сети заполните и логин, и пароль или очистите оба поля."
+        : "The separate LAN port needs both a user and a password. Fill in both or clear both.";
+
     // Restricted mode keeps the core on loopback. Only the desktop relay can expose it.
     public static string Listener(UIItem? ui) => ui?.V2pnTrustedLan == null ? "0.0.0.0" : Global.Loopback;
     public static int Port(InItem inbound) => inbound.LocalPort + (inbound.NewPort4LAN ? (int)EInboundProtocol.socks3 : 0);
@@ -119,12 +126,14 @@ public static class V2pnLan
 public sealed class V2pnLanRelay : IDisposable
 {
     private readonly object _gate = new();
-    private readonly SemaphoreSlim _slots = new(96);
+    // A browser alone holds a hundred connections; the limit is against a flood, not for one phone and a laptop.
+    private readonly SemaphoreSlim _slots = new(512);
     private Session? _active;
     private (V2pnLanAdapter Adapter, int Port, int Pid)? _bound;
     private bool _disposed;
     private int _generation;
     private int _refreshing;
+    private string? _lastProblem;
     internal sealed class Counter
     {
         public int Connections;
@@ -175,6 +184,42 @@ public sealed class V2pnLanRelay : IDisposable
     }
 
     private static readonly TimeSpan VerificationLifetime = TimeSpan.FromSeconds(12);
+
+    /// <summary>How long one direction may stay silent after the other side has finished sending.</summary>
+    private static readonly TimeSpan HalfClosedIdle = TimeSpan.FromSeconds(30);
+
+    // With a custom server that has a port of its own, the shared port belongs to the helper core.
+    private static bool IsOurCore(int pid) =>
+        CoreManager.Instance.ActiveMainPid == pid || CoreManager.Instance.ActiveHelperPid == pid;
+
+    internal enum Verdict { Open, Wait, Close }
+
+    /// <summary>
+    /// What a check of the network says about the port. The router not answering once is no evidence of another network:
+    /// the streams stay until their time runs out unless a check succeeds before that. Another router in its place is.
+    /// </summary>
+    internal static Verdict Judge(IReadOnlyList<V2pnLanAdapter>? adapters, string key, IPAddress? bound)
+    {
+        if (adapters == null)
+        {
+            return bound == null ? Verdict.Close : Verdict.Wait;
+        }
+        if (adapters.Any(a => a.Key == key))
+        {
+            return Verdict.Open;
+        }
+        return bound != null && adapters.FirstOrDefault(a => a.Address.Equals(bound)) is { Key: null } ? Verdict.Wait : Verdict.Close;
+    }
+
+    private void NoteProblem(string? problem)
+    {
+        if (problem != null && problem != _lastProblem)
+        {
+            Logging.SaveLog($"V2pn: the LAN port did not open ({problem})");
+        }
+        _lastProblem = problem;
+    }
+
     public List<V2pnLanClient> Clients() { lock (_gate) return _active?.Clients() ?? []; }
 
     public string? Address { get { lock (_gate) return _active?.Token.IsCancellationRequested == false ? _bound?.Adapter.Address.ToString() : null; } }
@@ -213,25 +258,38 @@ public sealed class V2pnLanRelay : IDisposable
             var inbound = config.Inbound.FirstOrDefault();
             if (!OperatingSystem.IsWindows() || inbound?.AllowLANConn != true ||
                 config.UiItem.V2pnTrustedLan is not { Length: > 0 } key ||
-                V2pnConnection.IsOff(config) || !CoreManager.Instance.IsConnectionAlive ||
-                CoreManager.Instance.ActiveMainPid is not { } pid)
+                V2pnConnection.IsOff(config) || !CoreManager.Instance.IsConnectionAlive)
             {
                 Close();
                 return;
             }
             var port = V2pnLan.Port(inbound);
-            var adapter = await Task.Run(() =>
-                V2pnPortOwner.FindLoopbackPid(port) == pid ? V2pnLan.Adapters(true).FirstOrDefault(a => a.Key == key) : null);
+            var (owner, adapters) = await Task.Run(() =>
+            {
+                var holder = V2pnPortOwner.FindLoopbackPid(port);
+                return (holder, holder is { } p && IsOurCore(p) ? V2pnLan.Adapters(true) : null);
+            });
             lock (_gate)
             {
                 if (_disposed || generation != _generation) return;
-                if (adapter == null || config.UiItem.V2pnTrustedLan != key || !inbound.AllowLANConn ||
+                if (config.UiItem.V2pnTrustedLan != key || !inbound.AllowLANConn ||
                     config.Inbound.FirstOrDefault() != inbound || !CoreManager.Instance.IsConnectionAlive ||
-                    CoreManager.Instance.ActiveMainPid != pid || V2pnLan.Port(inbound) != port || V2pnConnection.IsOff(config))
+                    V2pnLan.Port(inbound) != port || V2pnConnection.IsOff(config) ||
+                    owner is { } found && !IsOurCore(found) || _bound is { } now && (now.Port != port || !IsOurCore(now.Pid)))
                 {
                     Close();
                     return;
                 }
+                switch (Judge(owner == null ? null : adapters, key, _bound?.Adapter.Address))
+                {
+                    case Verdict.Wait:
+                        return;
+                    case Verdict.Close:
+                        Close();
+                        return;
+                }
+                var pid = owner!.Value;
+                var adapter = adapters!.First(a => a.Key == key);
                 if (_bound == (adapter, port, pid) && _active?.Renew(VerificationLifetime) == true) return;
                 Close();
                 var listener = new TcpListener(adapter.Address, port) { ExclusiveAddressUse = true };
@@ -241,6 +299,7 @@ public sealed class V2pnLanRelay : IDisposable
                     _active = new Session(VerificationLifetime);
                     _bound = (adapter, port, pid);
                     _ = ListenAsync(listener, adapter, key, port, pid, _active);
+                    NoteProblem(null);
                 }
                 catch
                 {
@@ -249,8 +308,10 @@ public sealed class V2pnLanRelay : IDisposable
                 }
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            // The port is taken on that address, or the adapter is going away. Tried again every few seconds, said once.
+            NoteProblem(ex is SocketException socket ? socket.SocketErrorCode.ToString() : ex.GetType().Name);
             Close();
         }
         finally
@@ -298,20 +359,31 @@ public sealed class V2pnLanRelay : IDisposable
         {
             try
             {
-                if (token.IsCancellationRequested || CoreManager.Instance.ActiveMainPid != pid) return;
+                if (token.IsCancellationRequested || !IsOurCore(pid)) return;
                 using var backend = new TcpClient(AddressFamily.InterNetwork);
                 using var streamLife = CancellationTokenSource.CreateLinkedTokenSource(token);
                 await backend.ConnectAsync(IPAddress.Loopback, port, token).ConfigureAwait(false);
                 // No data is forwarded until the process that owns the backend is confirmed after connect.
-                if (token.IsCancellationRequested || CoreManager.Instance.ActiveMainPid != pid ||
+                if (token.IsCancellationRequested || !IsOurCore(pid) ||
                     V2pnPortOwner.FindLoopbackPid(port) != pid) return;
                 counter = session.Enter(remote);
                 if (counter == null) return;
-                var up = PumpAsync(incoming, backend, counter, true, streamLife.Token);
-                var down = PumpAsync(backend, incoming, counter, false, streamLife.Token);
+                // A client that has sent its request may close its side and go on downloading: the answer runs for as long
+                // as it moves. Only a direction that went silent is cut.
+                var halfClosed = 0;
+                void Moved()
+                {
+                    if (Volatile.Read(ref halfClosed) == 1) streamLife.CancelAfter(HalfClosedIdle);
+                }
+                var up = PumpAsync(incoming, backend, counter, true, Moved, streamLife.Token);
+                var down = PumpAsync(backend, incoming, counter, false, Moved, streamLife.Token);
                 var first = await Task.WhenAny(up, down).ConfigureAwait(false);
                 if (first.IsFaulted || first.IsCanceled) streamLife.Cancel();
-                else streamLife.CancelAfter(TimeSpan.FromSeconds(30));
+                else
+                {
+                    Volatile.Write(ref halfClosed, 1);
+                    streamLife.CancelAfter(HalfClosedIdle);
+                }
                 await Task.WhenAll(up, down).ConfigureAwait(false);
             }
             catch (Exception) { /* Network transition, client closed, or the core stopped. */ }
@@ -323,7 +395,8 @@ public sealed class V2pnLanRelay : IDisposable
         }
     }
 
-    private static async Task PumpAsync(TcpClient source, TcpClient destination, Counter counter, bool up, CancellationToken token)
+    private static async Task PumpAsync(TcpClient source, TcpClient destination, Counter counter, bool up, Action moved,
+        CancellationToken token)
     {
         var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(32768);
         try
@@ -332,6 +405,7 @@ public sealed class V2pnLanRelay : IDisposable
             var to = destination.GetStream();
             while (await from.ReadAsync(buffer.AsMemory(), token).ConfigureAwait(false) is var length && length > 0)
             {
+                moved();
                 await to.WriteAsync(buffer.AsMemory(0, length), token).ConfigureAwait(false);
                 if (up) Interlocked.Add(ref counter.Sent, length);
                 else Interlocked.Add(ref counter.Received, length);

@@ -20,6 +20,10 @@ public partial class MainWindow
         try
         {
             await vm.Initialized;
+            if (V2pnUpdateGuard.InTrial)
+            {
+                await Task.Delay(V2pnUpdateGuard.TrialTime);
+            }
             await SubInfoManager.Instance.LoadAsync();
             await V2pnLocks.Instance.RefreshAsync();
             // Read once the start is done: a person who left V2pn connected is connected again by now.

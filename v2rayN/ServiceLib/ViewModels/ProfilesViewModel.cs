@@ -279,7 +279,7 @@ public partial class ProfilesViewModel : MyReactiveObject
         });
         ActivateServerCmd = ReactiveCommand.CreateFromTask<ProfileItemModel>(async item =>
         {
-            await SetDefaultServer(item?.IndexId);
+            if (await MayActivateAsync(item?.IndexId)) await SetDefaultServer(item?.IndexId);
         });
         PingServerCmd = ReactiveCommand.CreateFromTask<ProfileItemModel>(async item =>
         {
@@ -812,8 +812,19 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             return;
         }
-        await SetDefaultServer(SelectedProfile.IndexId);
+        var id = SelectedProfile.IndexId;
+        if (await MayActivateAsync(id))
+        {
+            await SetDefaultServer(id);
+        }
     }
+
+    // Only for the person's own choice in the table: automatic switching and the control channel have rules of their own.
+    private async Task<bool> MayActivateAsync(string? indexId) =>
+        indexId == _config.IndexId || ConfirmInterruption == null || await ConfirmInterruption();
+
+    /// <summary>V2pn: asks whether connections may be interrupted while work protection is on; the window sets it.</summary>
+    public Func<Task<bool>>? ConfirmInterruption { get; set; }
 
     public async Task SetDefaultServer(string? indexId)
     {

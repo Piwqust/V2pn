@@ -88,6 +88,27 @@ public class V2pnAvailabilityTests
         await V2pnNetworkIssue.Detail(new HttpRequestException(HttpRequestError.NameResolutionError)).Should().BeEqualTo("dns");
         await V2pnNetworkIssue.Detail(new IOException("timeout TLS private.test")).Should().BeNull();
     }
+
+    // What .NET throws when a core takes the local connection and drops it because its server does not answer (seen with
+    // Xray 26.12.22, sing-box 1.14.12: SecureConnectionError > IOException [> SocketException]).
+    private static HttpRequestException BrokenHandshake(bool reset) => new(HttpRequestError.SecureConnectionError, "ssl",
+        new IOException("eof", reset ? new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionReset) : null));
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ADeadServerBehindARunningCoreIsNotATlsFault(bool reset)
+    {
+        using var client = new HttpClient(new ProbeHandler(_ => Task.FromException<HttpResponseMessage>(BrokenHandshake(reset))));
+        var result = await ConnectionHandler.CheckWithFallbackAsync(
+            url => ConnectionHandler.ProbeHttpAsync(client, url, TimeSpan.FromSeconds(2)), StandardUrl);
+
+        await result.State.Should().BeEqualTo(AvailabilityState.NoResponse);
+        await result.CanSearchForReplacement.Should().BeTrue();
+        var tracker = new V2pnAutoSwitch();
+        await tracker.OnResult(true, true, "one", result, DateTime.UtcNow).Should().BeEqualTo(EV2pnAutoAction.RecheckSoon);
+        await tracker.OnResult(true, true, "one", result, DateTime.UtcNow).Should().BeEqualTo(EV2pnAutoAction.Search);
+    }
 }
 
 public class V2pnAvailabilityProbeConfigTests

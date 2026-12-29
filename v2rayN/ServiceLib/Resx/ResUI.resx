@@ -1930,10 +1930,10 @@ The "Get Certificate" action may fail if a self-signed certificate is used or if
     <value>V2pn {0} could not restore the connection. The previous version and profile were restored.</value>
   </data>
   <data name="MsgV2pnUpdatePreflight" xml:space="preserve">
-    <value>Update postponed. V2pn could not verify the current profile or connection. The app will keep running.</value>
+    <value>Update postponed: V2pn could not check this connection beforehand and did not interrupt it. To update now, disconnect and press Update again.</value>
   </data>
   <data name="MsgV2pnPreflightFailed" xml:space="preserve">
-    <value>{0} could not validate the new configuration in time or rejected it.</value>
+    <value>{0} rejected the new configuration.</value>
   </data>
   <data name="MsgV2pnPreviousServer" xml:space="preserve">
     <value>The selected server failed validation. V2pn kept the previous server connected and selected it again.</value>

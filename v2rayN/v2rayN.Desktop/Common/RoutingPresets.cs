@@ -89,6 +89,9 @@ public static class RoutingPresets
     public static bool NeedsRussianSources(Config config, RoutingPresetKind kind) =>
         kind != RoutingPresetKind.All && config.ConstItem.GeoSourceUrl != Global.GeoFilesSources[1];
 
+    /// <summary>Whether the files the core reads have the lists of the Russian modes. Reads a large file the first time.</summary>
+    public static bool HasRussianLists() => V2pnGeoTags.Has("geosite", "ru-blocked");
+
     /// <summary>
     /// The rules of a preset, with the person's programs and then their sites first (V2pnPresetRules, in ServiceLib
     /// with its tests).

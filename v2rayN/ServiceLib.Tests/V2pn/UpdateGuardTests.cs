@@ -32,7 +32,7 @@ public class UpdateGuardTests
              "SystemProxyItem":{"SysProxyType":{{{{(connected ? 1 : 0)}}}}},"TunModeItem":{"EnableTun":false}}
             """);
         Put(Config, """{"routing":{"rules":[]}}""");
-        return new(connected, 23011, true, connected, "https://probe.invalid/generate_204", "xray",
+        return new(connected, 23011, true, true, connected ? 1 : 0, false, "https://probe.invalid/generate_204", "xray",
             Plan.HashFile(Config), Plan.HashId("original"), connected ? 70 : 0, 0);
     }
 
@@ -108,6 +108,8 @@ public class UpdateGuardTests
         await UpdateState.Matches(_root, plan, true).Should().BeTrue();
         await UpdateState.Matches(_root, plan with { Lan = false }, true).Should().BeFalse();
         await UpdateState.Matches(_root, plan with { Port = 23012 }, false).Should().BeFalse();
+        await UpdateState.Matches(_root, plan with { Tun = true }, false).Should().BeFalse();
+        await UpdateState.Matches(_root, plan with { ProxyType = 2 }, false).Should().BeFalse();
         await UpdateState.Matches(_root, plan with { ServerHash = Plan.HashId("changed") }, false).Should().BeFalse();
         File.AppendAllText(Config, " ");
         await UpdateState.Matches(_root, plan, true).Should().BeFalse();
@@ -147,6 +149,24 @@ public class UpdateGuardTests
         Prepare(Plan.Proceed);
         await replies.ToString().Contains(Plan.Armed).Should().BeTrue();
         await File.ReadAllText(installer.AppExecutable()).Should().BeEqualTo("old");
+    }
+
+    [Test]
+    public async Task ATunnelOrAnotherCoreIsUpdatedByTheTrialAlone()
+    {
+        var plan = Original() with { Core = Plan.OtherCore, Tun = true, ProxyType = 0 };
+        Put(Settings, File.ReadAllText(Settings).Replace("\"EnableTun\":false", "\"EnableTun\":true").Replace("\"SysProxyType\":1", "\"SysProxyType\":0"));
+        await Plan.Decode(plan.Encode()).Should().BeEqualTo(plan);
+        await plan.SystemProxy.Should().BeFalse();
+        await UpdateState.Matches(_root, plan, true).Should().BeTrue();
+        var replies = new StringWriter();
+        var asked = false;
+        // Nothing to try beside the running tunnel, but the connection it has now is still checked.
+        UpdateTrial.Prepare(Stage(), plan, new StringReader(Plan.Proceed), replies, () => true, () => asked = true);
+        await asked.Should().BeTrue();
+        await replies.ToString().Contains(Plan.Armed).Should().BeTrue();
+        await Assert.That(() => UpdateTrial.Prepare(new Installer(_root, _ => { }), plan, new StringReader(Plan.Proceed),
+            new StringWriter(), () => true, () => false)).Throws<InvalidOperationException>();
     }
 
     [Test]

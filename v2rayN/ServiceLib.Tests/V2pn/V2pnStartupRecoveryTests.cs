@@ -27,9 +27,17 @@ public class V2pnStartupRecoveryTests
             var path = Path.Combine(dir.FullName, Global.ConfigFileName);
             File.WriteAllText(path, "{broken");
             var unavailable = false;
-            await V2pnBackups.RecoverDamagedSettings(p => { unavailable = p == null; return true; }).Should().BeFalse();
+            await V2pnBackups.RecoverDamagedSettings(p => { unavailable = p == null; return false; }).Should().BeFalse();
             await unavailable.Should().BeTrue();
             await Directory.Exists(V2pnBackups.Folder).Should().BeFalse();
+            await File.ReadAllText(path).Should().BeEqualTo("{broken");
+            // No copy, and the person agrees to default settings: the damaged file is kept aside, never overwritten.
+            await V2pnBackups.RecoverDamagedSettings(p => p == null).Should().BeTrue();
+            await V2pnBackups.StartedWithDefaults.Should().BeTrue();
+            await File.Exists(path).Should().BeFalse();
+            var aside = Directory.GetFiles(V2pnBackups.Folder, "damaged-*.bin").Single();
+            await File.ReadAllText(aside).Should().BeEqualTo("{broken");
+            File.Delete(aside);
             File.WriteAllText(path, JsonUtils.Serialize(Example(), true, true));
             await V2pnBackups.Capture().Should().BeTrue();
             V2pnBackups.Schedule(V2pnBackups.List().Single());
@@ -67,7 +75,7 @@ public class V2pnStartupRecoveryTests
             await result.Should().BeFalse();
             File.WriteAllText(Path.Combine(V2pnBackups.Folder, V2pnBackups.List().Single()), "{}");
             var noCopy = false;
-            await V2pnBackups.RecoverDamagedSettings(point => { noCopy = point == null; return true; }).Should().BeFalse();
+            await V2pnBackups.RecoverDamagedSettings(point => { noCopy = point == null; return false; }).Should().BeFalse();
             await noCopy.Should().BeTrue();
             await File.ReadAllText(path).Should().BeEqualTo("other");
         }

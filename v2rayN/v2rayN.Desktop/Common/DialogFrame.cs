@@ -215,7 +215,7 @@ internal static class DialogFrame
     /// <summary>A Mac's dialogs end with the button that does it; the one that does not stands before it.</summary>
     public static void MacButtonOrder(Control body)
     {
-        foreach (var footer in body.GetLogicalDescendants().OfType<StackPanel>().Where(p => p.Classes.Contains("footer")).ToList())
+        foreach (var footer in body.GetLogicalDescendants().OfType<Panel>().Where(p => p.Classes.Contains("footer")).ToList())
         {
             var buttons = footer.Children.ToList();
             buttons.Reverse();

@@ -79,9 +79,15 @@ public sealed record V2pnCoreError(EV2pnCoreErrorKind Kind, string Line)
             return null;
         }
         var chain = line[(line.IndexOf(marker, StringComparison.Ordinal) + marker.Length)..];
-        var last = chain.Split(" > ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
         // "infra/conf: invalid …": the package that spoke is of no use to a person.
-        return last == null ? null : (chain, Regex.Replace(last, @"^(?:[a-z0-9_]+/)+[a-z0-9_]+:\s*", string.Empty));
+        var links = chain.Split(" > ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(link => Regex.Replace(link, @"^(?:[a-z0-9_]+/)+[a-z0-9_]+:\s*", string.Empty)).ToArray();
+        if (links.Length == 0)
+        {
+            return null;
+        }
+        // "failed to check code RU-BLOCKED from geosite.dat > EOF": the last link alone says nothing.
+        return (chain, links.Length > 1 && links[^1] is "EOF" or "unexpected EOF" ? $"{links[^2]}: {links[^1]}" : links[^1]);
     }
 
     private static (string Whole, string Last)? SingBox(List<string> lines)
@@ -100,7 +106,7 @@ public sealed record V2pnCoreError(EV2pnCoreErrorKind Kind, string Line)
     private static EV2pnCoreErrorKind KindOf(string text)
     {
         bool Has(params string[] words) => words.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase));
-        if (Has("geosite", "geoip", "rule-set", "rule_set") && Has("not found", "failed to load", "no such file", "cannot find", "missing"))
+        if (Has("geosite", "geoip", "rule-set", "rule_set") && Has("not found", "failed to load", "no such file", "cannot find", "missing", "failed to check code"))
         {
             return EV2pnCoreErrorKind.RuleList;
         }

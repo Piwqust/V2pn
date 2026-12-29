@@ -22,8 +22,8 @@ internal sealed class UpdateState(string root, string work)
             var proxy = config.GetProperty("SystemProxyItem").GetProperty("SysProxyType").GetInt32();
             var hasLan = inbound.GetProperty("AllowLANConn").GetBoolean();
             var id = config.TryGetProperty("IndexId", out var value) ? value.GetString() : null;
-            return !config.GetProperty("TunModeItem").GetProperty("EnableTun").GetBoolean()
-                && proxy == (plan.Connected ? plan.SystemProxy ? 1 : 2 : 0)
+            return config.GetProperty("TunModeItem").GetProperty("EnableTun").GetBoolean() == plan.Tun
+                && proxy == plan.ProxyType
                 && V2pnUpdatePlan.HashId(id) == plan.ServerHash
                 && inbound.GetProperty("LocalPort").GetInt32() == plan.Port
                 && hasLan == plan.Lan

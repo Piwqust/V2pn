@@ -28,10 +28,42 @@ internal static class AppUpdates
         {
             return false;
         }
+        // The updater compares the connection before and after, so there has to be one before: this early the core may not
+        // even be started. No connection within the minute is no reason to update either; the next start tries again.
+        if (!V2pnConnection.IsOff(config) && !await ConnectionVerifiedAsync(config))
+        {
+            return false;
+        }
         announce(string.Format(L.UpdInstalling, pending.Version));
         // Lets the message paint before AmazTool closes the window.
         await Task.Delay(1200);
-        return await updater.InstallAsync();
+        if (await updater.InstallAsync())
+        {
+            return true;
+        }
+        if (updater.Error is { Length: > 0 } reason)
+        {
+            announce(reason);
+        }
+        return false;
+    }
+
+    private static readonly TimeSpan VerifyLimit = TimeSpan.FromSeconds(60);
+
+    private static async Task<bool> ConnectionVerifiedAsync(Config config)
+    {
+        for (var waited = System.Diagnostics.Stopwatch.StartNew(); waited.Elapsed < VerifyLimit; await Task.Delay(500))
+        {
+            if (V2pnConnection.IsOff(config))
+            {
+                return false;
+            }
+            if (V2pnCoreWatch.State == EV2pnCoreState.Running && StatusBarViewModel.Instance.CurrentAvailability.IsAvailable)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void Start(Config config)

@@ -91,7 +91,11 @@ public sealed class SiteRulesView : UserControl, IPopupView
             return;
         }
         if (!await MainWindow.ConfirmRouteEditAsync(_config)) return;
-        if (!V2pnRoutePlan.Set(_config.UiItem, domain, false, direct, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 0)) return;
+        if (!V2pnRoutePlan.Set(_config.UiItem, domain, false, direct, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 0))
+        {
+            NoticeManager.Instance.Enqueue(L.RuleLimit);
+            return;
+        }
         _config.UiItem.V2pnSiteRules![^1].Subdomains = _subdomains.IsChecked == true;
         _input.Text = string.Empty;
         await SaveAsync();

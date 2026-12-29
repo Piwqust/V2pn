@@ -141,14 +141,24 @@ public static class V2pnBackups
                     RecoveredDamagedSettings = true;
                     return true;
                 }
-                _ = confirm(null);
-                return false;
+                // No copy to go back to. The servers are in the database, so V2pn can still work with default settings;
+                // refusing for good left a person with an app that never starts. Only when they agree.
+                if (!confirm(null) || !File.ReadAllBytes(Current).AsSpan().SequenceEqual(before)) return false;
+                Directory.CreateDirectory(Folder);
+                WriteAtomic(Path.Combine(Folder, $"damaged-{Guid.NewGuid():N}.bin"), before);
+                if (Waiting) File.Delete(Pending);
+                File.Delete(Current);
+                StartedWithDefaults = true;
+                return true;
             }
             catch (Exception ex) { Logging.SaveLog(nameof(V2pnBackups), ex); return false; }
         }
     }
 
     public static bool RecoveredDamagedSettings { get; private set; }
+
+    /// <summary>The settings could not be read and there was no copy: this start uses the default ones.</summary>
+    public static bool StartedWithDefaults { get; private set; }
 
     public static void Schedule(string? name)
     {
@@ -181,6 +191,21 @@ public static class V2pnBackups
         old.TunModeItem.EnableTun = current.TunModeItem?.EnableTun ?? false;
         old.UiItem.V2pnLanWarned = current.UiItem.V2pnLanWarned;
         old.UiItem.V2pnAutostartArg = current.UiItem.V2pnAutostartArg;
+        // Which providers' tabs are installed is written only here: with an older list V2pn takes a tab that came later for
+        // a leftover and deletes its files.
+        old.UiItem.V2pnCameFrom = current.UiItem.V2pnCameFrom;
+        old.UiItem.V2pnMarker = current.UiItem.V2pnMarker;
+        old.UiItem.V2pnTab = current.UiItem.V2pnTab;
+        old.UiItem.V2pnPartnerRoutesOffered = current.UiItem.V2pnPartnerRoutesOffered;
+        // The route in use is in the database and stays, so the source of the lists it names stays with it. The other source
+        // has no such lists, and the next update of them would leave a route no core accepts.
+        if (current.ConstItem != null)
+        {
+            old.ConstItem ??= new();
+            old.ConstItem.GeoSourceUrl = current.ConstItem.GeoSourceUrl;
+            old.ConstItem.SrsSourceUrl = current.ConstItem.SrsSourceUrl;
+            old.ConstItem.RouteRulesTemplateSourceUrl = current.ConstItem.RouteRulesTemplateSourceUrl;
+        }
     }
 
     // Only return section names. The UI never needs to see account details or saved secrets.

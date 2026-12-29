@@ -1,8 +1,17 @@
 namespace ServiceLib;
 
 /// <summary>The app keeps serving traffic until the updater has tested the staged package and the active profile.</summary>
-internal static class V2pnUpdateGuard
+public static class V2pnUpdateGuard
 {
+    /// <summary>
+    /// This start is the trial of a new version: AmazTool compares the server and the mode with those before the update for
+    /// up to 35 s. What V2pn does by itself at a start (a provider's autoconnect) waits until then, or a good version is
+    /// taken for one that changed the connection and rolled back.
+    /// </summary>
+    public static bool InTrial { get; private set; }
+
+    public static readonly TimeSpan TrialTime = TimeSpan.FromSeconds(40);
+
     internal static V2pnUpdatePlan Capture()
     {
         var config = ConfigTextHandler.Config;
@@ -12,21 +21,25 @@ internal static class V2pnUpdateGuard
         var path = Path.Combine(Utils.StartupPath(), "binConfigs", Global.CoreConfigFileName);
         if (!Path.TrimEndingDirectorySeparator(Utils.StartupPath()).Equals(
                 Path.TrimEndingDirectorySeparator(Utils.GetBaseDirectory()), StringComparison.OrdinalIgnoreCase)
-            || active != live.HasValue || CoreManager.Instance.ActiveHelperPid != null
-            || active && (V2pnCoreWatch.State != EV2pnCoreState.Running || config.TunModeItem.EnableTun ||
-                AppManager.Instance.RunningCoreType != ECoreType.Xray || !File.Exists(path) || inbound == null ||
-                string.IsNullOrEmpty(config.IndexId) || config.SystemProxyItem.SysProxyType == ESysProxyType.Pac ||
-                inbound.AllowLANConn && (inbound.NewPort4LAN || config.UiItem.V2pnTrustedLan != null)))
+            || active != live.HasValue
+            || active && (V2pnCoreWatch.State != EV2pnCoreState.Running || !File.Exists(path) || inbound == null ||
+                string.IsNullOrEmpty(config.IndexId) ||
+                // The relay of the trusted network listens on the same port as the core, so whose port it is cannot be told.
+                inbound.AllowLANConn && config.UiItem.V2pnTrustedLan != null))
         {
             throw new InvalidOperationException("The current connection cannot be verified.");
         }
 
         var check = config.SpeedTestItem.SpeedPingTestUrl;
         var hash = active ? V2pnUpdatePlan.HashFile(path) : "";
+        // The tunnel and a second core cannot be tried beside the ones in use, and other cores' check commands may go to the
+        // network. Those connections are protected by the check before, the trial after and the way back.
+        var testable = AppManager.Instance.RunningCoreType == ECoreType.Xray && !config.TunModeItem.EnableTun
+            && CoreManager.Instance.ActiveHelperPid == null;
         return new(active, inbound?.LocalPort ?? 0, inbound?.AllowLANConn == true,
-            config.SystemProxyItem.SysProxyType == ESysProxyType.ForcedChange,
+            inbound is { AllowLANConn: true, NewPort4LAN: false }, (int)config.SystemProxyItem.SysProxyType, config.TunModeItem.EnableTun,
             string.IsNullOrWhiteSpace(check) ? Global.SpeedPingTestUrls[0] : check,
-            hash.Length == 0 ? "" : "xray", hash, V2pnUpdatePlan.HashId(config.IndexId),
+            hash.Length == 0 ? "" : testable ? V2pnUpdatePlan.CheckedCore : V2pnUpdatePlan.OtherCore, hash, V2pnUpdatePlan.HashId(config.IndexId),
             live ?? 0, V2pnConnectionService.Instance.Requests);
     }
 
@@ -53,6 +66,7 @@ internal static class V2pnUpdateGuard
         var id = Environment.GetEnvironmentVariable(V2pnUpdatePlan.TrialVariable);
         Environment.SetEnvironmentVariable(V2pnUpdatePlan.TrialVariable, null);
         if (!Guid.TryParseExact(id, "N", out _)) return;
+        InTrial = true;
         _ = Task.Run(async () =>
         {
             if (!OperatingSystem.IsWindows()) return;

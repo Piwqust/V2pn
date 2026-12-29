@@ -46,7 +46,7 @@ internal static partial class InstallFlow
         var core = xrayOwner(port);
         if (core <= 0 || string.IsNullOrWhiteSpace(url))
             throw new InvalidDataException("The active Xray proxy cannot be verified.");
-        return new(true, port, lan, mode == 1, url, "xray",
+        return new(true, port, lan, lan, mode, false, url, V2pnUpdatePlan.CheckedCore,
             V2pnUpdatePlan.HashFile(Path.Combine(root, "binConfigs", "config.json")),
             V2pnUpdatePlan.HashId(id), core, 0);
     }

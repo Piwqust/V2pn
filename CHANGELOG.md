@@ -2,6 +2,21 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## 1.10.8
+
+A review of everything between 1.10.1 and 1.10.7. Most of these faults appeared in those versions.
+
+- A server that stops answering is recognized again. Since 1.10.4 V2pn took it for a TLS error of the check site, so it did not switch to another server, did not offer to find one and did not restart the connection after a network change.
+- When a core refuses its configuration, V2pn says why: a bad key, unknown server settings or a missing rule list. For a missing list there is a button that downloads the lists and connects. A slow check of the configuration no longer counts as a refusal.
+- Automatic updates on Windows wait for the connection. In 1.10.7 a downloaded update was put off whenever the core came up later than the window, which is usual on a slow computer or right after signing in. VPN mode, sing-box and mihomo servers and a separate LAN port can be updated while connected too, with the same check afterwards and the same way back. An update while disconnected is no longer rolled back when the provider asks V2pn to connect at start, and the core's log no longer blocks updates.
+- Disconnect always works at once, work protection or not, from the tray and by a hotkey too. The question about interrupting connections comes up in the main window, where it can be answered, and is also asked in the server table and for a provider's route. Settings can be saved after confirming; rules and DNS wait for the next connection.
+- Restoring settings keeps installed provider tabs and the source of the rule lists. If the settings file is damaged and there is no copy, V2pn offers to start with default settings and keeps the file, on macOS and Linux too. A full restore that failed says so after the restart and leaves no copies of keys behind.
+- Going back to "All" in the log no longer clears it, and a long log loses its oldest lines instead of all of them. Three commands of Ctrl+K that did nothing open their pages again. Server names there keep their underscores.
+- A program that was not added to the rules is no longer shown as added. A declined route is no longer highlighted. A typo in a server's port no longer empties the field.
+- The trusted network mode works with custom servers that have a port of their own, survives one missed answer from the router and no longer cuts a download after 30 seconds. A LAN port with only a user name or only a password is named as the reason a mihomo server does not start.
+- A provider's site that does not answer is no longer reported as "invalid subscription content".
+- The portable copy tool also carries over your own rule lists and sing-box lists, and starts on Windows without PowerShell 7.
+
 ## 1.10.7
 
 - Windows checks a separate copy of the active Xray configuration and local routing data before closing V2pn for an update. If the check fails, the current client stays open.

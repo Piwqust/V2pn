@@ -106,11 +106,17 @@ public sealed class AppRulesView : UserControl, IPopupView
     private bool Listed(string process) =>
         Apps.Any(a => V2pnPresetRules.ProgramKey(a.Process) == V2pnPresetRules.ProgramKey(process));
 
-    private async Task AddAsync(string process)
+    /// <summary>False when nothing was added: the person changed their mind, or the list is full.</summary>
+    private async Task<bool> AddAsync(string process)
     {
-        if (!await MainWindow.ConfirmRouteEditAsync(_config)) return;
-        if (!V2pnRoutePlan.Set(_config.UiItem, process, true, true, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 0)) return;
+        if (!await MainWindow.ConfirmRouteEditAsync(_config)) return false;
+        if (!V2pnRoutePlan.Set(_config.UiItem, process, true, true, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 0))
+        {
+            NoticeManager.Instance.Enqueue(L.RuleLimit);
+            return false;
+        }
         await SaveAsync();
+        return true;
     }
 
     private async Task RemoveAsync(V2pnAppRule app)
@@ -282,8 +288,7 @@ public sealed class AppRulesView : UserControl, IPopupView
         row.Click += async (_, _) =>
         {
             row.IsEnabled = false;
-            added.IsVisible = true;
-            await AddAsync(program.Process);
+            row.IsEnabled = !(added.IsVisible = await AddAsync(program.Process));
         };
         return row;
     }

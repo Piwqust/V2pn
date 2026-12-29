@@ -5,7 +5,23 @@ namespace v2rayN.Desktop.Views;
 public partial class MsgView : ReactiveUserControl<MsgViewModel>
 {
     private string _quick = "";
+    // Everything of late, for the quick filters; the window shows the last lines of what passes the chosen one.
     private readonly StringBuilder _recentLog = new();
+    private const int RecentLength = 2_000_000;
+    private const int KeepLines = 400;
+
+    /// <summary>The last <paramref name="count"/> lines of <paramref name="text"/>, from the start of a line.</summary>
+    private static string LastLines(string text, int count)
+    {
+        var at = text.EndsWith('\n') ? text.Length - 1 : text.Length;
+        for (var i = 0; i < count; i++)
+        {
+            at = at <= 0 ? -1 : text.LastIndexOf('\n', at - 1);
+            if (at < 0) return text;
+        }
+        return text[(at + 1)..];
+    }
+
     private string FilterQuick(string text) => _quick.Length == 0 ? text :
         string.Join("", System.Text.RegularExpressions.Regex.Split(text, @"(?<=\n)")
             .Where(s => System.Text.RegularExpressions.Regex.IsMatch(s, _quick)));
@@ -29,7 +45,8 @@ public partial class MsgView : ReactiveUserControl<MsgViewModel>
                     filter.Classes.Set("accent", filter == b);
                     filter.Classes.Set("ghost", filter != b);
                 }
-                txtMsg.Text = FilterQuick(_recentLog.ToString());
+                txtMsg.Text = LastLines(FilterQuick(_recentLog.ToString()), KeepLines);
+                if (togScrollToEnd.IsChecked ?? true) txtMsg.ScrollToEnd();
             };
             quickFilters.Children.Add(b);
         }
@@ -57,19 +74,17 @@ public partial class MsgView : ReactiveUserControl<MsgViewModel>
 
     private void ShowMsg(object msg)
     {
-        //var lineCount = txtMsg.LineCount;
-        //if (lineCount > ViewModel?.NumMaxMsg)
-        //{
-        //    var cutLine = txtMsg.Document.GetLineByNumber(lineCount - KeepLines);
-        //    txtMsg.Document.Remove(0, cutLine.Offset);
-        //}
         if (txtMsg.LineCount > ViewModel?.NumMaxMsg)
         {
-            ClearMsg();
+            // The oldest lines go. Wiping the window here took the lines a person was reading, and all of the log with them.
+            txtMsg.Text = LastLines(txtMsg.Text, KeepLines);
         }
 
         var line = msg.ToString() ?? "";
-        if (_recentLog.Length + line.Length > 2_000_000) _recentLog.Clear();
+        if (_recentLog.Length + line.Length > RecentLength)
+        {
+            _recentLog.Remove(0, Math.Min(_recentLog.Length, Math.Max(line.Length, RecentLength / 4)));
+        }
         _recentLog.Append(line);
         txtMsg.AppendText(FilterQuick(line));
         if (togScrollToEnd.IsChecked ?? true)

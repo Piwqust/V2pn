@@ -60,7 +60,8 @@ public class SubscriptionHandler(
                 var result = await processor.DownloadAllSubscriptions();
 
                 // Process download result
-                var imported = await ProcessDownloadResult(item.Id, result, hashCode);
+                var imported = await ProcessDownloadResult(item.Id, result, hashCode, processor.MainHeaders != null ? null
+                    : processor.MainStatus is { } answer and not (>= 200 and < 300) ? $"HTTP {answer}" : SafeDetail(processor.MainError) ?? "-");
                 // V2pn: a verified partner's panel may move the subscription to another of its domains.
                 if (imported)
                 {
@@ -82,7 +83,8 @@ public class SubscriptionHandler(
             {
                 var hashCode = $"{listed.Remarks}->";
                 var detail = V2pnNetworkIssue.Detail(ex);
-                Logging.SaveLog($"V2pn: subscription update failed ({detail ?? ex.GetType().Name})");
+                // The message can quote the link or a server; where it happened cannot.
+                Logging.SaveLog($"V2pn: subscription update failed ({detail ?? ex.GetType().Name}){(detail == null ? "\n" + ex.StackTrace : string.Empty)}");
                 await SubInfoManager.Instance.RecordAttemptAsync(listed.Id,
                     detail == null ? EV2pnSubUpdateResult.Failed : EV2pnSubUpdateResult.Unreachable, detail, listed.Url);
                 await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgFailedImportSubscription}");
@@ -225,11 +227,15 @@ public class SubscriptionHandler(
         return true;
     }
 
-    private async Task<bool> ProcessDownloadResult(string id, string result, string hashCode)
+    /// <param name="unreachable">Why the provider's site gave nothing: a safe code, "-" when there is none; null when it answered.</param>
+    private async Task<bool> ProcessDownloadResult(string id, string result, string hashCode, string? unreachable)
     {
         if (result.IsNullOrEmpty())
         {
-            await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgSubscriptionDecodingFailed}");
+            // "Invalid content" for a site that did not answer sent people to look for a fault in their link.
+            await updateFunc?.Invoke(false, unreachable == null ? $"{hashCode}{ResUI.MsgSubscriptionDecodingFailed}"
+                : unreachable == "-" ? $"{hashCode}{ResUI.MsgFailedImportSubscription}"
+                : $"{hashCode}{ResUI.MsgFailedImportSubscription} ({unreachable})");
             return false;
         }
 

@@ -156,7 +156,7 @@ public partial class BackupAndRestoreViewModel : MyReactiveObject
     {
         if (string.IsNullOrWhiteSpace(fileName) || !await _restoring.WaitAsync(0)) return;
         var target = Utils.GetConfigPath();
-        var stage = Path.Combine(target, ".profile-" + Guid.NewGuid().ToString("N"));
+        var stage = V2pnProfileArchive.NewStage(target);
         var keepFiles = false;
         try
         {
@@ -172,6 +172,13 @@ public partial class BackupAndRestoreViewModel : MyReactiveObject
                 return;
             }
             if (!CanRestore()) return;
+            if (V2pnProfileArchive.HasLinkedFiles(stage, target))
+            {
+                DisplayOperationMsg(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru"
+                    ? "В папке guiConfigs есть файл-ссылка. Замените его обычным файлом и повторите."
+                    : "A file in guiConfigs is a link. Replace it with a regular file and try again.");
+                return;
+            }
             await AppManager.Instance.AppExitAsync(false);
             await SQLiteHelper.Instance.DisposeDbConnectionAsync();
             try
@@ -180,9 +187,9 @@ public partial class BackupAndRestoreViewModel : MyReactiveObject
             }
             catch (Exception ex)
             {
-                keepFiles = true;
+                keepFiles = V2pnProfileArchive.HoldsOriginals(stage);
                 Logging.SaveLog("V2pn profile restore", ex);
-                DisplayOperationMsg(ResUI.OperationFailed);
+                Clean(() => V2pnProfileArchive.MarkFailed(target));
             }
             if (Utils.IsWindows()) ProcUtils.RebootAsAdmin(false);
             else if (Utils.UpgradeAppExists(out var upgradeFileName))
@@ -192,7 +199,9 @@ public partial class BackupAndRestoreViewModel : MyReactiveObject
         catch (Exception ex)
         {
             Logging.SaveLog("V2pn profile archive", ex);
-            DisplayOperationMsg(ResUI.LocalRestoreInvalidZipTips);
+            // A full disk or a locked file is no fault of the archive.
+            DisplayOperationMsg(ex is IOException or UnauthorizedAccessException
+                ? $"{ResUI.OperationFailed} {ex.Message}" : ResUI.LocalRestoreInvalidZipTips);
         }
         finally
         {

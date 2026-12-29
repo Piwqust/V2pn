@@ -147,7 +147,7 @@ public partial class MainWindow
                 {
                     await PersistRulesAsync(before, ui.V2pnTemporaryRoutes);
                 }
-                else if (!await _host.SelectPresetAsync(kind))
+                else if (!await _host.SelectPresetAsync(kind, confirmed: true))
                 {
                     throw new InvalidOperationException("Failed to apply preset.");
                 }

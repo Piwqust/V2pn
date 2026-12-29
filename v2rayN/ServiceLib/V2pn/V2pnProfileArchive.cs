@@ -4,7 +4,7 @@ namespace ServiceLib;
 
 // Full profile import/export. Keep configuration, database and custom server files together.
 // Never export local history, temporary saves, restore requests, or open SQLite sidecars.
-internal static class V2pnProfileArchive
+public static class V2pnProfileArchive
 {
     internal const string Database = "guiNDB.db";
     private const string DirectoryName = "guiConfigs";
@@ -111,6 +111,52 @@ internal static class V2pnProfileArchive
         var json = JsonUtils.Serialize(cfg, true, true);
         if (string.IsNullOrEmpty(json)) throw new InvalidDataException();
         File.WriteAllText(pathConfig, json);
+    }
+
+    private const string StagePrefix = ".profile-";
+    private const string FailedMark = "v2pn-restore-failed.tmp";
+
+    internal static string NewStage(string target) => Path.Combine(target, StagePrefix + Guid.NewGuid().ToString("N"));
+
+    /// <summary>A file of the profile that is a link cannot be replaced as a whole; known before V2pn goes down for the restore.</summary>
+    internal static bool HasLinkedFiles(string stage, string target) =>
+        Directory.GetFiles(stage).Any(file => new FileInfo(Path.Combine(target, Path.GetFileName(file))).LinkTarget != null);
+
+    /// <summary>Files of the old profile that a failed restore could not put back: the only case its folder must stay.</summary>
+    internal static bool HoldsOriginals(string stage)
+    {
+        var previous = Path.Combine(stage, "previous");
+        return Directory.Exists(previous) && Directory.EnumerateFileSystemEntries(previous).Any();
+    }
+
+    /// <summary>The restore runs after the window is gone, so the next start is the first that can say it failed.</summary>
+    internal static void MarkFailed(string target) => File.WriteAllText(Path.Combine(target, FailedMark), string.Empty);
+
+    /// <summary>
+    /// At start: whether the last full restore failed, said once, and the leftovers of interrupted ones are gone. They
+    /// hold keys and addresses of servers.
+    /// </summary>
+    public static bool TakeFailed(string target)
+    {
+        try
+        {
+            foreach (var stage in Directory.GetDirectories(target, StagePrefix + "*").Where(d => !HoldsOriginals(d)))
+            {
+                Directory.Delete(stage, true);
+            }
+            var mark = Path.Combine(target, FailedMark);
+            if (!File.Exists(mark))
+            {
+                return false;
+            }
+            File.Delete(mark);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("V2pn profile archive", ex);
+            return false;
+        }
     }
 
     internal static void Commit(string stage, string target)

@@ -1,5 +1,6 @@
 using Avalonia.Layout;
 using v2rayN.Desktop.Common;
+using v2rayN.Desktop.Manager;
 using v2rayN.Desktop.ViewModels;
 using Process = System.Diagnostics.Process;
 
@@ -35,7 +36,15 @@ public partial class MainWindow
     private bool _wasProtected;
     private void StartActivity()
     {
-        if (V2pnBackups.RecoveredDamagedSettings)
+        if (V2pnProfileArchive.TakeFailed(Utils.GetConfigPath()))
+            Dispatcher.UIThread.Post(() => ShowToast(ToastKind.Error, Txt(
+                "Профиль из копии не восстановлен: файлы были заняты. Работают прежние настройки и серверы.",
+                "The profile was not restored: its files were in use. Your previous settings and servers are active.")));
+        if (V2pnBackups.StartedWithDefaults)
+            Dispatcher.UIThread.Post(() => ShowToast(ToastKind.Warning, Txt(
+                "V2pn запущен с настройками по умолчанию. Проверьте режим, порт, доступ по LAN и защиту от утечек.",
+                "V2pn started with default settings. Review the mode, port, LAN access and leak protection.")));
+        else if (V2pnBackups.RecoveredDamagedSettings)
             Dispatcher.UIThread.Post(() => ShowToast(ToastKind.Warning, Txt(
                 "Настройки восстановлены из копии. Проверьте LAN и маршрут. Управление из командной строки выключено.",
                 "Settings recovered. Review LAN and routing. Command-line control is off.")));
@@ -106,14 +115,34 @@ public partial class MainWindow
     private async Task<bool> ConfirmWorkChangeAsync()
     {
         if (!V2pnWorkGuard.Active || !V2pnConnectionService.Instance.IsConnected) return true;
-        return await UI.ShowYesNo(Txt("Включено «Не прерывать работу». Изменение может оборвать текущие соединения. Продолжить?",
+        // Asked from the tray panel or by a hotkey, the question needs a window that stays: the panel closes as soon as it
+        // loses the focus and takes its dialogs with it, and a hidden window cannot own one.
+        var owner = WindowDialog.TryGetOwnerWindow();
+        if (!owner.IsVisible || !BelongsToMain(owner))
+        {
+            ShowHideWindow(true);
+            owner = this;
+        }
+        return await UI.ShowYesNo(owner, Txt("Включено «Не прерывать работу». Изменение может оборвать текущие соединения. Продолжить?",
             "Work protection is on. This may interrupt ongoing connections. Continue?"), Txt("Продолжить","Continue"),danger:true) == ButtonResult.Yes;
+    }
+
+    private bool BelongsToMain(Window window)
+    {
+        for (var w = window; w != null; w = w.Owner as Window)
+        {
+            if (ReferenceEquals(w, this)) return true;
+        }
+        return false;
     }
 
     internal async Task OpenActivityAsync(int tab = 0)
     {
         var panel = new ActivityPanel(this,tab);
         await ShowPopupAsync(panel);
+        // This goes on inside the panel's own Closed event, while the window still counts it as open, and the next popup
+        // would be refused without a word. One turn of the dispatcher later it is gone.
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
         if (panel.Next != null && !_quitStarted) await panel.Next();
     }
 
@@ -224,7 +253,9 @@ public partial class MainWindow
 
             void AddResult(string name, Action action)
             {
-                var item = Act(Shorten(name,80),action);
+                var item = Act(name,action);
+                // As text, not as the button's caption: there an underscore marks an access key and disappears ("NL_01").
+                item.Content = new TextBlock { Text = Shorten(name,80), TextTrimming = TextTrimming.CharacterEllipsis };
                 ToolTip.SetTip(item, name);
                 Avalonia.Automation.AutomationProperties.SetName(item, name);
                 item.Classes.Add("ghost");
@@ -242,8 +273,8 @@ public partial class MainWindow
                 var remaining = 50 - list.Children.Count;
                 if (query.Length > 0)
                 {
-                    var find = Act(Txt("Искать в настройках   ·   ","Search settings   ·   ") + Shorten(query, 45),
-                        () => Leave(() => _host.ViewModel?.SearchSettingsAsync(query) ?? Task.CompletedTask));
+                    var find = Act("", () => Leave(() => _host.ViewModel?.SearchSettingsAsync(query) ?? Task.CompletedTask));
+                    find.Content = new TextBlock { Text = Txt("Искать в настройках   ·   ","Search settings   ·   ") + Shorten(query, 45) };
                     ToolTip.SetTip(find, query);
                     find.HorizontalAlignment = HorizontalAlignment.Stretch;
                     find.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -435,7 +466,13 @@ public partial class MainWindow
                 Act(Txt("Диагностика","Diagnostics"),()=>Leave(_host.ShowDiagnosticsAsync)),
                 Act(V2pnHistory.Enabled ? Txt("Отключить и очистить","Disable and clear") : Txt("Включить историю","Enable history"),
                     ()=> { if (V2pnHistory.Enabled) Confirm(Txt("Удалить локальную историю за неделю?","Clear local history?"),()=> {V2pnHistory.Reset(false);Select(1);});
-                            else { V2pnHistory.Reset(true); Select(1); } })));
+                            else
+                            {
+                                V2pnHistory.Reset(true);
+                                // The checks are kept per network; without its key those of this session would count for none.
+                                _ = V2pnNetworkId.RefreshAsync();
+                                Select(1);
+                            } })));
         }
 
         private void Confirm(string text, Action run)

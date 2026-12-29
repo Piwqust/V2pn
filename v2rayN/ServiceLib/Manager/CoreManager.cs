@@ -222,11 +222,16 @@ public class CoreManager
             var info = CoreInfoManager.Instance.GetCoreInfo(type);
             var error = ResUI.FailedToRunCore;
             var exe = info == null ? null : CoreInfoManager.Instance.GetCoreExecFile(info, out error);
-            if (!result.Success || string.IsNullOrEmpty(exe) || (V2pnCorePreflight.Supported(type) &&
-                !await V2pnCorePreflight.CheckAsync(type, exe, path)))
+            var check = !result.Success || string.IsNullOrEmpty(exe) ? new(false)
+                : V2pnCorePreflight.Supported(type) ? await V2pnCorePreflight.CheckAsync(type, exe, path) : new(true);
+            if (!check.Accepted)
             {
                 var reason = !result.Success ? result.Msg ?? ResUI.FailedGenDefaultConfiguration
-                    : string.IsNullOrEmpty(exe) ? error : string.Format(ResUI.MsgV2pnPreflightFailed, type);
+                    : string.IsNullOrEmpty(exe) ? error
+                    : check.Error is { } said ? $"{string.Format(ResUI.MsgV2pnPreflightFailed, type)} {said.Line}"
+                    : string.Format(ResUI.MsgV2pnPreflightFailed, type);
+                // The core never ran, so nothing else will say why: a missing rule list, a bad key, a transport it does not know.
+                V2pnCoreWatch.NoteCoreError(check.Error);
                 V2pnCoreWatch.NoteProblem(reason);
                 await UpdateFunc(true, reason);
                 return null;

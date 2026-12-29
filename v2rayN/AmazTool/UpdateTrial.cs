@@ -8,7 +8,8 @@ internal static class UpdateTrial
     internal static bool Healthy(bool connected, Func<bool> exited, Func<TimeSpan, bool> probe,
         Func<TimeSpan> elapsed, Action<TimeSpan> sleep)
     {
-        var deadline = TimeSpan.FromSeconds(connected ? 22 : 12);
+        // Long enough for a slow computer and for the tunnel's adapter; the way back starts only after it.
+        var deadline = TimeSpan.FromSeconds(connected ? 35 : 12);
         var consecutive = 0;
         while (elapsed() < deadline)
         {
@@ -29,7 +30,7 @@ internal static class UpdateTrial
 
     internal static bool Probe(Installer installer, V2pnUpdatePlan plan, int pid, TimeSpan timeout) =>
         UpdateState.Matches(installer.Root, plan, checkGenerated: false) &&
-        UpdateHealth.Probe(pid, installer.Root, plan.Port, plan.Lan, plan.SystemProxy, plan.CheckUrl, timeout);
+        UpdateHealth.Probe(pid, installer.Root, plan.Port, plan.Wildcard, plan.SystemProxy, plan.CheckUrl, timeout);
 
     // Console.In is synchronized. Calling its ReadLineAsync can block before a timeout is applied.
     internal static string? ReadReply(TextReader input, TimeSpan timeout) =>
@@ -40,7 +41,7 @@ internal static class UpdateTrial
     {
         if (!stillRunning() || !UpdateState.Matches(installer.Root, plan, checkGenerated: true))
             throw new InvalidDataException("The saved profile does not match the running app.");
-        if (plan.ConfigHash.Length != 0)
+        if (plan.Core == V2pnUpdatePlan.CheckedCore)
         {
             UpdateProfile.Validate(installer.Root, installer.StagedRoot, Path.Combine(installer.Work, "profile"),
                 plan.Core, plan.ConfigHash);

@@ -235,6 +235,11 @@ public static partial class L
         "Откроет отчёт об ошибке на GitHub с этим текстом. Ничего не отправится, пока вы не нажмёте «Submit»; опишите, что произошло.");
     public static string DiagCopied => T("Copied", "Скопировано");
     public static string FixChangePort => T("Change port", "Сменить порт");
+    public static string FixDownloadLists => T("Download lists", "Скачать списки");
+    public static string ListsDownloading => T("Downloading the rule lists…", "Скачиваем списки правил…");
+    public static string ListsDownloadFailed => T("Couldn't download the rule lists. Check the internet connection and try again, or choose another route.",
+        "Не удалось скачать списки правил. Проверьте интернет и повторите или выберите другой маршрут.");
+    public static string RuleLimit => T("Rule limit reached.", "Достигнут лимит правил.");
     public static string FixShowLog => T("Show log", "Открыть журнал");
     public static string FixTryVpnAgain => T("Ask for rights again", "Запросить права снова");
     public static string FixUseProxy => T("Connect as proxy", "Подключиться как прокси");
@@ -250,8 +255,8 @@ public static partial class L
             "У этого сервера неправильный ключ REALITY, поэтому ядро не запустилось. Дело в настройках сервера."),
         EV2pnCoreErrorKind.ServerSettings => T("The core cannot read this server's settings, so it could not start.",
             "Ядро не понимает настройки этого сервера, поэтому не запустилось."),
-        EV2pnCoreErrorKind.RuleList => T("A list the routing needs is missing from the core's files. Download the lists again: Settings → Rule lists.",
-            "В файлах ядра нет списка, нужного маршруту. Скачайте списки заново: Настройки → Списки правил."),
+        EV2pnCoreErrorKind.RuleList => T("A list of sites or addresses the route needs is missing from the core's files, so it could not start. Download the lists and V2pn will connect again.",
+            "В файлах ядра нет списка сайтов или адресов, нужного маршруту, поэтому оно не запустилось. Скачайте списки, и V2pn подключится снова."),
         EV2pnCoreErrorKind.PortInUse => T("A port the core needs is taken by another program.",
             "Порт, нужный ядру, занят другой программой."),
         EV2pnCoreErrorKind.NoPermission => T("The system refused the core access, so it could not start.",

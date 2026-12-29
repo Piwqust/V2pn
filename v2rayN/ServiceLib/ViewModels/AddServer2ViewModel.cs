@@ -35,6 +35,8 @@ public partial class AddServer2ViewModel : MyReactiveObject, ICloseable
     public ReactiveCommand<RxVoid, RxVoid> SaveServerCmd { get; }
     public bool IsModified { get; set; }
 
+    private readonly ProfileItem _source;
+
     public AddServer2ViewModel(ProfileItem profileItem)
     {
         _config = ConfigTextHandler.Config;
@@ -58,6 +60,7 @@ public partial class AddServer2ViewModel : MyReactiveObject, ICloseable
             await SaveServerAsync();
         });
 
+        _source = profileItem;
         SelectedSource = JsonUtils.DeepCopy(profileItem);
         Remarks = SelectedSource.Remarks;
         Address = SelectedSource.Address;
@@ -118,6 +121,8 @@ public partial class AddServer2ViewModel : MyReactiveObject, ICloseable
             NoticeManager.Instance.Enqueue(ResUI.OperationFailed);
             return false;
         }
+        // The caller compares the id of the server it asked to add with the one in use, to start it when it is the first.
+        _source.IndexId = item.IndexId;
         IsModified = true;
         return true;
     }

@@ -346,6 +346,9 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
         return port > 0 && port < Global.MaxPort - offset;
     }
 
+    /// <summary>Asks whether connections may be interrupted. Without it a protected connection keeps the form from being saved.</summary>
+    public Func<Task<bool>>? ConfirmInterruption { get; init; }
+
     private async Task SaveSettingAsync()
     {
         if (!ValidLocalPort(LocalPort, SecondLocalPortEnabled, AllowLANConn, NewPort4LAN))
@@ -355,7 +358,7 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
         }
         if (AllowLANConn && NewPort4LAN && User.IsNotEmpty() != Pass.IsNotEmpty())
         {
-            NoticeManager.Instance.Enqueue(ResUI.TbSettingsNewPort4LAN + " — " + ResUI.CheckServerSettings);
+            NoticeManager.Instance.Enqueue(V2pnLan.HalfCredentialsMessage);
             return;
         }
         var fragmentLengths = Utils.String2List(FragmentLengths) ?? [];
@@ -369,8 +372,16 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
         }
         if (V2pnWorkGuard.Active && CoreManager.Instance.IsConnectionAlive)
         {
-            NoticeManager.Instance.Enqueue(V2pnWorkGuard.Warning);
-            return;
+            // The form stays open with everything typed in it, whatever the answer is.
+            if (ConfirmInterruption == null)
+            {
+                NoticeManager.Instance.Enqueue(V2pnWorkGuard.Warning);
+                return;
+            }
+            if (!await ConfirmInterruption())
+            {
+                return;
+            }
         }
         V2pnBackups.Capture();
         var needReboot = EnableStatistics != _config.GuiItem.EnableStatistics

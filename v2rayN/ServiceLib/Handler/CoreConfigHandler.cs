@@ -39,6 +39,7 @@ public static class CoreConfigHandler
         }
 
         if (context.AppConfig?.UiItem?.V2pnTrustedLan != null && fileName.IsNotEmpty() &&
+            context.AppConfig.Inbound?.FirstOrDefault()?.AllowLANConn == true &&
             !V2pnLan.LoopbackOnly(await File.ReadAllTextAsync(fileName), context.RunCoreType))
         {
             result.Success = false;

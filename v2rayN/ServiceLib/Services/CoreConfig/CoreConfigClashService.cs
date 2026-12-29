@@ -182,7 +182,8 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
         catch (Exception ex)
         {
             Logging.SaveLog(_tag, ex);
-            ret.Msg = ResUI.FailedGenDefaultConfiguration;
+            // The LAN listener's own checks say what to correct; anything else keeps the general words.
+            ret.Msg = ex is InvalidDataException ? ex.Message : ResUI.FailedGenDefaultConfiguration;
             return ret;
         }
     }
@@ -190,17 +191,21 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
     internal static void AddLanListener(YamlMappingNode yaml, InItem inbound, string listen = "0.0.0.0")
     {
         var port = inbound.LocalPort + (int)EInboundProtocol.socks3;
-        if (inbound.LocalPort <= 0 || port >= Global.MaxPort ||
-            inbound.User.IsNotEmpty() != inbound.Pass.IsNotEmpty())
+        if (V2pnLan.HalfCredentials(inbound))
+        {
+            throw new InvalidDataException(V2pnLan.HalfCredentialsMessage);
+        }
+        if (inbound.LocalPort <= 0 || port >= Global.MaxPort)
         {
             throw new InvalidDataException(ResUI.CheckServerSettings);
         }
 
         // Preserve independent listeners in a local profile. Do not silently replace a listener of the same name.
-        if (!yaml.Children.TryGetValue("listeners", out var node))
+        // "listeners:" with nothing after it is an empty list, as mihomo reads it.
+        if (!yaml.Children.TryGetValue("listeners", out var node) || node is YamlScalarNode { Value: null or "" or "~" or "null" })
         {
             node = new YamlSequenceNode();
-            yaml.Add("listeners", node);
+            yaml.Children["listeners"] = node;
         }
         if (node is not YamlSequenceNode listeners || listeners.Children.OfType<YamlMappingNode>()
             .Any(item => item.Children.TryGetValue("name", out var name) && name.ToString() == "v2pn-lan"))

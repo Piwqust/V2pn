@@ -19,7 +19,10 @@ internal static class V2pnNetworkIssue
             switch (e)
             {
                 case AuthenticationException:
-                case HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError }:
+                // .NET also says "secure connection" when the connection broke during the handshake (an IOException inside).
+                // That is what a dead server looks like: a core takes the local connection first and drops it when the
+                // server does not answer. Only a certificate or an alert is a fault of TLS itself.
+                case HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError, InnerException: null }:
                     return Tls;
                 case TimeoutException or OperationCanceledException:
                 case SocketException { SocketErrorCode: SocketError.TimedOut }:

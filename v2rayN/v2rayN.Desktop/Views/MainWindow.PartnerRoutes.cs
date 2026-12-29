@@ -120,7 +120,7 @@ public partial class MainWindow
     private async Task SelectPartnerRouteAsync(string id)
     {
         var vm = ViewModel;
-        if (_routeBusy || vm == null)
+        if (_routeBusy || vm == null || !await ConfirmWorkChangeAsync() || _routeBusy)
         {
             return;
         }

@@ -712,9 +712,25 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     public Task SearchSettingsAsync(string query) => OptionSettingAsync(search: query);
 
+    /// <summary>V2pn: asks whether connections may be interrupted while work protection is on; the window sets it.</summary>
+    public Func<Task<bool>>? ConfirmInterruption { get; set; }
+
+    // V2pn: rules and DNS are read when a connection starts, so under work protection they are saved and wait for the next one.
+    private async Task ReloadUnlessProtectedAsync()
+    {
+        if (V2pnWorkGuard.Active && CoreManager.Instance.IsConnectionAlive)
+        {
+            V2pnWorkGuard.MarkPending();
+            V2pnHistory.Note("deferred");
+            NoticeManager.Instance.SendMessageAndEnqueue(V2pnWorkGuard.Warning);
+            return;
+        }
+        await Reload();
+    }
+
     private async Task OptionSettingAsync(int startPage = 0, string? search = null)
     {
-        var settingViewModel = new OptionSettingViewModel { StartPage = startPage, SearchText = search };
+        var settingViewModel = new OptionSettingViewModel { StartPage = startPage, SearchText = search, ConfirmInterruption = ConfirmInterruption };
         var ret = await AppManager.Instance.WindowDialog.ShowDialogAsync(settingViewModel);
         if (ret == true)
         {
@@ -738,7 +754,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             {
                 await StatusBarViewModel.RefreshRoutingsMenu();
             });
-            await Reload();
+            await ReloadUnlessProtectedAsync();
         }
     }
 
@@ -748,7 +764,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         var ret = await AppManager.Instance.WindowDialog.ShowDialogAsync(dnsSettingViewModel);
         if (ret == true)
         {
-            await Reload();
+            await ReloadUnlessProtectedAsync();
         }
     }
 
@@ -758,7 +774,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         var ret = await AppManager.Instance.WindowDialog.ShowDialogAsync(fullConfigTemplateViewModel);
         if (ret == true)
         {
-            await Reload();
+            await ReloadUnlessProtectedAsync();
         }
     }
 
@@ -1282,6 +1298,29 @@ public partial class MainWindowViewModel : MyReactiveObject
         await V2pnRussianSources.RestoreAsync(_config, before);
         await ConfigTextHandler.SaveConfig();
         return false;
+    }
+
+    /// <summary>
+    /// V2pn: downloads the lists again and touches nothing else of the settings, unlike a change of the preset.
+    /// <paramref name="russian"/>: from the source that has the lists of the Russian modes, kept when they arrived.
+    /// </summary>
+    public async Task<bool> DownloadRuleListsAsync(bool russian = false)
+    {
+        var files = V2pnRussianSources.StampFiles(V2pnRussianSources.GeoFiles());
+        var source = _config.ConstItem.GeoSourceUrl;
+        if (russian)
+        {
+            _config.ConstItem.GeoSourceUrl = Global.GeoFilesSources[1];
+        }
+        using var downloadService = await DownloadService.CreateDownloadServiceWithCheck();
+        await new UpdateService(downloadService, _config, (_, msg) => UpdateTaskHandler(false, msg)).UpdateGeoFileAll();
+        if (!V2pnRussianSources.FilesRefreshed(files))
+        {
+            _config.ConstItem.GeoSourceUrl = source;
+            return false;
+        }
+        await ConfigTextHandler.SaveConfig();
+        return true;
     }
 
     #endregion Presets

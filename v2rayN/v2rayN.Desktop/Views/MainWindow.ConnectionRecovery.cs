@@ -58,7 +58,12 @@ public partial class MainWindow
         else if (faulted && V2pnCoreWatch.CoreError is { } coreError)
         {
             text = L.CoreErrorText(coreError);
-            if (!coreError.IsAboutTheServer)
+            if (coreError.Kind == EV2pnCoreErrorKind.RuleList)
+            {
+                primary = (L.FixDownloadLists, DownloadListsAndConnectAsync);
+                secondary = showLog;
+            }
+            else if (!coreError.IsAboutTheServer)
             {
                 primary = showLog;
             }
@@ -136,6 +141,42 @@ public partial class MainWindow
         btnFixPrimary.IsVisible = primary != null;
         btnFixSecondary.Content = secondary?.Label;
         btnFixSecondary.IsVisible = secondary != null;
+    }
+
+    /// <summary>
+    /// The core turned the route down for a list its files lack: the files were replaced by others, or the source was
+    /// changed. Gets the lists the route in use needs and connects.
+    /// </summary>
+    private async Task DownloadListsAndConnectAsync()
+    {
+        var vm = ViewModel;
+        if (_routeBusy || vm == null)
+        {
+            return;
+        }
+        _routeBusy = true;
+        var done = false;
+        try
+        {
+            btnFixPrimary.IsEnabled = false;
+            ShowToast(ToastKind.Info, L.ListsDownloading);
+            var route = vm.StatusBarViewModel.SelectedRouting;
+            var russian = RoutingPresets.KindOf(route?.Id) is { } kind
+                ? kind != RoutingPresetKind.All
+                : route?.RuleSet?.Contains("geosite:ru-", StringComparison.OrdinalIgnoreCase) == true;
+            done = await vm.DownloadRuleListsAsync(russian);
+        }
+        finally
+        {
+            _routeBusy = false;
+            btnFixPrimary.IsEnabled = true;
+        }
+        if (!done)
+        {
+            ShowToast(ToastKind.Error, L.ListsDownloadFailed);
+            return;
+        }
+        await V2pnConnectionService.Instance.ConnectAsync();
     }
 
     /// <summary>The provider's own word that the subscription is over: expired, or out of traffic.</summary>

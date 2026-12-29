@@ -46,9 +46,7 @@ public partial class AddServerWindow
             this.Bind(ViewModel, vm => vm.CoreType, v => v.cmbCoreType.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.Remarks, v => v.txtRemarks.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.Address, v => v.txtAddress.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.Port, v => v.txtPort.Text,
-                port => port == 0 ? string.Empty : port.ToString(CultureInfo.InvariantCulture),
-                text => int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var port) ? port : 0).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.PortText, v => v.txtPort.Text).DisposeWith(disposables);
 
             this.WhenAnyValue(v => v.ViewModel.SelectedSource)
                 .KeepNotNull()

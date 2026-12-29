@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace AmazTool;
 
@@ -45,6 +46,8 @@ internal static class UpdateProfile
                 var config = Path.Combine(scratch, "config.json");
                 var exe = Path.Combine(scratch, "xray.exe");
                 File.Copy(Existing(root, "binConfigs", "config.json") ?? throw new InvalidDataException(), config);
+                var lists = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "geosite.dat", "geoip.dat" };
+                var logs = false;
                 using (var input = File.OpenRead(config))
                 {
                     if (!Convert.ToHexString(SHA256.HashData(input)).Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
@@ -53,13 +56,23 @@ internal static class UpdateProfile
                     }
                     input.Position = 0;
                     using var document = JsonDocument.Parse(input);
-                    CheckReferences(document.RootElement);
+                    CheckReferences(document.RootElement, lists);
+                    logs = document.RootElement.TryGetProperty("log", out var log) && log.ValueKind == JsonValueKind.Object &&
+                        (log.TryGetProperty("access", out _) || log.TryGetProperty("error", out _));
+                }
+                if (logs)
+                {
+                    // With the core's log switched on the config names the log files of the client in use. The check must not
+                    // write there, and the log has no say in whether the profile works: this copy goes without it.
+                    var copy = JsonNode.Parse(File.ReadAllText(config))!;
+                    copy["log"] = new JsonObject { ["loglevel"] = "none" };
+                    File.WriteAllText(config, copy.ToJsonString());
                 }
 
                 // Never use a package's default geo lists in preference to the user's Russian routing lists.
                 string? Effective(params string[] parts) => Existing(root, parts) ?? Existing(stage, parts);
                 File.Copy(Effective("bin", "xray", "xray.exe") ?? throw new InvalidDataException(), exe);
-                foreach (var name in new[] { "geosite.dat", "geoip.dat" })
+                foreach (var name in lists)
                 {
                     if (Effective("bin", name) is { } source)
                     {
@@ -137,31 +150,41 @@ internal static class UpdateProfile
         return Exists(path, directory: false) ? path : null;
     }
 
-    // Only the two standard Geo files are brought into the sandbox. Never follow custom file references.
-    private static void CheckReferences(JsonElement value, string? key = null)
+    // Brought into the sandbox: the two standard Geo files and lists of the person's own that lie beside them in bin/
+    // (ext:my-lists.dat:tag). No other reference to a file is followed.
+    private static void CheckReferences(JsonElement value, HashSet<string> lists, string? key = null)
     {
         switch (value.ValueKind)
         {
             case JsonValueKind.Object:
                 foreach (var field in value.EnumerateObject())
                 {
-                    CheckReferences(field.Value, field.Name);
+                    if (key == null && field.NameEquals("log")) continue;
+                    CheckReferences(field.Value, lists, field.Name);
                 }
                 break;
             case JsonValueKind.Array:
                 foreach (var item in value.EnumerateArray())
                 {
-                    CheckReferences(item, key);
+                    CheckReferences(item, lists, key);
                 }
                 break;
             case JsonValueKind.String:
                 var text = value.GetString()!;
-                if (text.Length != 0 && (key?.EndsWith("File", StringComparison.OrdinalIgnoreCase) == true ||
-                    ((key is "access" or "error") && text != "none") ||
-                    text.StartsWith("ext:", StringComparison.OrdinalIgnoreCase) ||
-                    text.StartsWith("ext-", StringComparison.OrdinalIgnoreCase) && text.Contains(':')))
+                if (text.Length != 0 && key?.EndsWith("File", StringComparison.OrdinalIgnoreCase) == true)
                 {
                     throw new InvalidDataException();
+                }
+                if (text.StartsWith("ext:", StringComparison.OrdinalIgnoreCase) ||
+                    text.StartsWith("ext-", StringComparison.OrdinalIgnoreCase) && text.Contains(':'))
+                {
+                    var name = text.Split(':')[1];
+                    if (!name.EndsWith(".dat", StringComparison.OrdinalIgnoreCase) || name.StartsWith('.') ||
+                        !name.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_'))
+                    {
+                        throw new InvalidDataException();
+                    }
+                    lists.Add(name);
                 }
                 break;
         }

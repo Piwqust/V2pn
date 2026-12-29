@@ -17,6 +17,25 @@ public partial class ProfilesSelectWindow
         lstProfiles.SelectionChanged += LstProfiles_SelectionChanged;
         lstProfiles.LoadingRow += LstProfiles_LoadingRow;
 
+        // The search runs a moment after the last key. The view model refuses the old rows from the first key on, so
+        // waiting for Enter left Save and a double click without any effect.
+        var searchDelay = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        searchDelay.Tick += (_, _) =>
+        {
+            searchDelay.Stop();
+            _ = ViewModel?.RefreshServers();
+        };
+        txtServerFilter.TextChanged += (_, _) =>
+        {
+            searchDelay.Stop();
+            // Clearing the filter already refreshes in the view model.
+            if (txtServerFilter.Text.Length > 0)
+            {
+                searchDelay.Start();
+            }
+        };
+        Closed += (_, _) => searchDelay.Stop();
+
         this.WhenActivated(disposables =>
         {
             this.OneWayBind(ViewModel, vm => vm.ProfileItems, v => v.lstProfiles.ItemsSource).DisposeWith(disposables);

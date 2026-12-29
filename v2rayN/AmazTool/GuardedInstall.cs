@@ -11,6 +11,7 @@ internal static partial class InstallFlow
         string zip, string version)
     {
         V2pnUpdatePlan plan;
+        var armed = false;
         try
         {
             using var owner = Process.GetProcessById(pid);
@@ -21,6 +22,7 @@ internal static partial class InstallFlow
             using var proceed = external ? new StringReader(V2pnUpdatePlan.Proceed) : null;
             UpdateTrial.Prepare(installer, plan, (TextReader?)proceed ?? Console.In, reply ?? TextWriter.Null,
                 () => !owner.HasExited, () => UpdateTrial.Probe(installer, plan, pid, TimeSpan.FromSeconds(5)));
+            armed = !external;
             if (external)
                 Console.WriteLine("Checks passed. Quit V2pn normally within 60 seconds to proceed. Otherwise no files will change.");
             // A request to install is not permission to kill the serving app. It has to exit on its own.
@@ -30,6 +32,13 @@ internal static partial class InstallFlow
         {
             Log($"Update cancelled before file replacement ({ex.GetType().Name}).");
             installer.DeleteWork();
+            if (armed)
+            {
+                // The app was told to go and is going, only slower than allowed. Nothing was replaced, so the person gets
+                // the same version back instead of no V2pn at all.
+                for (var i = 0; i < 40 && AppIsRunning(installer); i++) Thread.Sleep(500);
+                RestartIfStopped(installer);
+            }
             return;
         }
 
@@ -79,6 +88,9 @@ internal static partial class InstallFlow
                 return;
             }
 
+            Log(candidate is null or { HasExited: true } ? "The new version did not stay open. Rolling back."
+                : plan.Connected ? "The new version did not bring the connection back. Rolling back."
+                : "The new version changed the saved state. Rolling back.");
             try
             {
                 // A failed trial may still show a perfectly responsive window. Stop only our child.
@@ -94,6 +106,7 @@ internal static partial class InstallFlow
                 if (candidate is { HasExited: false } || AppIsRunning(installer))
                     throw new IOException("Cannot safely replace an app which is still running.");
                 installer.Rollback();
+                Log("The previous version and its settings are back.");
             }
             catch (Exception ex)
             {

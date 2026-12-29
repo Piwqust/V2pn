@@ -36,6 +36,7 @@ internal static class V2pnCoreInstaller
             {
                 ECoreType.Xray when name.Equals("wintun.dll", StringComparison.OrdinalIgnoreCase) => "wintun.dll",
                 ECoreType.sing_box when name.Equals("libcronet.dll", StringComparison.OrdinalIgnoreCase) => "libcronet.dll",
+                ECoreType.sing_box when name.Equals("libcronet.so", StringComparison.Ordinal) => "libcronet.so",
                 _ => null,
             };
             if (target == null)
@@ -149,7 +150,7 @@ internal static class V2pnCoreInstaller
                 }
                 try
                 {
-                    File.Move(temp, target, overwrite: backup != null);
+                    Replace(temp, target, backup != null);
                 }
                 catch
                 {
@@ -177,6 +178,23 @@ internal static class V2pnCoreInstaller
         foreach (var (_, backup) in installed)
         {
             TryDelete(backup);
+        }
+    }
+
+    // The core has just stopped: a virus scanner or the indexer may hold its file for a moment longer.
+    private static void Replace(string temp, string target, bool overwrite)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, target, overwrite);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 6 && File.Exists(temp))
+            {
+                Thread.Sleep(400);
+            }
         }
     }
 

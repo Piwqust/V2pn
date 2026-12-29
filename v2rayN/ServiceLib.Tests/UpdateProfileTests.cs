@@ -107,6 +107,29 @@ public class UpdateProfileTests
     }
 
     [Test]
+    public async Task ACoreLogDoesNotForbidUpdatesAndIsNotWrittenByTheCheck()
+    {
+        Put(Config, """{"log":{"loglevel":"warning","access":"C:\\V2pn\\guiLogs\\Vaccess.txt","error":"C:\\V2pn\\guiLogs\\Verror.txt"},"routing":{"rules":[]}}""");
+        string? tested = null;
+        UpdateProfile.Validate(_root, Stage, Scratch, "xray", Hash, info => tested = File.ReadAllText(info.ArgumentList[3]));
+        await tested!.Should().NotContain("guiLogs");
+        await tested!.Should().Contain("routing");
+        await File.ReadAllText(Config).Should().Contain("Vaccess");
+    }
+
+    [Test]
+    public async Task ListsOfThePersonsOwnAreCheckedToo()
+    {
+        Put(Config, """{"routing":{"rules":[{"domain":["ext:my-lists.dat:work"]}]}}""");
+        Put(Path.Combine(_root, "bin", "my-lists.dat"), "work");
+        string? copied = null;
+        UpdateProfile.Validate(_root, Stage, Scratch, "xray", Hash,
+            _ => copied = File.ReadAllText(Path.Combine(Scratch, "my-lists.dat")));
+        await copied.Should().BeEqualTo("work");
+        await Directory.Exists(Scratch).Should().BeFalse();
+    }
+
+    [Test]
     public async Task NeverReusesOrDeletesAnExistingFolder()
     {
         var sentinel = Path.Combine(Scratch, "keep");

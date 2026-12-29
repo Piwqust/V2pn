@@ -63,7 +63,7 @@
 
     <DockPanel x:Name="root">
         <Border Classes="dialogfooter ask" DockPanel.Dock="Bottom">
-            <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8">
+            <WrapPanel Classes="footer" HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8">
                 <Button
                     x:Name="btnYes"
                     Content="{x:Static loc:L.Ok}"

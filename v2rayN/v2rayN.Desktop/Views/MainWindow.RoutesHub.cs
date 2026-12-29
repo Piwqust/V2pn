@@ -281,7 +281,7 @@ public partial class MainWindow
                 V2pnBackups.Capture();
                 if (!V2pnRoutePlan.Set(ui, value, program, direct, RouteNow, lifetime))
                 {
-                    Message(T("Достигнут лимит правил.", "Rule limit reached."));
+                    Message(L.RuleLimit);
                     return;
                 }
                 await PersistRulesAsync(before, timers);

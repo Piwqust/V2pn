@@ -93,7 +93,7 @@ public class V2pnSessionReliabilityTests
     public async Task PreflightRejectsMissingFilesAndCancellation()
     {
         var missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-        await (await V2pnCorePreflight.CheckAsync(ECoreType.Xray, "", missing)).Should().BeFalse();
+        await (await V2pnCorePreflight.CheckAsync(ECoreType.Xray, "", missing)).Accepted.Should().BeFalse();
         await (await V2pnCorePreflight.CheckVersionAsync(ECoreType.Xray, missing)).Should().BeFalse();
         await (await V2pnCorePreflight.CheckVersionAsync(ECoreType.Xray, Environment.ProcessPath!, new(true))).Should().BeFalse();
     }

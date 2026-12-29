@@ -8,14 +8,16 @@ internal class UI
 {
     private static readonly string caption = Global.AppName;
 
-    public static async Task<ButtonResult> ShowYesNo(string msg, string? yes = null, bool danger = false, string? icon = null)
+    public static Task<ButtonResult> ShowYesNo(string msg, string? yes = null, bool danger = false, string? icon = null) =>
+        ShowYesNo(WindowDialog.TryGetOwnerWindow(), msg, yes, danger, icon);
+
+    public static async Task<ButtonResult> ShowYesNo(Window owner, string msg, string? yes = null, bool danger = false, string? icon = null)
     {
         // V2pn: v2rayN asks its delete question with one generic sentence for servers, rules and subscriptions.
         if (msg == ResUI.RemoveServer)
         {
             (msg, yes, danger) = (L.RemoveConfirm, L.MenuDelete, true);
         }
-        var owner = WindowDialog.TryGetOwnerWindow();
         var box = new MessageBoxDialog(caption, msg, yes, danger, icon: icon);
         var result = await box.ShowOver(owner);
         return result == ButtonResult.Yes ? ButtonResult.Yes : ButtonResult.No;

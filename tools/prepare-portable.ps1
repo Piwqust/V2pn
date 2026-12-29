@@ -2,7 +2,7 @@
 # Local, offline extraction only. Neither executable nor installer is run.
 [CmdletBinding()]
 param(
-    [ValidateSet('1.10.0','1.10.1','1.10.2','1.10.3','1.10.4','1.10.5','1.10.6','1.10.7')][string]$Version,
+    [ValidateSet('1.10.0','1.10.1','1.10.2','1.10.3','1.10.4','1.10.5','1.10.6','1.10.7','1.10.8')][string]$Version,
     [string]$SourceFolder,
     [switch]$Clean,
     [string]$DestinationRoot = (Join-Path $env:LOCALAPPDATA 'V2pn-Portable')
@@ -110,6 +110,38 @@ function Copy-V2pnProfile([string]$From, [string]$To) {
     }
 }
 
+# The rules of a profile name lists that live beside the cores (geosite:ru-blocked, geosite-ru-blocked.srs, ext:my.dat:tag).
+# The package brings the default files, which lack them, and no core starts with a route like that. The person's own files
+# therefore win over those of the package. Cores stay the package's: that is what the version is chosen for.
+function Copy-V2pnRuleFiles([string]$From, [string]$To) {
+    if (![IO.Directory]::Exists($From)) { return }
+    $total = 0L
+    foreach ($part in @(@('', '\.(dat|metadb|mmdb|crt|cer|pem|key)$'), @('srss', '\.srs$'))) {
+        $dir = if ($part[0]) { [IO.Path]::Combine($From, $part[0]) } else { $From }
+        if (![IO.Directory]::Exists($dir)) { continue }
+        $dir = Get-SafeLocalPath $dir
+        foreach ($path in [IO.Directory]::GetFiles($dir)) {
+            $name = [IO.Path]::GetFileName($path)
+            if ($name -notmatch $part[1]) { continue }
+            if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) { throw 'В папке bin обнаружена ссылка. Перенос отменён.' }
+            $target = if ($part[0]) { [IO.Path]::Combine($To, $part[0]) } else { $To }
+            [void][IO.Directory]::CreateDirectory($target)
+            try { $inputFile = [IO.File]::Open($path, 'Open', 'Read', 'Read') }
+            catch { throw 'Не удалось открыть базы маршрутов для копирования. Проверьте, что V2pn закрыт и файлы свободны.' }
+            try {
+                $total += $inputFile.Length
+                if ($total -gt 1GB) { throw 'Базы маршрутов превышают 1 ГБ.' }
+                $outputFile = [IO.File]::Open([IO.Path]::Combine($target, $name), 'Create', 'Write', 'None')
+                try { $inputFile.CopyTo($outputFile) } finally { $outputFile.Dispose() }
+            } finally { $inputFile.Dispose() }
+        }
+    }
+    # A server can be set to a core the package does not have. Said, not copied: it may be a backup or an old version.
+    $missing = @([IO.Directory]::GetDirectories($From) | ForEach-Object { [IO.Path]::GetFileName($_) } |
+        Where-Object { ![IO.Directory]::Exists([IO.Path]::Combine($To, $_)) })
+    if ($missing.Count) { Write-Host ('Папки ядер, которых нет в архиве, не перенесены: ' + ($missing -join ', ')) }
+}
+
 function Expand-V2pnPackage([string]$Relative, [string]$To) {
     $manifest = Get-SafeLocalPath ([IO.Path]::Combine($PSScriptRoot,'SHA256SUMS.txt'))
     $zipPath = Get-SafeLocalPath ([IO.Path]::Combine($PSScriptRoot,$Relative))
@@ -159,9 +191,9 @@ function Expand-V2pnPackage([string]$Relative, [string]$To) {
 
 if (!$Version) {
     Write-Host 'Подготовка отдельной копии V2pn. Работающий клиент останется на месте.'
-    $Version = Read-Host 'Укажите версию 1.10.7, 1.10.6, 1.10.5, 1.10.4, 1.10.3, 1.10.2, 1.10.1 или 1.10.0'
+    $Version = Read-Host 'Укажите версию 1.10.8, 1.10.7, 1.10.6, 1.10.5, 1.10.4, 1.10.3, 1.10.2, 1.10.1 или 1.10.0'
 }
-if ($Version -notin '1.10.0','1.10.1','1.10.2','1.10.3','1.10.4','1.10.5','1.10.6','1.10.7') { throw 'Неизвестная версия.' }
+if ($Version -notin '1.10.0','1.10.1','1.10.2','1.10.3','1.10.4','1.10.5','1.10.6','1.10.7','1.10.8') { throw 'Неизвестная версия.' }
 if ($Clean -and $SourceFolder) { throw 'Выберите чистую копию или перенос настроек.' }
 if (!$Clean -and !$SourceFolder) {
     $SourceFolder = Read-Host 'Введите 1 для переноса из установленного V2pn после выхода, путь к другой копии или Enter для чистой сборки'
@@ -201,22 +233,19 @@ try {
         $newProfile = [IO.Path]::Combine($stage,'guiConfigs')
         [void][IO.Directory]::CreateDirectory($newProfile)
         Copy-V2pnProfile $profile $newProfile
-        # The user's routing rules may rely on tags missing from the stock archive.
-        foreach ($name in 'geosite.dat','geoip.dat') {
-            $asset = Get-SafeLocalPath ([IO.Path]::Combine($src,'bin',$name))
-            if ([IO.File]::Exists($asset)) {
-                $target = Get-SafeLocalPath ([IO.Path]::Combine($stage,'bin',$name))
-                [IO.File]::Copy($asset,$target,$true)
-                if ((Get-FileHash -LiteralPath $asset).Hash -ne (Get-FileHash -LiteralPath $target).Hash) {
-                    throw 'Не удалось сохранить локальные базы маршрутизации.'
-                }
-            }
-        }
+        Copy-V2pnRuleFiles ([IO.Path]::Combine($src,'bin')) ([IO.Path]::Combine($stage,'bin'))
         Assert-V2pnStopped
     }
     if ((Get-SafeLocalPath $stage) -ne $stage -or [IO.Path]::GetDirectoryName($stage) -ne $parent -or
         (Get-SafeLocalPath $dest) -ne $dest -or [IO.Path]::GetDirectoryName($dest) -ne $parent) { throw 'Небезопасный путь.' }
-    [IO.Directory]::Move($stage,$dest)
+    # A virus scanner or the indexer may hold a file that was unpacked a moment ago.
+    for ($try = 1; ; $try++) {
+        try { [IO.Directory]::Move($stage,$dest); break }
+        catch {
+            if ($try -ge 20 -or ![IO.Directory]::Exists($stage) -or [IO.Directory]::Exists($dest)) { throw }
+            Start-Sleep -Milliseconds 500
+        }
+    }
 } finally {
     if ([IO.Directory]::Exists($stage) -and (Get-SafeLocalPath $stage) -eq $stage -and
         [IO.Path]::GetDirectoryName($stage) -eq $parent -and [IO.Path]::GetFileName($stage) -eq ('.preparing-' + $leaf)) {
@@ -225,7 +254,7 @@ try {
 }
 Write-Host "Подготовлена отдельная копия V2pn $Version."
 if ($Clean) { Write-Host 'Профиль не скопирован. Перед подключением настройте LAN и правила заново.' }
-else { Write-Host 'Скопированы настройки и локальная база. Папка содержит конфиденциальные данные.' }
+else { Write-Host 'Скопированы настройки, локальная база и базы маршрутов. Папка содержит конфиденциальные данные.' }
 Write-Host 'Программа не запускалась. Перед запуском другой версии завершите текущую через трей.'
 Write-Host 'Чтобы вернуться, закройте новую копию и откройте исходную. Изменения между копиями не синхронизируются.'
 Write-Output $dest

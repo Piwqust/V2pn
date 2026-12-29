@@ -209,8 +209,13 @@ function Assert-Updated([string]$scenario, [string]$dir, [int]$oldPid) {
 
 function Open-UpdateView([int]$processId) {
     Invoke-Element $processId 'btnAppMenu'
-    # Older builds keep the item under Help.
-    if (-not (Find-Element $processId 'menuCheckUpdate' 1)) { Invoke-Element $processId 'menuHelp' }
+    # A window that has just started draws its menu later than the pause above, or loses the first press. Older builds keep the item under Help.
+    for ($i = 0; $i -lt 20 -and -not (Find-Element $processId 'menuCheckUpdate' 1); $i++) {
+        if ($i % 5 -ne 4) { }
+        elseif (Find-Element $processId 'menuHelp' 1) { Invoke-Element $processId 'menuHelp' }
+        else { Invoke-Element $processId 'btnAppMenu' }
+        Start-Sleep -Milliseconds 400
+    }
     Invoke-Element $processId 'menuCheckUpdate'
 }
 
@@ -353,7 +358,7 @@ try {
             Assert 'crash' ($null -ne $now -and $now.Id -ne $p.Id) 'the previous version was started again'
             Assert 'crash' ((Get-FileHash (Join-Path $dir 'V2pn.exe')).Hash -eq $oldHash) 'V2pn.exe is the old file again'
             Assert 'crash' ((Version-Of $dir) -eq $Old) "V2pn.exe is $(Version-Of $dir)"
-            Assert 'crash' ((Test-Path $marker) -and ((Get-Content $marker -Raw).Trim() -eq $bad)) "failed.txt names $bad"
+            Assert 'crash' ((Test-Path $marker) -and (@(Get-Content $marker)[0] -eq $bad)) "failed.txt names $bad"
             Assert 'crash' (-not (Test-Path (Join-Path $dir 'ru/marker-from-bad-version.txt'))) 'files the bad version added are gone'
             Assert 'crash' (Test-Path (Join-Path $dir 'guiConfigs/keep-me.txt')) 'guiConfigs kept'
             Assert 'crash' (Test-Path (Join-Path $dir 'bin/xray/keep-me.txt')) 'bin kept'

@@ -61,7 +61,7 @@ try {
         [IO.File]::WriteAllText((Join-Path $source "bin/$asset"), "custom $asset")
     }
     $expectedCopies = 0
-    foreach ($v in '1.10.0','1.10.1','1.10.2','1.10.3','1.10.4','1.10.5','1.10.6','1.10.7') {
+    foreach ($v in '1.10.0','1.10.1','1.10.2','1.10.3','1.10.4','1.10.5','1.10.6','1.10.7','1.10.8') {
         New-FixtureArchive $v
         $separate = & $fixture -Version $v -Clean -DestinationRoot $output
         if (![IO.File]::Exists((Join-Path $separate 'V2pn.exe')) -or [IO.Directory]::Exists((Join-Path $separate 'guiConfigs'))) {
@@ -81,12 +81,12 @@ try {
         if ([IO.File]::ReadAllText($settings) -cne $basic) { throw 'Source changed.' }
     }
     $env:V2PN_FIXTURE_RUNNING = 'yes'
-    Assert-Rejected { & $fixture -Version 1.10.7 @arguments } 'V2pn работает'
+    Assert-Rejected { & $fixture -Version 1.10.8 @arguments } 'V2pn работает'
     $env:V2PN_FIXTURE_RUNNING = 'no'
     $busy = [IO.File]::Open($db,'Open','Read','None')
-    try { Assert-Rejected { & $fixture -Version 1.10.7 @arguments } 'файлы свободны' }
+    try { Assert-Rejected { & $fixture -Version 1.10.8 @arguments } 'файлы свободны' }
     finally { $busy.Dispose() }
-    foreach ($v in '1.10.2','1.10.3','1.10.4','1.10.5','1.10.6','1.10.7') {
+    foreach ($v in '1.10.2','1.10.3','1.10.4','1.10.5','1.10.6','1.10.7','1.10.8') {
         New-FixtureArchive $v
         $limited = $basic.Replace('{}','{"V2pnTrustedLan":"demo-network"}')
         [IO.File]::WriteAllText($settings,$limited)
@@ -96,6 +96,21 @@ try {
             throw 'Lost trusted LAN configuration.'
         }
     }
+    # Lists of the person's own (ext:my-lists.dat:tag, sing-box .srs) go along too; the core, its cache and other folders do not.
+    [IO.File]::WriteAllText($settings,$basic)
+    $bin = Join-Path $source 'bin'
+    foreach ($dir in 'srss','xray','naive') { [void][IO.Directory]::CreateDirectory((Join-Path $bin $dir)) }
+    foreach ($name in 'my-lists.dat','srss/geosite-ru-blocked.srs','cache.db','xray/xray.exe','naive/naive.exe') {
+        [IO.File]::WriteAllText((Join-Path $bin $name), 'mine')
+    }
+    New-FixtureArchive '1.10.8'
+    $rules = & $fixture -Version 1.10.8 @arguments
+    $expectedCopies++
+    foreach ($name in 'my-lists.dat','srss/geosite-ru-blocked.srs') {
+        if ([IO.File]::ReadAllText((Join-Path $rules "bin/$name")) -cne 'mine') { throw "Rule list lost: $name" }
+    }
+    if ([IO.File]::ReadAllText((Join-Path $rules 'bin/xray/xray.exe')) -cne '*') { throw 'The core must come from the package.' }
+    foreach ($name in 'cache.db','naive') { if (Test-Path -LiteralPath (Join-Path $rules "bin/$name")) { throw "Unexpected copy: $name" } }
     New-FixtureArchive '1.10.1'
     foreach ($field in '"V2pnTrustedLan":"home"','"V2pnTemporaryRoutes":[{}]','"V2pnProxyApps":[{}]') {
         [IO.File]::WriteAllText($settings,$basic.Replace('{}','{' + $field + '}'))

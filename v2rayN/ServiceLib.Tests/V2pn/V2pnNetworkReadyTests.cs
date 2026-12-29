@@ -35,6 +35,37 @@ public class V2pnNetworkReadyTests
     }
 
     [Test]
+    public async Task ASecondNetworksGateway_DoesNotMakeTheBoundWifiReady()
+    {
+        var vpn = A(type: NetworkInterfaceType.Ethernet) with { Name = "TorrentVPN" };
+        var wifi = A(address: false) with { Name = "Wi-Fi" };
+
+        await V2pnNetworkReady.HasRoute([vpn, wifi]).Should().BeTrue();
+        await V2pnNetworkReady.HasRoute([vpn], "Wi-Fi").Should().BeFalse();
+        await V2pnNetworkReady.HasRoute([vpn, wifi], "Wi-Fi").Should().BeFalse();
+        await V2pnNetworkReady.HasRoute([vpn, wifi with { HasAddress = true }], "wi-fi").Should().BeTrue();
+    }
+
+    [Test]
+    public async Task ARouteNeedsAUsableSourceAddressOfTheGatewaysFamily()
+    {
+        var gateway4 = IPAddress.Parse("192.0.2.1");
+        var gateway6 = IPAddress.Parse("fe80::1");
+        var ip4 = IPAddress.Parse("192.0.2.10");
+        var ip6 = IPAddress.Parse("2001:db8::10");
+
+        await V2pnNetworkReady.HasMatchingAddress([gateway4], [ip6]).Should().BeFalse();
+        await V2pnNetworkReady.HasMatchingAddress([gateway6], [ip4]).Should().BeFalse();
+        await V2pnNetworkReady.HasMatchingAddress([gateway4, gateway6],
+            [IPAddress.Any, IPAddress.IPv6Any, IPAddress.Loopback, IPAddress.IPv6Loopback,
+                IPAddress.Parse("169.254.1.1"), IPAddress.Parse("fe80::2")]).Should().BeFalse();
+        await V2pnNetworkReady.HasMatchingAddress([IPAddress.Any, IPAddress.IPv6Any], [ip4, ip6]).Should().BeFalse();
+        await V2pnNetworkReady.HasMatchingAddress([gateway4], [ip4]).Should().BeTrue();
+        await V2pnNetworkReady.HasMatchingAddress([gateway6], [ip6]).Should().BeTrue();
+        await V2pnNetworkReady.HasMatchingAddress([gateway4, gateway6], [ip6]).Should().BeTrue();
+    }
+
+    [Test]
     public async Task TheWait_EndsAsSoonAsThereIsARoute()
     {
         var polls = 0;

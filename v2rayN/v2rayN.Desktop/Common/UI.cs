@@ -17,7 +17,7 @@ internal class UI
         }
         var owner = WindowDialog.TryGetOwnerWindow();
         var box = new MessageBoxDialog(caption, msg, yes, danger, icon: icon);
-        var result = await box.ShowDialog<ButtonResult>(owner);
+        var result = await box.ShowOver(owner);
         return result == ButtonResult.Yes ? ButtonResult.Yes : ButtonResult.No;
     }
 
@@ -30,7 +30,7 @@ internal class UI
     {
         var owner = WindowDialog.TryGetOwnerWindow();
         var box = new MessageBoxDialog(caption, msg, yes, no: no, tone: tone, icon: icon, card: card);
-        return await box.ShowDialog<ButtonResult>(owner);
+        return await box.ShowOver(owner);
     }
 
     public static async Task<string?> OpenFileDialog(FilePickerFileType? filter)

@@ -151,7 +151,7 @@ public partial class SubEditView
     }
 
     /// <summary>Keeps the person's choices next to the provider's defaults; called on Save.</summary>
-    private void SaveProviderChoices()
+    private async Task SaveProviderChoicesAsync()
     {
         var source = ViewModel?.SelectedSource;
         if (_isNew || source?.Id.IsNotEmpty() != true || SubInfoManager.Instance.Get(source.Id) is not { } info
@@ -161,14 +161,14 @@ public partial class SubEditView
         }
         var ownAutoconnect = rowStartConnect.IsVisible ? cmbStartConnect.SelectedIndex == 1 : info.OwnAutoconnect;
         var ownSort = rowOrder.IsVisible ? OrderChoices.ElementAtOrDefault(cmbOrder.SelectedIndex) : info.OwnSort;
-        _ = SubInfoManager.Instance.SetOwnChoicesAsync(source.Id, ownAutoconnect, ownSort);
+        await SubInfoManager.Instance.SetOwnChoicesAsync(source.Id, ownAutoconnect, ownSort);
         if (rowPartnerConn.IsVisible)
         {
-            _ = V2pnPartnerTraffics.SetOffAsync(source.Id, togPartnerConn.IsChecked != true);
+            await V2pnPartnerTraffics.SetOffAsync(source.Id, togPartnerConn.IsChecked != true);
         }
         if (rowProviderRules.IsVisible)
         {
-            _ = V2pnProviderRouting.SetChosenAsync(source.Id, togProviderRules.IsChecked == true);
+            await V2pnProviderRouting.SetChosenAsync(source.Id, togProviderRules.IsChecked == true);
         }
     }
 
@@ -299,11 +299,11 @@ public partial class SubEditView
         source.Remarks = SubInfoManager.Instance.SuggestName(source) ?? string.Empty;
     }
 
-    public void AnnounceIfAdded()
+    private void AnnounceIfAdded()
     {
         var source = ViewModel?.SelectedSource;
         var url = source?.Url?.Trim();
-        // The id is assigned when the subscription is saved; Cancel leaves it empty.
+        // Called only after a successful save. The database can assign an id even when writing fails.
         if (!_isNew || source == null || source.Id.IsNullOrEmpty()
             || url.IsNullOrEmpty() || !(url.StartsWith(Global.HttpsProtocol) || url.StartsWith(Global.HttpProtocol)))
         {

@@ -10,6 +10,50 @@ public sealed class V2pnCheckWaiters<T> where T : class
 {
     private readonly object _gate = new();
     private TaskCompletionSource<T?>? _done;
+    private long _sequence;
+    private bool _followUp;
+
+    /// <summary>
+    /// Called on the window thread. A periodic check leaves the previous good result on screen, so a manual check
+    /// can start while it is still running. Only the newest check may publish a result or release its waiters.
+    /// A network change during a visible check asks for another pass before publishing anything.
+    /// </summary>
+    internal async Task<T?> RunLatestAsync(Func<Task<T>> probe, Func<bool> stillCurrent, Action<T> publish)
+    {
+        var sequence = ++_sequence;
+        T? result = null;
+        try
+        {
+            while (true)
+            {
+                _followUp = false;
+                var answer = await probe();
+                if (sequence != _sequence || !stillCurrent())
+                {
+                    return null;
+                }
+                if (!_followUp)
+                {
+                    publish(answer);
+                    result = answer;
+                    return answer;
+                }
+            }
+        }
+        finally
+        {
+            if (sequence == _sequence)
+            {
+                Complete(result);
+            }
+        }
+    }
+
+    internal void Invalidate()
+    {
+        ++_sequence;
+        Complete(null);
+    }
 
     /// <summary>The result of the check that follows; null when none came within <paramref name="limit"/>.</summary>
     public async Task<T?> WaitAsync(TimeSpan limit)
@@ -17,6 +61,7 @@ public sealed class V2pnCheckWaiters<T> where T : class
         TaskCompletionSource<T?> done;
         lock (_gate)
         {
+            _followUp = true;
             done = _done ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
         }
         try

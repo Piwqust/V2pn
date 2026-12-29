@@ -264,13 +264,11 @@ tools/release.ps1 -Version 1.0.1
 
 ### Cores
 
-The packages include v2rayN's set of cores (`2dust/v2rayN-core-bin`). So that two builds of the same tag do not differ, the set is pinned in `tools/cores.lock.json`: the commit and the SHA-256 of the archive for each system. The build downloads exactly that archive and stops if the hash does not match. To move to fresh cores:
+Full packages use two sets of pins. The base archive supplies Xray, Wintun, the lists and the platform layout. `tools/cores.lock.json` records the commit of `2dust/v2rayN-core-bin` and the SHA-256 of each archive. Refresh it with `tools/update-cores.ps1`.
 
-```powershell
-tools/update-cores.ps1
-```
+The base bundle can lag behind official releases. `tools/stage_cores.py` replaces its sing-box and mihomo binaries in the staging directory using `tools/core-releases.lock.json`. It includes the matching libcronet on Windows. The script needs Python 3 (`python` on Windows, `python3` on macOS) and curl. Set `V2PN_CORE_CACHE` to a directory of the original upstream archives for an offline build. In this mode a missing file fails the build. Both hashes are checked before either binary is replaced. App-only updates leave installed cores alone.
 
-and commit the changed `cores.lock.json`.
+When refreshing the base, compare both pins against the [sing-box](https://github.com/SagerNet/sing-box/releases) and [mihomo](https://github.com/MetaCubeX/mihomo/releases) releases. Use the official release asset URL and its published SHA-256 digest for every target. Keep the CPU-compatible amd64-v1 build of mihomo on x64. Check `python tools/test_stage_cores.py` and inspect the versions in a full package before committing both locks.
 
 ### Testing on a Mac without .NET
 

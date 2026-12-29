@@ -10,20 +10,24 @@ namespace ServiceLib;
 public static class V2pnNetworkReady
 {
     /// <summary>What the decision needs to know about one adapter.</summary>
-    public readonly record struct Adapter(OperationalStatus Status, NetworkInterfaceType Type, bool HasGateway, bool HasAddress);
+    public readonly record struct Adapter(OperationalStatus Status, NetworkInterfaceType Type, bool HasGateway, bool HasAddress,
+        string? Name = null);
 
-    /// <summary>An adapter that is up, is not a loopback or a tunnel, and has both an address and a gateway.</summary>
-    public static bool HasRoute(IEnumerable<Adapter> adapters) =>
-        adapters.Any(a => a.Status == OperationalStatus.Up
+    /// <summary>Another adapter's route cannot carry traffic bound to a specific interface.</summary>
+    public static bool HasRoute(IEnumerable<Adapter> adapters, string? bindInterface = null) =>
+        adapters.Any(a => (string.IsNullOrEmpty(bindInterface) || string.Equals(a.Name, bindInterface, StringComparison.OrdinalIgnoreCase))
+            && a.Status == OperationalStatus.Up
             && a.Type is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
             && a.HasGateway && a.HasAddress);
 
     /// <summary>The adapters of this computer, read now.</summary>
-    public static bool Now()
+    public static bool Now() => NowFor(null);
+
+    internal static bool NowFor(string? bindInterface)
     {
         try
         {
-            return HasRoute(NetworkInterface.GetAllNetworkInterfaces().Select(Describe));
+            return HasRoute(NetworkInterface.GetAllNetworkInterfaces().Select(Describe), bindInterface);
         }
         catch (Exception ex)
         {
@@ -39,16 +43,23 @@ public static class V2pnNetworkReady
             return new(adapter.OperationalStatus, adapter.NetworkInterfaceType, false, false);
         }
         var properties = adapter.GetIPProperties();
-        var gateway = properties.GatewayAddresses.Any(g => g.Address is { } a
-            && !a.Equals(IPAddress.Any) && !a.Equals(IPAddress.IPv6Any));
-        // An address that is not link-local: 169.254.x.x is what an adapter gives itself when nobody answered its DHCP.
-        var address = properties.UnicastAddresses.Any(u => u.Address.AddressFamily switch
+        var gateways = properties.GatewayAddresses.Select(g => g.Address).ToArray();
+        return new(adapter.OperationalStatus, adapter.NetworkInterfaceType, gateways.Length > 0,
+            HasMatchingAddress(gateways, properties.UnicastAddresses.Select(u => u.Address)), adapter.Name);
+    }
+
+    // An IPv6 router can be link-local, but an IPv6 source address cannot be for an internet destination.
+    // An IPv4 address from DHCP and an IPv6 router alone are not a usable pair.
+    internal static bool HasMatchingAddress(IEnumerable<IPAddress> gateways, IEnumerable<IPAddress> addresses)
+    {
+        var families = gateways.Where(a => !IPAddress.IsLoopback(a) && !a.Equals(IPAddress.Any)
+            && !a.Equals(IPAddress.None) && !a.Equals(IPAddress.IPv6Any)).Select(a => a.AddressFamily).ToHashSet();
+        return addresses.Any(a => families.Contains(a.AddressFamily) && !IPAddress.IsLoopback(a) && (a.AddressFamily switch
         {
-            AddressFamily.InterNetwork => u.Address.GetAddressBytes() is not [169, 254, ..],
-            AddressFamily.InterNetworkV6 => !u.Address.IsIPv6LinkLocal && !IPAddress.IsLoopback(u.Address),
+            AddressFamily.InterNetwork => !a.Equals(IPAddress.Any) && !a.Equals(IPAddress.None) && a.GetAddressBytes() is not [169, 254, ..],
+            AddressFamily.InterNetworkV6 => !a.IsIPv6LinkLocal && !a.Equals(IPAddress.IPv6Any),
             _ => false,
-        });
-        return new(adapter.OperationalStatus, adapter.NetworkInterfaceType, gateway, address);
+        }));
     }
 
     /// <summary>
@@ -61,14 +72,19 @@ public static class V2pnNetworkReady
         ready ??= Now;
         var step = poll ?? TimeSpan.FromSeconds(1);
         var waited = Stopwatch.StartNew();
-        while (!ready())
+        while (true)
         {
-            if (waited.Elapsed >= limit)
+            cancellationToken.ThrowIfCancellationRequested();
+            if (ready())
+            {
+                return waited.Elapsed;
+            }
+            var remaining = limit - waited.Elapsed;
+            if (remaining <= TimeSpan.Zero)
             {
                 return null;
             }
-            await Task.Delay(step, cancellationToken);
+            await Task.Delay(remaining < step ? remaining : step, cancellationToken);
         }
-        return waited.Elapsed;
     }
 }

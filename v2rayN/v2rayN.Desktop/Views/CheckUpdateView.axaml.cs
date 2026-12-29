@@ -167,23 +167,21 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
 
                 // A check and an update write into the same rows: one at a time.
                 vm.CheckOnlyCmd.IsExecuting
+                    .CombineLatest(vm.CheckUpdateCmd.IsExecuting, (checking, updating) => (checking, updating))
                     .ObserveOn(RxSchedulers.MainThreadScheduler)
-                    .Subscribe(busy => btnCheckUpdate.IsEnabled = !busy)
-                    .DisposeWith(disposables);
-                vm.CheckUpdateCmd.IsExecuting
-                    .ObserveOn(RxSchedulers.MainThreadScheduler)
-                    .Subscribe(busy =>
+                    .Subscribe(state =>
                     {
-                        btnCheckOnly.IsEnabled = !busy;
-                        if (busy)
+                        _partsBusy = state.checking || state.updating;
+                        if (_partsBusy)
                         {
                             _partsCheckedAt = DateTime.UtcNow;
                         }
+                        RefreshUpdateButton();
                     })
                     .DisposeWith(disposables);
 
                 // Whether there is anything to update is the first question here, so the cores answer it on their own.
-                if (DateTime.UtcNow - _partsCheckedAt > PartsCheckEvery)
+                if (!_partsBusy && CanCheckCores && DateTime.UtcNow - _partsCheckedAt > PartsCheckEvery)
                 {
                     _partsCheckedAt = DateTime.UtcNow;
                     vm.CheckOnlyCmd.Execute().Subscribe(_ => { }, _ => { });
@@ -252,14 +250,23 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
 
     private void OnRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(CheckUpdateModel.Remarks))
+        if (e.PropertyName is nameof(CheckUpdateModel.Remarks) or nameof(CheckUpdateModel.IsSelected))
         {
             Dispatcher.UIThread.Post(RefreshUpdateButton);
         }
     }
 
-    private void RefreshUpdateButton() =>
+    private bool _partsBusy;
+    private bool CanCheckCores => _watchedRows.Any(r => r.IsSelected == true && !r.IsGeoFile);
+
+    private void RefreshUpdateButton()
+    {
+        // Lists can be downloaded but have no version to check.
+        lstCheckUpdates.IsEnabled = !_partsBusy;
+        btnCheckOnly.IsEnabled = !_partsBusy && CanCheckCores;
+        btnCheckUpdate.IsEnabled = !_partsBusy && _watchedRows.Any(r => r.IsSelected == true);
         btnCheckUpdate.Classes.Set("primary", _watchedRows.Any(r => r.IsSelected == true && HasNews(r.Remarks)));
+    }
 
     private void ShowMore(bool show)
     {

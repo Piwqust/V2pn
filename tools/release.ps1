@@ -282,6 +282,7 @@ try {
             # The bundle has a single top folder (v2rayN-windows-64/bin/...); its content goes next to V2pn.exe.
             $inner = Get-ChildItem $coreDir -Directory | Select-Object -First 1
             Copy-Item -Recurse -Force (Join-Path $inner.FullName '*') $stage
+            Invoke-Checked 'python' @((Join-Path $PSScriptRoot 'stage_cores.py'), $rid, $stage)
         }
 
         if ($Preset) {

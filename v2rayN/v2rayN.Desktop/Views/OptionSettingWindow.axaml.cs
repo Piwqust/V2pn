@@ -90,15 +90,28 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
 
         this.WhenActivated(disposables =>
         {
-            this.Bind(ViewModel, vm => vm.LocalPort, v => v.txtlocalPort.Text).DisposeWith(disposables);
+            // Invalid input must not silently save the last number the integer binding could parse.
+            txtlocalPort.Text = ViewModel.LocalPort.ToString();
+            this.WhenAnyValue(v => v.txtlocalPort.Text)
+                .Subscribe(text => ViewModel.LocalPort = int.TryParse(text, out var port) ? port : 0)
+                .DisposeWith(disposables);
+            this.WhenAnyValue(v => v.ViewModel.LocalPort)
+                .Subscribe(port => txtLanPortTitle.Text = port > 0 && port < Global.MaxPort - (int)EInboundProtocol.socks3
+                    ? $"{L.OptLanPort} · {port + (int)EInboundProtocol.socks3}" : L.OptLanPort)
+                .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SecondLocalPortEnabled, v => v.togSecondLocalPortEnabled.IsChecked).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.UdpEnabled, v => v.togudpEnabled.IsChecked).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SniffingEnabled, v => v.togsniffingEnabled.IsChecked).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.RouteOnly, v => v.togrouteOnly.IsChecked).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.AllowLANConn, v => v.togAllowLANConn.IsChecked).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.NewPort4LAN, v => v.togNewPort4LAN.IsChecked).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.NewPort4LAN, v => v.txtuser.IsEnabled).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.NewPort4LAN, v => v.txtpass.IsEnabled).DisposeWith(disposables);
+            this.WhenAnyValue(v => v.ViewModel.AllowLANConn, v => v.ViewModel.NewPort4LAN, (lan, ownPort) => (lan, ownPort))
+                .Subscribe(values =>
+                {
+                    togNewPort4LAN.IsEnabled = values.lan;
+                    txtuser.IsEnabled = txtpass.IsEnabled = values.lan && values.ownPort;
+                })
+                .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.User, v => v.txtuser.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.Pass, v => v.txtpass.Text).DisposeWith(disposables);
             // Without the separate port and credentials the main port listens on every interface, unprotected.
@@ -451,10 +464,7 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         }).ToList();
         var current = ConnectionPrefs.ProxyMethod(_config);
         cmbProxyMethod.SelectedIndex = Math.Max(0, Array.IndexOf(ProxyMethods, current));
-        btnSave.Click += (_, _) => SaveProxyMethod();
-        // Saved with the rest by the Save command, which runs after Click.
         togAutoSwitch.IsChecked = V2pnAutoSwitch.Enabled(_config);
-        btnSave.Click += (_, _) => _config.UiItem.V2pnAutoSwitch = togAutoSwitch.IsChecked == true;
 
         var admin = Utils.IsAdministrator();
         txtTunAdminState.Text = admin ? L.TunAdminYes : L.TunAdminNo;
@@ -467,18 +477,15 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
     {
         cmbControl.ItemsSource = new[] { L.ControlOff, L.ControlReadOnly, L.ControlFull };
         cmbControl.SelectedIndex = Math.Clamp((int)_config.UiItem.V2pnControl, 0, 2);
-        btnSave.Click += (_, _) => _config.UiItem.V2pnControl = (EV2pnControlLevel)Math.Max(0, cmbControl.SelectedIndex);
-    }
-
-    // Connected in Proxy mode, the live mode switches too, so the change shows right away (V2pnConnectionService).
-    private static void SaveProxyMethodTo(ESysProxyType method) => V2pnConnectionService.Instance.SetProxyMethod(method);
-
-    // Runs before the Save command (Click is raised before Command executes), so the command saves it.
-    private void SaveProxyMethod()
-    {
-        if (cmbProxyMethod.SelectedIndex >= 0)
+        // A click precedes validation. Capture the choices without changing the live connection or permissions.
+        btnSave.Click += (_, _) =>
         {
-            SaveProxyMethodTo(ProxyMethods[cmbProxyMethod.SelectedIndex]);
-        }
+            if (ViewModel is { } model)
+            {
+                model.ControlChoice = (EV2pnControlLevel)Math.Max(0, cmbControl.SelectedIndex);
+                model.AutoSwitchChoice = togAutoSwitch.IsChecked == true;
+                model.ProxyMethodChoice = cmbProxyMethod.SelectedIndex >= 0 ? ProxyMethods[cmbProxyMethod.SelectedIndex] : null;
+            }
+        };
     }
 }

@@ -1,4 +1,3 @@
-using Avalonia.Media.Transformation;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
@@ -102,10 +101,10 @@ public partial class MessageBoxDialog : Window
         {
             btnYes.Content = yes;
         }
-        btnYes.Classes.Set("danger", danger);
-        // A destructive answer is never the default: Enter or Space out of habit must not delete.
-        if (danger)
+        // A destructive answer or an unencrypted download must be chosen deliberately.
+        if (danger || kind == DialogTone.Danger)
         {
+            btnYes.Classes.Add("danger");
             btnYes.IsDefault = false;
         }
 
@@ -129,9 +128,10 @@ public partial class MessageBoxDialog : Window
         // The header's close answers as Esc does: No to a plain question, neither to a choice.
         btnClose.Click += (_, _) => Close(no.IsNotEmpty() ? ButtonResult.None : ButtonResult.No);
 
-        // The content settles in with a short rise, so the dialog arrives rather than blinks in.
-        root.Opacity = 0;
-        root.RenderTransform = TransformOperations.Parse("translateY(6px)");
+        if (Motion.Enabled)
+        {
+            root.Opacity = 0;
+        }
         Opened += MessageBoxDialog_Opened;
 
         CanMinimize = false;
@@ -143,7 +143,7 @@ public partial class MessageBoxDialog : Window
     /// </summary>
     internal static (string? Head, string Body) Split(string message)
     {
-        var text = (message ?? string.Empty).Trim();
+        var text = (message ?? string.Empty).ReplaceLineEndings("\n").Trim();
         var gap = text.IndexOf("\n\n", StringComparison.Ordinal);
         if (gap > 0)
         {
@@ -170,10 +170,21 @@ public partial class MessageBoxDialog : Window
         return (head, body);
     }
 
+    internal Task<ButtonResult> ShowOver(Window owner)
+    {
+        // This bare dialog does not inherit WindowBase's work-area limits. Keep both answers within reach,
+        // even on a laptop with large display scaling or a very long translated question.
+        if ((owner.Screens.ScreenFromWindow(owner) ?? owner.Screens.Primary) is { } screen)
+        {
+            var scale = screen.Scaling > 0 ? screen.Scaling : 1;
+            MaxHeight = Math.Max(1, screen.WorkingArea.Height / scale - 32);
+        }
+        return ShowDialog<ButtonResult>(owner);
+    }
+
     private void MessageBoxDialog_Opened(object? sender, EventArgs e)
     {
-        root.Opacity = 1;
-        root.RenderTransform = TransformOperations.Parse("none");
+        _ = Motion.Enter(root);
 
         // Cancel takes focus but not IsDefault, so it is not painted as the primary button.
         if (btnYes.Classes.Contains("danger"))

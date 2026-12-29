@@ -106,22 +106,27 @@ public partial class MainWindow
                 await ComeFromProviderLinkAsync(link);
                 return;
             }
-            var host = Utils.TryUri(link.SubscriptionUrl)?.Host ?? link.SubscriptionUrl;
+            if (Utils.TryUri(link.SubscriptionUrl) is not { } uri)
+            {
+                return;
+            }
+            // Show the actual origin first. The suggested name comes from the link, and the path, query and
+            // user info can contain private subscription credentials.
+            var origin = $"{uri.Scheme}://{uri.Authority}";
             // A provider V2pn already vouches for says so; an unknown one gets the general words.
             var partner = V2pnPartners.Instance.ListingFor(link.SubscriptionUrl)
                           ?? V2pnPartners.Instance.ListingForLink(link.Partner, link.SubscriptionUrl);
             var body = partner != null ? string.Format(L.LinkAddBodyPartner, partner.Name) : L.LinkAddBody;
             // A subscription over plain http can be read and changed on the way: the person decides knowing it.
-            if (link.SubscriptionUrl.StartsWith(Global.HttpProtocol, StringComparison.OrdinalIgnoreCase)
-                && Utils.TryUri(link.SubscriptionUrl) is not { IsLoopback: true })
+            var plainHttp = uri.Scheme == Uri.UriSchemeHttp && !uri.IsLoopback;
+            if (plainHttp)
             {
-                body += "\n\n" + L.LinkAddPlainHttp;
+                body = L.LinkAddPlainHttp + "\n\n" + body;
             }
-            var card = new DialogCard(link.Name ?? host,
-                partner != null ? string.Format(L.LinkAddPartnerCard, host) : host,
+            var card = new DialogCard(partner != null ? string.Format(L.LinkAddPartnerCard, origin) : origin, link.Name,
                 partner != null ? "SemiIconShieldStroked" : "SemiIconLink");
             var answer = await UI.ShowChoice(L.LinkAddTitle, L.LinkAddAsk + "\n\n" + body, L.LinkAddYes, L.LinkAddNo,
-                DialogTone.Info, "SemiIconDownloadStroked", card);
+                plainHttp ? DialogTone.Danger : DialogTone.Info, plainHttp ? "SemiIconAlertTriangle" : "SemiIconDownloadStroked", card);
             if (answer == ButtonResult.Yes)
             {
                 await AddSubscriptionLinksAsync([link.SubscriptionUrl]);

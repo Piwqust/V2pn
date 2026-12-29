@@ -62,81 +62,6 @@
     </Window.Styles>
 
     <DockPanel x:Name="root">
-        <DockPanel.Transitions>
-            <Transitions>
-                <DoubleTransition
-                    Easing="CubicEaseOut"
-                    Property="Opacity"
-                    Duration="0:0:0.18" />
-                <TransformOperationsTransition
-                    Easing="CubicEaseOut"
-                    Property="RenderTransform"
-                    Duration="0:0:0.22" />
-            </Transitions>
-        </DockPanel.Transitions>
-
-        <!--  The header is the title bar: the window is dragged by it and closed from its corner.  -->
-        <Grid
-            x:Name="header"
-            chrome:WindowDecorationProperties.ElementRole="TitleBar"
-            Background="Transparent"
-            DockPanel.Dock="Top">
-            <Border x:Name="tint" IsHitTestVisible="False">
-                <Border.OpacityMask>
-                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                        <GradientStop Offset="0" Color="Black" />
-                        <GradientStop Offset="1" Color="#33000000" />
-                    </LinearGradientBrush>
-                </Border.OpacityMask>
-            </Border>
-            <Grid Margin="18,16,12,14" ColumnDefinitions="Auto,*,Auto">
-                <Border
-                    x:Name="badge"
-                    Width="40"
-                    Height="40"
-                    VerticalAlignment="Top"
-                    CornerRadius="12">
-                    <PathIcon
-                        x:Name="badgeIcon"
-                        Width="18"
-                        Height="18"
-                        Data="{DynamicResource SemiIconHelpCircleStroked}" />
-                </Border>
-                <!--  A one-line question sits centred on the badge; a longer one starts level with its top.  -->
-                <TextBlock
-                    x:Name="txtHead"
-                    Grid.Column="1"
-                    Margin="14,0,8,0"
-                    VerticalAlignment="Center"
-                    Classes="message"
-                    FontSize="15"
-                    FontWeight="SemiBold"
-                    Foreground="{DynamicResource V2Ink}"
-                    LineHeight="21"
-                    TextWrapping="Wrap" />
-                <Button
-                    x:Name="btnClose"
-                    Grid.Column="2"
-                    Width="28"
-                    Height="28"
-                    Margin="0,-4,0,0"
-                    Padding="0"
-                    VerticalAlignment="Top"
-                    chrome:WindowDecorationProperties.ElementRole="CloseButton"
-                    AutomationProperties.Name="{x:Static loc:L.Close}"
-                    Classes="ghost icon plain"
-                    CornerRadius="14"
-                    Focusable="False"
-                    Theme="{StaticResource V2Button}"
-                    ToolTip.Tip="{x:Static loc:L.Close}">
-                    <PathIcon
-                        Width="12"
-                        Height="12"
-                        Data="{StaticResource SemiIconClose}" />
-                </Button>
-            </Grid>
-        </Grid>
-
         <Border Classes="dialogfooter ask" DockPanel.Dock="Bottom">
             <StackPanel Classes="footer">
                 <Button
@@ -150,65 +75,128 @@
             </StackPanel>
         </Border>
 
+        <!--  A message without a question can be entirely in the header. Scroll that too, keeping the answers fixed.  -->
         <ScrollViewer
-            x:Name="details"
-            MaxHeight="420"
+            MaxHeight="490"
             HorizontalScrollBarVisibility="Disabled"
             VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="18,0,18,0" Spacing="12">
-                <!--  What the question is about, then its explanation.  -->
-                <Border
-                    x:Name="cardBox"
-                    Padding="12,10"
-                    Background="{DynamicResource V2CardMutedBackground}"
-                    BorderBrush="{DynamicResource V2Border}"
-                    BorderThickness="1"
-                    CornerRadius="12"
-                    IsVisible="False">
-                    <Grid ColumnDefinitions="Auto,*">
+            <StackPanel>
+                <!--  The header is the title bar: the window is dragged by it and closed from its corner.  -->
+                <Grid
+                    x:Name="header"
+                    chrome:WindowDecorationProperties.ElementRole="TitleBar"
+                    Background="Transparent">
+                    <Border x:Name="tint" IsHitTestVisible="False">
+                        <Border.OpacityMask>
+                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                <GradientStop Offset="0" Color="Black" />
+                                <GradientStop Offset="1" Color="#33000000" />
+                            </LinearGradientBrush>
+                        </Border.OpacityMask>
+                    </Border>
+                    <Grid Margin="18,16,12,14" ColumnDefinitions="Auto,*,Auto">
                         <Border
-                            Width="34"
-                            Height="34"
-                            Margin="0,0,12,0"
-                            VerticalAlignment="Center"
-                            Background="{DynamicResource V2CardBackground}"
-                            BoxShadow="{DynamicResource V2ChipShadow}"
-                            CornerRadius="10">
+                            x:Name="badge"
+                            Width="40"
+                            Height="40"
+                            VerticalAlignment="Top"
+                            CornerRadius="12">
                             <PathIcon
-                                x:Name="cardIcon"
-                                Width="16"
-                                Height="16"
-                                Data="{DynamicResource SemiIconLink}"
-                                Foreground="{DynamicResource V2InkSoft}" />
+                                x:Name="badgeIcon"
+                                Width="18"
+                                Height="18"
+                                Data="{DynamicResource SemiIconHelpCircleStroked}" />
                         </Border>
-                        <StackPanel
+                        <!--  A one-line question sits centred on the badge; a longer one starts level with its top.  -->
+                        <TextBlock
+                            x:Name="txtHead"
                             Grid.Column="1"
+                            Margin="14,0,8,0"
                             VerticalAlignment="Center"
-                            Spacing="1">
-                            <TextBlock
-                                x:Name="cardTitle"
-                                Classes="message"
-                                FontSize="14"
-                                FontWeight="SemiBold"
-                                Foreground="{DynamicResource V2Ink}"
-                                TextTrimming="CharacterEllipsis" />
-                            <TextBlock
-                                x:Name="cardSubtitle"
-                                Classes="message"
-                                FontSize="12"
-                                Foreground="{DynamicResource V2Muted}"
-                                TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
+                            Classes="message"
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource V2Ink}"
+                            LineHeight="21"
+                            TextWrapping="Wrap" />
+                        <Button
+                            x:Name="btnClose"
+                            Grid.Column="2"
+                            Width="28"
+                            Height="28"
+                            Margin="0,-4,0,0"
+                            Padding="0"
+                            VerticalAlignment="Top"
+                            chrome:WindowDecorationProperties.ElementRole="CloseButton"
+                            AutomationProperties.Name="{x:Static loc:L.Close}"
+                            Classes="ghost icon plain"
+                            CornerRadius="14"
+                            Focusable="False"
+                            Theme="{StaticResource V2Button}"
+                            ToolTip.Tip="{x:Static loc:L.Close}">
+                            <PathIcon
+                                Width="12"
+                                Height="12"
+                                Data="{StaticResource SemiIconClose}" />
+                        </Button>
                     </Grid>
-                </Border>
+                </Grid>
 
-                <TextBlock
-                    x:Name="txtMessage"
-                    Classes="message"
-                    FontSize="13"
-                    Foreground="{DynamicResource V2Muted}"
-                    LineHeight="19"
-                    TextWrapping="Wrap" />
+                <StackPanel x:Name="details" Margin="18,0,18,0" Spacing="12">
+                    <!--  What the question is about, then its explanation.  -->
+                    <Border
+                        x:Name="cardBox"
+                        Padding="12,10"
+                        Background="{DynamicResource V2CardMutedBackground}"
+                        BorderBrush="{DynamicResource V2Border}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        IsVisible="False">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Border
+                                Width="34"
+                                Height="34"
+                                Margin="0,0,12,0"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource V2CardBackground}"
+                                BoxShadow="{DynamicResource V2ChipShadow}"
+                                CornerRadius="10">
+                                <PathIcon
+                                    x:Name="cardIcon"
+                                    Width="16"
+                                    Height="16"
+                                    Data="{DynamicResource SemiIconLink}"
+                                    Foreground="{DynamicResource V2InkSoft}" />
+                            </Border>
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Spacing="1">
+                                <TextBlock
+                                    x:Name="cardTitle"
+                                    Classes="message"
+                                    FontSize="14"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2Ink}"
+                                    TextWrapping="Wrap" />
+                                <TextBlock
+                                    x:Name="cardSubtitle"
+                                    Classes="message"
+                                    FontSize="12"
+                                    Foreground="{DynamicResource V2Muted}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock
+                        x:Name="txtMessage"
+                        Classes="message"
+                        FontSize="13"
+                        Foreground="{DynamicResource V2Muted}"
+                        LineHeight="19"
+                        TextWrapping="Wrap" />
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

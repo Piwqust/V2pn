@@ -2,6 +2,8 @@ namespace ServiceLib.ViewModels;
 
 public partial class SubEditViewModel : MyReactiveObject, ICloseable
 {
+    private readonly Func<SubItem, Task<int>> _save;
+
     public event EventHandler? RequestClose;
 
     [Reactive]
@@ -20,9 +22,14 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
     public ReactiveCommand<RxVoid, RxVoid> SelectNextProfileCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> SaveCmd { get; }
 
-    public SubEditViewModel(SubItem subItem)
+    public SubEditViewModel(SubItem subItem) : this(subItem, ConfigDbHandler.AddSubItem)
+    {
+    }
+
+    internal SubEditViewModel(SubItem subItem, Func<SubItem, Task<int>> save)
     {
         _config = ConfigTextHandler.Config;
+        _save = save;
 
         SelectPrevProfileCmd = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -42,7 +49,10 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
         });
         SaveCmd = ReactiveCommand.CreateFromTask(async () =>
         {
-            await SaveSubAsync();
+            if (await TrySaveAsync())
+            {
+                RequestClose?.Invoke(this, EventArgs.Empty);
+            }
         });
 
         SelectedSource = subItem.Id.IsNullOrEmpty() ? subItem : JsonUtils.DeepCopy(subItem);
@@ -51,13 +61,15 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
         NextProfile = SelectedSource.NextProfile;
     }
 
-    private async Task SaveSubAsync()
+    // Both desktop forms need the outcome before they can close or move to the next subscription.
+    // Applying a provider's connection or routing settings may reload the core, so it must follow a successful write.
+    public async Task<bool> TrySaveAsync(Func<Task>? applyProviderChoices = null)
     {
         var remarks = SelectedSource.Remarks;
         if (remarks.IsNullOrEmpty())
         {
             NoticeManager.Instance.Enqueue(ResUI.PleaseFillRemarks);
-            return;
+            return false;
         }
 
         var url = SelectedSource.Url;
@@ -67,7 +79,7 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
             if (uri == null)
             {
                 NoticeManager.Instance.Enqueue(ResUI.InvalidUrlTip);
-                return;
+                return false;
             }
             //Do not allow http protocol
             if (url.StartsWith(Global.HttpProtocol) && !Utils.IsPrivateNetwork(uri.IdnHost))
@@ -80,22 +92,24 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
         if (!HttpRequestHeadersHelper.TryParse(SelectedSource.RequestHeaders, out _))
         {
             NoticeManager.Instance.Enqueue(ResUI.SubRequestHeadersInvalid);
-            return;
+            return false;
         }
 
         SelectedSource.CustomCoreType = Enum.TryParse<ECoreType>(CustomCoreType, out var coreType) ? coreType : null;
         SelectedSource.PrevProfile = PrevProfile;
         SelectedSource.NextProfile = NextProfile;
 
-        if (await ConfigDbHandler.AddSubItem(SelectedSource) == 0)
-        {
-            NoticeManager.Instance.Enqueue(ResUI.OperationSuccess);
-            RequestClose?.Invoke(this, EventArgs.Empty);
-        }
-        else
+        if (await _save(SelectedSource) != 0)
         {
             NoticeManager.Instance.Enqueue(ResUI.OperationFailed);
+            return false;
         }
+        if (applyProviderChoices != null)
+        {
+            await applyProviderChoices();
+        }
+        NoticeManager.Instance.Enqueue(ResUI.OperationSuccess);
+        return true;
     }
 
     private async Task<ProfileItem?> SelectProfileAsync()

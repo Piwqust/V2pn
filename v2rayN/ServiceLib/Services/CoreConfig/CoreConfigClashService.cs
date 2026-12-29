@@ -64,7 +64,7 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
             }
 
             var fileContent = YamlUtils.FromYaml(txtFile);
-            if (fileContent == null)
+            if (fileContent == null || fileContent.Children.Count == 0)
             {
                 ret.Msg = ResUI.FailedConversionConfiguration;
                 return ret;
@@ -89,18 +89,12 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
             fileContent.Children[new YamlScalarNode("external-controller")] = new YamlScalarNode($"{Global.Loopback}:{AppManager.Instance.StatePort2}");
             //fileContent.Remove("secret");
             fileContent.Children[new YamlScalarNode("secret")] = new YamlScalarNode(V2pnLocalApi.Secret);
-            //allow-lan
-            if (config.Inbound.First().AllowLANConn)
+            var inbound = config.Inbound.First();
+            var shared = inbound.AllowLANConn && !inbound.NewPort4LAN;
+            fileContent.Children["allow-lan"] = new YamlScalarNode(shared ? "true" : "false");
+            if (shared)
             {
-                //fileContent["allow-lan"] = "true";
-                fileContent.Children[new YamlScalarNode("allow-lan")] = new YamlScalarNode("true");
-                //fileContent["bind-address"] = "*";
-                fileContent.Children[new YamlScalarNode("bind-address")] = new YamlScalarNode("*");
-            }
-            else
-            {
-                //fileContent["allow-lan"] = "false";
-                fileContent.Children[new YamlScalarNode("allow-lan")] = new YamlScalarNode("false");
+                fileContent.Children["bind-address"] = new YamlScalarNode("*");
             }
 
             //ipv6
@@ -136,6 +130,12 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
                 Logging.SaveLog($"{_tag}-Mixin", ex);
             }
 
+            // A separate LAN port must never expose the default, unauthenticated mixed port as well.
+            if (inbound.AllowLANConn && inbound.NewPort4LAN)
+            {
+                AddLanListener(fileContent, inbound);
+            }
+
             //// Mihomo parses plain values such as 815458e4 as floats, so quote REALITY short IDs.
             //var originalRealityShortIds = new List<(Dictionary<object, object> RealityOptions, string ShortId)>();
             //if (fileContent.GetValueOrDefault("proxies") is List<object> proxies)
@@ -157,6 +157,11 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
             //{
             //    realityOptions["short-id"] = shortId;
             //}
+            if (string.IsNullOrWhiteSpace(txtFileNew))
+            {
+                ret.Msg = ResUI.FailedConversionConfiguration;
+                return ret;
+            }
             await File.WriteAllTextAsync(fileName, txtFileNew);
             //check again
             if (!File.Exists(fileName))
@@ -175,6 +180,43 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
             ret.Msg = ResUI.FailedGenDefaultConfiguration;
             return ret;
         }
+    }
+
+    internal static void AddLanListener(YamlMappingNode yaml, InItem inbound)
+    {
+        var port = inbound.LocalPort + (int)EInboundProtocol.socks3;
+        if (inbound.LocalPort <= 0 || port >= Global.MaxPort ||
+            inbound.User.IsNotEmpty() != inbound.Pass.IsNotEmpty())
+        {
+            throw new InvalidDataException(ResUI.CheckServerSettings);
+        }
+
+        // Preserve independent listeners in a local profile. Do not silently replace a listener of the same name.
+        if (!yaml.Children.TryGetValue("listeners", out var node))
+        {
+            node = new YamlSequenceNode();
+            yaml.Add("listeners", node);
+        }
+        if (node is not YamlSequenceNode listeners || listeners.Children.OfType<YamlMappingNode>()
+            .Any(item => item.Children.TryGetValue("name", out var name) && name.ToString() == "v2pn-lan"))
+        {
+            throw new InvalidDataException(ResUI.CheckServerSettings);
+        }
+        yaml.Children["allow-lan"] = new YamlScalarNode("false");
+        yaml.Children["bind-address"] = new YamlScalarNode(Global.Loopback);
+        var lan = new YamlMappingNode
+        {
+            { "name", "v2pn-lan" }, { "type", "mixed" }, { "listen", "0.0.0.0" },
+            { "port", port.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+            { "udp", inbound.UdpEnabled ? "true" : "false" }
+        };
+        if (inbound.User.IsNotEmpty())
+        {
+            static YamlScalarNode Quoted(string text) => new(text) { Style = YamlDotNet.Core.ScalarStyle.DoubleQuoted };
+            var user = new YamlMappingNode { { "username", Quoted(inbound.User) }, { "password", Quoted(inbound.Pass) } };
+            lan.Add("users", new YamlSequenceNode(user));
+        }
+        listeners.Add(lan);
     }
 
     private async Task MixinContent(YamlMappingNode fileContent, ProfileItem node)

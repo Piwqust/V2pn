@@ -9,12 +9,30 @@ public partial class SubEditWindow : WindowBase<SubEditViewModel>
     {
         InitializeComponent();
         btnCancel.Click += (s, e) => Close();
-        btnSave.Click += (s, e) =>
+        Closing += (_, e) =>
         {
-            form.PrepareSave();
-            ViewModel?.SaveCmd.Execute().Subscribe();
+            if (!btnSave.IsEnabled)
+            {
+                e.Cancel = true;
+            }
         };
-        Closed += (s, e) => form.AnnounceIfAdded();
+        btnSave.Click += async (_, _) =>
+        {
+            btnSave.IsEnabled = btnCancel.IsEnabled = form.IsEnabled = false;
+            bool saved;
+            try
+            {
+                saved = await form.SaveAsync();
+            }
+            finally
+            {
+                btnSave.IsEnabled = btnCancel.IsEnabled = form.IsEnabled = true;
+            }
+            if (saved)
+            {
+                Close(true);
+            }
+        };
         Loaded += (_, _) =>
         {
             if (form.IsNew)

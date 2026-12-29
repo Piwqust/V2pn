@@ -334,12 +334,27 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
         await Task.CompletedTask;
     }
 
+    // Desktop-only choices stay in the form until the same validation as the rest of the settings has passed.
+    public ESysProxyType? ProxyMethodChoice { get; set; }
+    public bool? AutoSwitchChoice { get; set; }
+    public EV2pnControlLevel? ControlChoice { get; set; }
+
+    internal static bool ValidLocalPort(int port, bool second, bool lan, bool separate)
+    {
+        var offset = lan && separate ? (int)EInboundProtocol.socks3 : second ? (int)EInboundProtocol.socks2 : 0;
+        return port > 0 && port < Global.MaxPort - offset;
+    }
+
     private async Task SaveSettingAsync()
     {
-        if (LocalPort.ToString().IsNullOrEmpty() || !Utils.IsNumeric(LocalPort.ToString())
-           || LocalPort <= 0 || LocalPort >= Global.MaxPort)
+        if (!ValidLocalPort(LocalPort, SecondLocalPortEnabled, AllowLANConn, NewPort4LAN))
         {
             NoticeManager.Instance.Enqueue(ResUI.FillLocalListeningPort);
+            return;
+        }
+        if (AllowLANConn && NewPort4LAN && User.IsNotEmpty() != Pass.IsNotEmpty())
+        {
+            NoticeManager.Instance.Enqueue(ResUI.TbSettingsNewPort4LAN + " — " + ResUI.CheckServerSettings);
             return;
         }
         var fragmentLengths = Utils.String2List(FragmentLengths) ?? [];
@@ -469,8 +484,17 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
         //coreType
         await SaveCoreType();
 
+        var ui = _config.UiItem;
+        var previousChoices = (ui.V2pnProxyMethod, ui.V2pnAutoSwitch, ui.V2pnControl);
+        ui.V2pnProxyMethod = ProxyMethodChoice ?? ui.V2pnProxyMethod;
+        ui.V2pnAutoSwitch = AutoSwitchChoice ?? ui.V2pnAutoSwitch;
+        ui.V2pnControl = ControlChoice ?? ui.V2pnControl;
         if (await ConfigTextHandler.SaveConfig() == 0)
         {
+            if (ProxyMethodChoice is { } method)
+            {
+                V2pnConnectionService.Instance.SetProxyMethod(method);
+            }
             // V2pn: writing the sign-in entry runs schtasks, which takes about a second when Windows has many tasks.
             // It ran at every save on the window's thread, and Settings hung before closing. Only a changed switch
             // needs it (every start tidies the entries, MigrateAutostartArg), and off the window's thread.
@@ -490,6 +514,7 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
         }
         else
         {
+            (ui.V2pnProxyMethod, ui.V2pnAutoSwitch, ui.V2pnControl) = previousChoices;
             NoticeManager.Instance.Enqueue(ResUI.OperationFailed);
         }
     }

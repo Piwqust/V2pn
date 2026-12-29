@@ -308,7 +308,7 @@ public partial class StatusBarViewModel : MyReactiveObject
     private bool IsProbeCurrent(long generation, AvailabilityTarget target) =>
         generation == Interlocked.Read(ref _availabilityGeneration)
         && !V2pnConnection.IsOff(_config)
-        && CoreManager.Instance.IsCoreAlive
+        && CoreManager.Instance.IsConnectionAlive
         && target == CaptureAvailabilityTarget();
 
     public AvailabilityCheckResult CurrentAvailability =>
@@ -332,7 +332,8 @@ public partial class StatusBarViewModel : MyReactiveObject
             if (generation == Interlocked.Read(ref _availabilityGeneration))
             {
                 _runningProbe = null;
-                _recheckAfterCurrent = false;
+                _recheckWaiters.Invalidate();
+                AvailabilityCheckedAt = null;
                 Availability = AvailabilityCheckResult.Unchecked;
                 RunningInfoDisplay = string.Empty;
             }
@@ -351,8 +352,6 @@ public partial class StatusBarViewModel : MyReactiveObject
         return true;
     }
 
-    private bool _recheckAfterCurrent;
-
     /// <summary>When the last check result landed; for the diagnostics report.</summary>
     public DateTime? AvailabilityCheckedAt { get; private set; }
 
@@ -364,7 +363,6 @@ public partial class StatusBarViewModel : MyReactiveObject
     {
         if (Availability.State == AvailabilityState.Checking)
         {
-            _recheckAfterCurrent = true;
             // The caller decides on a result, and the running check is the old network's: wait for the one that follows.
             return await _recheckWaiters.WaitAsync(RecheckWait);
         }
@@ -382,18 +380,6 @@ public partial class StatusBarViewModel : MyReactiveObject
     /// </param>
     public async Task<AvailabilityCheckResult?> TestServerAvailability(bool quiet = false)
     {
-        // A call made while a check runs only returns null; it must not release the waiters of that check.
-        var joinedARunningCheck = Availability.State == AvailabilityState.Checking;
-        var result = await CheckAvailabilityAsync(quiet);
-        if (!joinedARunningCheck)
-        {
-            _recheckWaiters.Complete(result);
-        }
-        return result;
-    }
-
-    private async Task<AvailabilityCheckResult?> CheckAvailabilityAsync(bool quiet)
-    {
         if (_runningProbe is not { Endpoint: { } endpoint } probe || !IsProbeCurrent(probe.Generation, probe.Target)
             || Availability.State == AvailabilityState.Checking)
         {
@@ -406,38 +392,32 @@ public partial class StatusBarViewModel : MyReactiveObject
             Availability = new(AvailabilityState.Checking);
             RunningInfoDisplay = ResUI.Speedtesting;
         }
-        var result = await ConnectionHandler.RunAvailabilityCheck(endpoint, probe.Target.Url);
-        if (!IsProbeCurrent(probe.Generation, probe.Target))
-        {
-            return null;
-        }
+        return await _recheckWaiters.RunLatestAsync(
+            () => ConnectionHandler.RunAvailabilityCheck(endpoint, probe.Target.Url),
+            () => IsProbeCurrent(probe.Generation, probe.Target),
+            result => PublishAvailability(result, probe.Target.ProfileId, quiet));
+    }
+
+    private void PublishAvailability(AvailabilityCheckResult result, string id, bool quiet)
+    {
+        AvailabilityCheckedAt = DateTime.Now;
         if (quiet && result.IsAvailable && Availability.IsAvailable)
         {
-            AvailabilityCheckedAt = DateTime.Now;
-            return result;
+            return;
         }
 
-        if (_recheckAfterCurrent)
-        {
-            _recheckAfterCurrent = false;
-            Availability = AvailabilityCheckResult.Unchecked;
-            return await TestServerAvailability();
-        }
         Availability = result;
-        AvailabilityCheckedAt = DateTime.Now;
         var message = string.Format(ResUI.TestMeOutput, result.IsAvailable ? result.Time : -1, result.Ip ?? Global.None);
         RunningInfoDisplay = message;
         NoticeManager.Instance.SendMessageEx(message);
         if (result.IsAvailable)
         {
-            var id = probe.Target.ProfileId;
             if (result.Ip.IsNotEmpty())
             {
                 ProfileExManager.Instance.SetTestIpInfo(id, result.Ip);
             }
             ProfileExManager.Instance.SetTestDelay(id, result.Time);
         }
-        return result;
     }
 
     #region System proxy and Routings

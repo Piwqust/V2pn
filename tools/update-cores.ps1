@@ -9,7 +9,8 @@
   the bundle is taken from and its SHA-256; tools/release.ps1 and tools/package-macos.sh download
   exactly that and refuse anything else.
 
-  Run this script to move the pin to the newest bundle, then commit cores.lock.json.
+  This refreshes the base only. Review the separate sing-box and mihomo pins in
+  tools/core-releases.lock.json before committing. See docs/V2PN-RELEASES.md (Cores).
 
 .EXAMPLE
   tools/update-cores.ps1

@@ -6,8 +6,8 @@ public static partial class L
 {
     public static string LinkAddTitle => T("Add a subscription", "Добавить подписку");
     public static string LinkAddAsk => T("Add this subscription?", "Добавить эту подписку?");
-    public static string LinkAddBody => T("V2pn downloads its server list. The provider does not see your traffic.",
-        "V2pn скачает список серверов. Провайдер не видит ваш трафик.");
+    public static string LinkAddBody => T("V2pn will download the server list from this address. Only add subscriptions from providers you trust.",
+        "V2pn скачает список серверов с этого адреса. Добавляйте подписки только от провайдеров, которым доверяете.");
     public static string LinkAddPlainHttp => T(
         "This address is not encrypted (http): anyone on the way, such as the Wi-Fi or the internet provider, can read the server list and its keys, or change it. Ask the provider for an https link.",
         "Адрес не зашифрован (http): любой на пути, например Wi-Fi или интернет-провайдер, может прочитать список серверов с ключами или подменить его. Попросите у провайдера ссылку https.");
@@ -16,8 +16,8 @@ public static partial class L
     public static string LinkAddNo => T("Cancel", "Отмена");
     public static string LinkAlreadyAdded => T("The subscription «{0}» is already in V2pn.", "Подписка «{0}» уже есть в V2pn.");
     public static string LinkAddBodyPartner => T(
-        "{0} is a V2pn partner: it is on V2pn's list of partners. The servers come into {0}'s tab. {0} does not see your traffic.",
-        "{0} — партнёр V2pn: он есть в списке партнёров V2pn. Серверы появятся во вкладке {0}. {0} не видит ваш трафик.");
+        "{0} is a V2pn partner. The servers will appear in the {0} tab.",
+        "{0} — партнёр V2pn. Серверы появятся во вкладке {0}.");
     public static string LinkAddPartnerCard => T("{0} · V2pn partner", "{0} · партнёр V2pn");
     // What a partner's API says about the subscription (its card and its plan on the stage).
     public static string PartnerUntil => T("Paid until {0}", "Оплачено до {0}");

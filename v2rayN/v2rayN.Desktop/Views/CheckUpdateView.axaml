@@ -152,7 +152,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Stretch"
                                         IsChecked="{Binding IsSelected}">
-                                        <Grid ColumnDefinitions="*,Auto">
+                                        <Grid ColumnDefinitions="Auto,*">
                                             <TextBlock
                                                 VerticalAlignment="Center"
                                                 Classes="srowtitle"
@@ -163,6 +163,7 @@
                                                 VerticalAlignment="Center"
                                                 Classes="srowhint"
                                                 Classes.news="{Binding Remarks, Converter={x:Static views:CheckUpdateView.IsNews}}"
+                                                TextWrapping="Wrap"
                                                 TextAlignment="Right">
                                                 <TextBlock.Text>
                                                     <MultiBinding Converter="{x:Static views:CheckUpdateView.PartState}">

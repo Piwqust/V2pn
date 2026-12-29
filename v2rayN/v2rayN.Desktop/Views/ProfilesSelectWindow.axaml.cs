@@ -43,7 +43,11 @@ public partial class ProfilesSelectWindow : WindowBase<ProfilesSelectViewModel>
         txtServerFilter.TextChanged += (_, _) =>
         {
             _searchDelay.Stop();
-            _searchDelay.Start();
+            // Clearing the filter already refreshes immediately in the view model.
+            if (txtServerFilter.Text.IsNotEmpty())
+            {
+                _searchDelay.Start();
+            }
         };
 
         this.WhenActivated(disposables =>
@@ -56,6 +60,7 @@ public partial class ProfilesSelectWindow : WindowBase<ProfilesSelectViewModel>
             vm.SubItems.CollectionChanged += OnSubsChanged;
             new ActionDisposable(() =>
             {
+                _searchDelay.Stop();
                 vm.ProfileItems.CollectionChanged -= OnProfilesChanged;
                 vm.SubItems.CollectionChanged -= OnSubsChanged;
             }).DisposeWith(disposables);
@@ -66,6 +71,9 @@ public partial class ProfilesSelectWindow : WindowBase<ProfilesSelectViewModel>
             // The view model points at the server in use (or the first) after every refresh.
             this.WhenAnyValue(v => v.ViewModel.SelectedProfile)
                 .Subscribe(_ => SyncSingle())
+                .DisposeWith(disposables);
+            this.WhenAnyValue(v => v.ViewModel.IsRefreshing)
+                .Subscribe(_ => RefreshFooter())
                 .DisposeWith(disposables);
 
             // The view model asks for focus after a subscription switch; the list keeps the keyboard anyway.
@@ -103,10 +111,10 @@ public partial class ProfilesSelectWindow : WindowBase<ProfilesSelectViewModel>
         }, DispatcherPriority.Background);
     }
 
-    // "All" plus one subscription is no choice at all.
+    // Even with a single subscription, "All" can also contain local servers and groups.
     private void OnSubsChanged(object? sender, NotifyCollectionChangedEventArgs? e)
     {
-        lstGroup.IsVisible = (ViewModel?.SubItems.Count ?? 0) > 2;
+        lstGroup.IsVisible = (ViewModel?.SubItems.Count ?? 0) > 1;
     }
 
     private void Rebuild()
@@ -187,11 +195,6 @@ public partial class ProfilesSelectWindow : WindowBase<ProfilesSelectViewModel>
                 }
             }
             ViewModel.SelectedProfiles = _picked.ToList();
-            if (_picked.Count > 0)
-            {
-                // SelectFinish asks for a selected profile before it closes.
-                ViewModel.SelectedProfile = _picked[0];
-            }
         }
         else if (lstProfiles.SelectedItem is SideServerRow row)
         {
@@ -204,11 +207,15 @@ public partial class ProfilesSelectWindow : WindowBase<ProfilesSelectViewModel>
     {
         var multi = Multi;
         var shownPicked = lstProfiles.SelectedItems?.Count ?? 0;
+        // A query can finish before the posted list rebuild. Do not accept the previous rows in between.
+        var ready = !_rebuildQueued && ViewModel?.IsRefreshing == false;
+        lstProfiles.IsEnabled = ready;
+        btnSelectAll.IsEnabled = ready;
         btnSelectAll.IsVisible = multi && _rows.Count > 0;
         btnSelectAll.Content = multi && _rows.Count > 0 && shownPicked == _rows.Count ? L.PickClear : L.PickSelectAll;
         txtCount.IsVisible = multi;
         txtCount.Text = string.Format(L.PickCount, _picked.Count);
-        btnSave.IsEnabled = multi ? _picked.Count > 0 : lstProfiles.SelectedItem != null;
+        btnSave.IsEnabled = multi ? _picked.Count > 0 : ready && lstProfiles.SelectedItem != null;
     }
 
     // Selects every server shown, or clears them when all are already ticked. Ticks elsewhere stay.
@@ -226,7 +233,7 @@ public partial class ProfilesSelectWindow : WindowBase<ProfilesSelectViewModel>
 
     private void Finish()
     {
-        if (ViewModel == null || (Multi && _picked.Count == 0))
+        if (ViewModel == null || !btnSave.IsEnabled)
         {
             return;
         }
@@ -263,7 +270,7 @@ public partial class ProfilesSelectWindow : WindowBase<ProfilesSelectViewModel>
                 break;
 
             // From the search straight into the list.
-            case Key.Down when _rows.Count > 0:
+            case Key.Down when lstProfiles.IsEnabled && _rows.Count > 0:
                 var target = lstProfiles.SelectedItem ?? _rows[0];
                 lstProfiles.ScrollIntoView(target);
                 (lstProfiles.ContainerFromItem(target) as Control)?.Focus(NavigationMethod.Directional);

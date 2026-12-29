@@ -3,8 +3,7 @@ using v2rayN.Desktop.Common;
 namespace v2rayN.Desktop.Views;
 
 /// <summary>
-/// One subscription's form. The window around it (the subscriptions window, or SubEditWindow when the server
-/// list edits a subscription) supplies Save: it calls <see cref="PrepareSave"/> and then the model's SaveCmd.
+/// One subscription's form. Both windows use the same save procedure and wait for its result.
 /// </summary>
 public partial class SubEditView : ReactiveUserControl<SubEditViewModel>
 {
@@ -67,16 +66,36 @@ public partial class SubEditView : ReactiveUserControl<SubEditViewModel>
         }
     }
 
-    /// <summary>Runs before the model's SaveCmd: cleans the link, flags a broken one, fills an empty name, keeps the provider choices.</summary>
-    public void PrepareSave()
+    /// <summary>These choices live outside SubItem, but editing them should also prompt before leaving.</summary>
+    internal string ProviderChoices => $"{cmbStartConnect.SelectedIndex}|{cmbOrder.SelectedIndex}|{togPartnerConn.IsChecked}|{togProviderRules.IsChecked}";
+
+    internal async Task<bool> SaveAsync()
     {
+        if (ViewModel is not { } vm)
+        {
+            return false;
+        }
         // A pasted link often carries a trailing space or line break.
         txtUrl.Text = txtUrl.Text?.Trim();
         var url = txtUrl.Text;
         txtUrlError.Text = L.SeBadLink;
         txtUrlError.IsVisible = url.IsNotEmpty() && Utils.TryUri(url) == null;
         FillEmptyName();
-        SaveProviderChoices();
+        try
+        {
+            if (!await vm.TrySaveAsync(SaveProviderChoicesAsync))
+            {
+                return false;
+            }
+            AnnounceIfAdded();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(SubEditView), ex);
+            NoticeManager.Instance.Enqueue(ResUI.OperationFailed);
+            return false;
+        }
     }
 
     public void FocusFirstField()

@@ -110,6 +110,7 @@ print(target["url"], target["sha256"])' "$REPO/tools/cores.lock.json" "$RID")
     unzip -q "$WORK/cores.zip" -d "$WORK/cores"
     # The bundle has a single top folder (v2rayN-macos-arm64/bin/...); its content goes next to V2pn.
     cp -R "$WORK"/cores/*/. "$MACOS/"
+    python3 "$REPO/tools/stage_cores.py" "$RID" "$MACOS"
 fi
 
 cp "$MACOS/v2rayN.icns" "$APP/Contents/Resources/AppIcon.icns"

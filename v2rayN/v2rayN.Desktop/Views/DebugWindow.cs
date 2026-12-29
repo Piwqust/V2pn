@@ -218,8 +218,8 @@ public sealed class DebugWindow : Window
             // V2pn's questions, one of each kind, for a scripted look (V2PN_PERF's "click-<name>" opens them).
             Named(Action("Вопрос", () => _ = UI.ShowYesNo(ResUI.RemoveServer)), "debugAsk"),
             Named(Action("Трей или выход", () => _ = UI.ShowChoice(L.CloseToTrayTitle, L.CloseToTrayBody, L.CloseToTrayHide, L.Quit, icon: "SemiIconShrink")), "debugAskTray"),
-            Named(Action("Ссылка", () => _ = UI.ShowChoice(L.LinkAddTitle, string.Join("\n\n", L.LinkAddAsk, L.LinkAddBody, L.LinkAddPlainHttp), L.LinkAddYes, L.LinkAddNo,
-                DialogTone.Info, "SemiIconDownloadStroked", new DialogCard("Configra Family", "configra.net"))), "debugAskLink"),
+            Named(Action("Ссылка", () => _ = UI.ShowChoice(L.LinkAddTitle, string.Join("\n\n", L.LinkAddAsk, L.LinkAddPlainHttp, L.LinkAddBody), L.LinkAddYes, L.LinkAddNo,
+                DialogTone.Danger, "SemiIconAlertTriangle", new DialogCard("http://subscriptions.family.example.org:8080", "Configra Family"))), "debugAskLink"),
             Named(Action("Администратор", () => _ = UI.ShowYesNo(L.VpnRestartAsAdmin, L.Restart, icon: "SemiIconShieldStroked")), "debugAskAdmin")));
 
     private static Button Named(Button button, string name)

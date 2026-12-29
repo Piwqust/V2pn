@@ -2,6 +2,15 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## 1.10.1
+
+- A late background check can no longer replace a newer connection result. After a network change V2pn waits for the selected adapter and checks that its address and gateway belong to the same IP family.
+- Checking for updates leaves the connection alone when nothing changed. Core updates stage the executable and its companion library together, restore the previous files on a failed replacement and preserve other files in the folder.
+- On first start you can paste a link, enter a subscription or scan a QR code above the list of other apps. Only visible apps start selected. A new search in the server picker clears the old selection until the latest results arrive.
+- Subscription dialogs show the source without private link details. Long messages scroll above the buttons. Saving a subscription now completes the original switch or close action. A rejected edit leaves provider choices alone.
+- Local proxy settings show the separate LAN port and mask the password. Mihomo now respects the separate listener and its credentials. An invalid settings form no longer switches the live proxy method or changes control permissions.
+- Updated the interface, database, QR and YAML libraries, including the fix for [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h). Full packages include Xray 26.12.22, sing-box 1.14.12 and mihomo 1.19.36.
+
 ## 1.10.0
 
 A provider's tab in V2pn may now live. The VPN comes on with a switch you pull, the light spreads over the whole tab, the servers race for who is the fastest. And all of it is drawn with ordinary characters.

@@ -16,6 +16,8 @@ public partial class SubSettingWindow : WindowBase<SubSettingViewModel>
     private string _snapshot = string.Empty;
     private bool _syncing;
     private bool _closed;
+    private bool _saving;
+    private int _showVersion;
 
     public SubSettingWindow()
     {
@@ -25,7 +27,7 @@ public partial class SubSettingWindow : WindowBase<SubSettingViewModel>
         lstSubscription.SelectionChanged += async (_, _) => await OnPickedAsync();
         btnNewSub.Click += async (_, _) => await SwitchToAsync(null);
         btnCancelNew.Click += (_, _) => ShowFirst();
-        btnSave.Click += (_, _) => Save();
+        btnSave.Click += async (_, _) => await SaveAsync(reopen: true);
         btnShare.Click += (_, _) => Share();
         menuSubDelete.Click += async (_, _) => await DeleteAsync();
 
@@ -92,13 +94,7 @@ public partial class SubSettingWindow : WindowBase<SubSettingViewModel>
         {
             var name = _edit!.SelectedSource.Remarks.IsNotEmpty() ? _edit.SelectedSource.Remarks : L.NewSubscription;
             var answer = await UI.ShowChoice(L.TlSubsTitle, string.Format(L.SubSaveAsk, name), L.Save, L.SubDontSave, icon: "SemiIconEditStroked");
-            if (answer == ButtonResult.Yes)
-            {
-                // Saving re-selects what was saved; the person picks the other one again.
-                Save();
-                return;
-            }
-            if (answer != ButtonResult.No)
+            if (answer == ButtonResult.None || (answer == ButtonResult.Yes && !await SaveAsync(reopen: false)))
             {
                 KeepChosen();
                 return;
@@ -113,13 +109,13 @@ public partial class SubSettingWindow : WindowBase<SubSettingViewModel>
 
     private async Task ShowAsync(SubItem? item)
     {
+        var version = ++_showVersion;
         var source = item == null ? new SubItem() : await ConfigDbQuery.GetSubItem(item.Id) ?? new SubItem();
-        if (_edit != null)
+        if (_closed || version != _showVersion)
         {
-            _edit.RequestClose -= Edit_RequestClose;
+            return;
         }
         _edit = new SubEditViewModel(source);
-        _edit.RequestClose += Edit_RequestClose;
         _form = new SubEditView { ViewModel = _edit, ShowsHint = false };
         _shownId = source.Id.IsNullOrEmpty() ? null : source.Id;
         formHost.Content = _form;
@@ -137,14 +133,21 @@ public partial class SubSettingWindow : WindowBase<SubSettingViewModel>
         _syncing = false;
 
         // The bindings and the form's own defaults land after layout; what is there then counts as unchanged.
-        Dispatcher.UIThread.Post(() => _snapshot = Snapshot(), DispatcherPriority.Background);
+        _snapshot = string.Empty;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (version == _showVersion)
+            {
+                _snapshot = Snapshot();
+            }
+        }, DispatcherPriority.Background);
     }
 
     private static string SubNameOf(SubItem source) =>
         V2pnConverters.SubName.Convert(source, typeof(string), null, CultureInfo.CurrentUICulture) as string ?? string.Empty;
 
     private string Snapshot() =>
-        _edit == null ? string.Empty : $"{JsonUtils.Serialize(_edit.SelectedSource, false)}|{_edit.PrevProfile}|{_edit.NextProfile}|{_edit.CustomCoreType}";
+        _edit == null ? string.Empty : $"{JsonUtils.Serialize(_edit.SelectedSource, false)}|{_edit.PrevProfile}|{_edit.NextProfile}|{_edit.CustomCoreType}|{_form?.ProviderChoices}";
 
     private bool IsDirty()
     {
@@ -160,38 +163,45 @@ public partial class SubSettingWindow : WindowBase<SubSettingViewModel>
         return _snapshot.Length > 0 && Snapshot() != _snapshot;
     }
 
-    private void Save()
+    // A save requested by navigation or closing should continue that action only on success.
+    private async Task<bool> SaveAsync(bool reopen)
     {
-        if (_form == null || _edit == null)
+        if (_saving || _form == null || _edit == null || ViewModel == null)
         {
-            return;
+            return false;
         }
-        _form.PrepareSave();
-        _edit.SaveCmd.Execute().Subscribe();
-    }
-
-    private async void Edit_RequestClose(object? sender, EventArgs e)
-    {
-        if (_edit == null || ViewModel == null)
+        _saving = true;
+        editor.IsEnabled = false;
+        try
         {
-            return;
+            if (!await _form.SaveAsync())
+            {
+                return false;
+            }
+            ViewModel.IsModified = true;
+            _shownId = _edit.SelectedSource.Id;
+            _snapshot = Snapshot();
+            await ViewModel.RefreshSubItems();
+            if (reopen)
+            {
+                await ShowAsync(ViewModel.SubItems.FirstOrDefault(s => s.Id == _shownId));
+            }
+            return true;
         }
-        var saved = _edit.SelectedSource;
-        _form?.AnnounceIfAdded();
-        ViewModel.IsModified = true;
-        _shownId = saved.Id;
-        _form = null;
-        await ViewModel.RefreshSubItems();
-        await ShowAsync(ViewModel.SubItems.FirstOrDefault(s => s.Id == saved.Id));
+        finally
+        {
+            editor.IsEnabled = true;
+            _saving = false;
+        }
     }
 
     private void Share()
     {
-        if (ViewModel == null || _shownId == null)
+        if (_shownId == null || ViewModel?.SubItems.FirstOrDefault(s => s.Id == _shownId) is not { } item)
         {
             return;
         }
-        ViewModel.SelectedSource = ViewModel.SubItems.First(s => s.Id == _shownId);
+        ViewModel.SelectedSource = item;
         ViewModel.SubShareCmd.Execute().Subscribe();
     }
 
@@ -226,16 +236,15 @@ public partial class SubSettingWindow : WindowBase<SubSettingViewModel>
         }
         // Unsaved changes are asked about once; closing then tells the main window whether anything changed.
         e.Cancel = true;
+        if (_saving)
+        {
+            return;
+        }
         if (IsDirty())
         {
             var name = _edit!.SelectedSource.Remarks.IsNotEmpty() ? _edit.SelectedSource.Remarks : L.NewSubscription;
             var answer = await UI.ShowChoice(L.TlSubsTitle, string.Format(L.SubSaveAsk, name), L.Save, L.SubDontSave, icon: "SemiIconEditStroked");
-            if (answer == ButtonResult.Yes)
-            {
-                Save();
-                return;
-            }
-            if (answer != ButtonResult.No)
+            if (answer == ButtonResult.None || (answer == ButtonResult.Yes && !await SaveAsync(reopen: false)))
             {
                 return;
             }

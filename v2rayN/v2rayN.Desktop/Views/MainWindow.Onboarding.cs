@@ -408,7 +408,7 @@ public partial class MainWindow
         var step = new StackPanel { Children = { StepTitle(L.ObServersTitle) } };
         var panel = _obImportOptions = new StackPanel();
         step.Children.Add(panel);
-        panel.Children.Add(StepLead(usable.Count > 0 ? L.ObServersLeadFound : L.ObServersLead));
+        panel.Children.Add(StepLead(sources.Count == 0 ? L.ObServersLead : L.ObWelcomeLead));
 
         _obImportRows.Clear();
         _obMove = null;
@@ -418,7 +418,42 @@ public partial class MainWindow
         var loginFirst = V2pnEdition.Instance.Marker != null;
         if (loginFirst)
         {
-            panel.Children.Add(new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, 18, -4, sources.Count > 0 ? 0 : 10), Child = ProviderLoginRow() });
+            panel.Children.Add(new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, 12, -4, 0), Child = ProviderLoginRow() });
+        }
+        // Offer the provider's link immediately, even while the asynchronous search is still running.
+        if (!loginFirst)
+        {
+            panel.Children.Add(new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, 12, -4, 10), Child = ProviderLoginRow() });
+        }
+        var qr = Utils.IsWindows();
+        var tiles = new Grid { ColumnDefinitions = new(qr ? "*,*,*" : "*,*"), ColumnSpacing = 8, Margin = new Thickness(0, loginFirst ? 10 : 0, 0, 0) };
+        var paste = HandTile("SemiIconCopy", L.HandPaste, L.ObPasteHint);
+        paste.Click += async (_, _) =>
+        {
+            _obImportError = null;
+            await AddServerViaClipboardAsync();
+            RefreshServersStatus();
+        };
+        var sub = HandTile("SemiIconLink", L.HandSubscription, L.ObSubHint);
+        sub.Click += (_, _) =>
+        {
+            _obImportError = null;
+            ViewModel?.ProfilesViewModel.AddSubCmd.Execute().Subscribe();
+        };
+        tiles.Children.Add(paste);
+        Grid.SetColumn(sub, 1);
+        tiles.Children.Add(sub);
+        if (qr)
+        {
+            var scan = HandTile("SemiIconScan", L.HandQr, L.ObQrHint);
+            scan.Click += (_, _) => ViewModel?.AddServerViaScanCmd.Execute().Subscribe();
+            Grid.SetColumn(scan, 2);
+            tiles.Children.Add(scan);
+        }
+        panel.Children.Add(tiles);
+        if (sources.Count > 0)
+        {
+            panel.Children.Add(Divider(L.ImportFound));
         }
         if (_importSearch is { IsCompleted: false })
         {
@@ -447,12 +482,12 @@ public partial class MainWindow
             var rows = new StackPanel { Spacing = 2 };
             var ticks = usable.Count > 1;
             var all = usable.Concat(sources.Where(s => s.Locked)).ToList();
-            // Four rows at most until asked: the ways to add by hand must not drop out of sight.
-            var visible = all.Count > 5 ? 4 : all.Count;
+            // Match the welcome card. Hidden apps start unchecked on both screens.
+            var visible = Math.Min(ImportRowsShown, all.Count);
             var hidden = new List<Control>();
             foreach (var (source, index) in all.Select((s, i) => (s, i)))
             {
-                var row = ImportRow(source, ticks && !source.Locked, UpdateObMove);
+                var row = ImportRow(source, ticks && !source.Locked, index < visible, UpdateObMove);
                 if (!source.Locked)
                 {
                     _obImportRows.Add(row);
@@ -478,7 +513,7 @@ public partial class MainWindow
                 };
                 rows.Children.Add(more);
             }
-            panel.Children.Add(new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, 18, -4, 0), Child = rows });
+            panel.Children.Add(new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, 0, -4, 0), Child = rows });
             if (usable.Count > 0)
             {
                 _obMove = new Button
@@ -494,39 +529,7 @@ public partial class MainWindow
                 panel.Children.Add(_obMove);
                 UpdateObMove();
             }
-            panel.Children.Add(Divider(L.ImportOrByHand));
         }
-
-        if (!loginFirst)
-        {
-            panel.Children.Add(new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, sources.Count > 0 ? 0 : 18, -4, 10), Child = ProviderLoginRow() });
-        }
-        var qr = Utils.IsWindows();
-        var tiles = new Grid { ColumnDefinitions = new(qr ? "*,*,*" : "*,*"), ColumnSpacing = 8, Margin = new Thickness(0, 0, 0, 0) };
-        var paste = HandTile("SemiIconCopy", L.HandPaste, L.ObPasteHint);
-        paste.Click += async (_, _) =>
-        {
-            _obImportError = null;
-            await AddServerViaClipboardAsync();
-            RefreshServersStatus();
-        };
-        var sub = HandTile("SemiIconLink", L.HandSubscription, L.ObSubHint);
-        sub.Click += (_, _) =>
-        {
-            _obImportError = null;
-            ViewModel?.ProfilesViewModel.AddSubCmd.Execute().Subscribe();
-        };
-        tiles.Children.Add(paste);
-        Grid.SetColumn(sub, 1);
-        tiles.Children.Add(sub);
-        if (qr)
-        {
-            var scan = HandTile("SemiIconScan", L.HandQr, L.ObQrHint);
-            scan.Click += (_, _) => ViewModel?.AddServerViaScanCmd.Execute().Subscribe();
-            Grid.SetColumn(scan, 2);
-            tiles.Children.Add(scan);
-        }
-        panel.Children.Add(tiles);
 
         _obImportMessage = new TextBlock { Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap };
         _obImportMessage.Bind(ForegroundProperty, this.GetResourceObservable("V2Unsafe"));
@@ -715,7 +718,7 @@ public partial class MainWindow
             {
                 StepTitle(L.ObRouteTitle),
                 StepLead(L.ObRouteLead),
-                new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, 18, -4, 0), Child = rows },
+                new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, 0, -4, 0), Child = rows },
                 _obRouteBusy,
                 adsRow,
             },
@@ -785,7 +788,7 @@ public partial class MainWindow
             {
                 StepTitle(L.ObModeTitle),
                 StepLead(L.ObModeLead),
-                new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, 18, -4, 0), Child = rows },
+                new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, 0, -4, 0), Child = rows },
             },
         };
     }
@@ -909,7 +912,8 @@ public partial class MainWindow
             Theme = this.FindResource("V2Button") as ControlTheme,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(12, 14),
+            Padding = new Thickness(12, 10),
+            VerticalContentAlignment = VerticalAlignment.Top,
             Content = new StackPanel
             {
                 Spacing = 6,

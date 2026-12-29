@@ -55,7 +55,7 @@
         CloseOnClickAway="True"
         DisableOpeningAnimation="True"
         Identifier="dialogHostSub">
-        <Grid ColumnDefinitions="300,*">
+        <Grid x:Name="editor" ColumnDefinitions="300,*">
             <Border Classes="settingsnav">
                 <DockPanel Margin="12,16,12,12">
                     <Button

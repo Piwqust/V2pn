@@ -366,6 +366,7 @@ public partial class MainWindowViewModel : MyReactiveObject
     }
 
     private V2pnNetworkWatch? _networkWatch;
+    private volatile string? _runningBindInterface;
 
     private static readonly TimeSpan NetworkReadyLimit = TimeSpan.FromSeconds(45);
 
@@ -376,7 +377,10 @@ public partial class MainWindowViewModel : MyReactiveObject
     /// </summary>
     private async Task OnNetworkSettledAsync(string reason)
     {
-        if (V2pnConnection.IsOff(_config) || !NetworkInterface.GetIsNetworkAvailable() || !CoreManager.Instance.IsCoreAlive)
+        var requests = _reloadGate.Requests;
+        bool StillCurrent() => requests == _reloadGate.Requests && !V2pnConnection.IsOff(_config)
+            && CoreManager.Instance.IsConnectionAlive;
+        if (!StillCurrent() || !NetworkInterface.GetIsNetworkAvailable())
         {
             return;
         }
@@ -384,7 +388,13 @@ public partial class MainWindowViewModel : MyReactiveObject
         V2pnDiagnostics.NoteNetworkEvent(reason);
         // After a wake the adapters come up one by one; a check made before there is a route proves nothing, and a core
         // restarted then meets a network that is not there. Wait for a route (up to 45 s) before judging the connection.
-        var waited = await V2pnNetworkReady.WaitAsync(NetworkReadyLimit);
+        var bindInterface = _runningBindInterface;
+        var waited = await V2pnNetworkReady.WaitAsync(NetworkReadyLimit,
+            () => !StillCurrent() || V2pnNetworkReady.NowFor(bindInterface));
+        if (!StillCurrent())
+        {
+            return;
+        }
         if (waited == null)
         {
             Logging.SaveLog($"V2pn: no usable route after {NetworkReadyLimit.TotalSeconds:0} s; checking anyway");
@@ -392,10 +402,6 @@ public partial class MainWindowViewModel : MyReactiveObject
         else if (waited.Value >= TimeSpan.FromSeconds(1))
         {
             Logging.SaveLog($"V2pn: the network had a usable route after {waited.Value.TotalSeconds:0.#} s");
-        }
-        if (V2pnConnection.IsOff(_config) || !CoreManager.Instance.IsCoreAlive)
-        {
-            return;
         }
         if (await ApplyBypassForNetworkAsync())
         {
@@ -406,7 +412,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         {
             try
             {
-                done.SetResult(await StatusBarViewModel.RecheckAvailabilityAsync());
+                done.SetResult(StillCurrent() ? await StatusBarViewModel.RecheckAvailabilityAsync() : null);
             }
             catch (Exception ex)
             {
@@ -414,10 +420,16 @@ public partial class MainWindowViewModel : MyReactiveObject
             }
         });
         var result = await done.Task;
-        if (result?.CanSearchForReplacement == true && !V2pnConnection.IsOff(_config) && CoreManager.Instance.IsCoreAlive)
+        if (result?.CanSearchForReplacement == true)
         {
-            Logging.SaveLog("V2pn: no answer after the network change; restarting the core once");
-            RxSchedulers.MainThreadScheduler.Schedule(() => _ = Reload());
+            RxSchedulers.MainThreadScheduler.Schedule(() =>
+            {
+                if (StillCurrent() && !_reloadGate.Busy)
+                {
+                    Logging.SaveLog("V2pn: no answer after the network change; restarting the core once");
+                    _ = Reload();
+                }
+            });
         }
     }
 
@@ -879,6 +891,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         {
             SetReloadEnabled(false);
             _runningConnectionKey = null;
+            _runningBindInterface = null;
 
             RxSchedulers.MainThreadScheduler.Schedule(() =>
             {
@@ -957,7 +970,7 @@ public partial class MainWindowViewModel : MyReactiveObject
                 }
                 // V2pn: a core that is not running gets no system proxy; a second look after the pause
                 // catches a core that started and exited at once (a config it rejects).
-                if (loaded == EV2pnCoreLoad.Started && CoreManager.Instance.IsCoreAlive)
+                if (loaded == EV2pnCoreLoad.Started && CoreManager.Instance.IsConnectionAlive)
                 {
                     if (CoreManager.UsesTunnel(context, allResult.PreSocksResult?.Context))
                     {
@@ -977,11 +990,17 @@ public partial class MainWindowViewModel : MyReactiveObject
             // V2pn: only a start that ran everything asked for is a connection. A config that was not built (the old
             // core, if any, kept running) and a helper core that did not start (the main one did) used to pass for
             // one, with the new server shown as connected.
-            if (loaded != EV2pnCoreLoad.Started || !CoreManager.Instance.IsCoreAlive)
+            if (loaded != EV2pnCoreLoad.Started || !CoreManager.Instance.IsConnectionAlive)
             {
                 Logging.SaveLog($"V2pn: the connection did not start ({loaded})");
                 await StopAfterFailureAsync(EV2pnFailure.StartFailed, error: await CoreManager.Instance.ReadCoreErrorAsync());
                 return;
+            }
+            // Use the binding that survived validation. AUTO must be free to recover on a different adapter.
+            if (context.Node.ConfigType != EConfigType.Custom && context.FullConfigTemplate is not { Enabled: true }
+                && !NetworkUtils.IsAutoBindInterface(_config.CoreBasicItem.BindInterface))
+            {
+                _runningBindInterface = context.AppConfig.CoreBasicItem.BindInterface;
             }
             V2pnKillSwitch.SetHolding(false);
             V2pnCoreWatch.MarkRunning();

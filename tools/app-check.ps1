@@ -132,6 +132,7 @@ try {
             Expand-Archive -Path (Get-PinnedCores $target) -DestinationPath $cores
             # The bundle has one top folder with bin/ in it. Outside the sandbox: its -Stop ends everything under it.
             $CoresFrom = (Get-ChildItem $cores -Directory | Select-Object -First 1).FullName
+            Invoke-Checked $Python @((Join-Path $PSScriptRoot 'stage_cores.py'), $target, $CoresFrom)
         }
         $xray = Join-Path $CoresFrom 'bin\xray\xray.exe'
         if (-not (Test-Path $xray)) { throw "No xray in $CoresFrom\bin\xray" }

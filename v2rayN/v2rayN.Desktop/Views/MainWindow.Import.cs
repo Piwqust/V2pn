@@ -117,7 +117,7 @@ public partial class MainWindow
         var hidden = new List<Control>();
         foreach (var (source, index) in all.Select((s, i) => (s, i)))
         {
-            var row = ImportRow(source, ticks && !source.Locked);
+            var row = ImportRow(source, ticks && !source.Locked, index < visible);
             if (!source.Locked)
             {
                 _importRows.Add(row);
@@ -193,7 +193,7 @@ public partial class MainWindow
         }
     }
 
-    private Button ImportRow(ImportSource source, bool tick, Action? changed = null)
+    private Button ImportRow(ImportSource source, bool tick, bool initiallyVisible, Action? changed = null)
     {
         var hint = source.Locked ? L.ImportLockedShort
             : source.V2rayN != null && _importSources!.Count(s => !s.Locked) == 1 ? $"{source.Counts} · {L.ImportFoundV2rayN}"
@@ -228,7 +228,8 @@ public partial class MainWindow
             grid.Children.Add(check);
         }
         // A row with a tick is a CheckRow: it keeps the Button look and tells screen readers whether it is ticked.
-        var row = tick ? new CheckRow { IsTicked = true } : new Button();
+        // Only the choices presented up front may start checked. Expanding the list never opts anyone in.
+        var row = tick ? new CheckRow { IsTicked = initiallyVisible } : new Button();
         row.Tag = source;
         row.Content = grid;
         row.Theme = this.FindResource("V2SideRow") as ControlTheme;
@@ -237,7 +238,6 @@ public partial class MainWindow
         row.Focusable = tick;
         AutomationProperties.SetName(row, source.Name);
         AutomationProperties.SetHelpText(row, hint);
-        row.Classes.Set("active", tick);
         row.Classes.Set("locked", source.Locked);
         if (tick)
         {

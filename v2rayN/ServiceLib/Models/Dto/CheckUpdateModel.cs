@@ -2,7 +2,7 @@ namespace ServiceLib.Models.Dto;
 
 public partial class CheckUpdateModel : ReactiveObject
 {
-    public bool? IsSelected { get; set; }
+    [Reactive] public partial bool? IsSelected { get; set; }
     public bool IsCheckPreRelease { get; set; }
     public bool ShowCheckPreRelease { get; set; }
     public ECoreType? CoreType { get; set; }

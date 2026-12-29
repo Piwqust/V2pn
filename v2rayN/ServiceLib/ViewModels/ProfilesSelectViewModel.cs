@@ -8,7 +8,8 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
 
     #region private prop
 
-    private string _serverFilter = string.Empty;
+    private readonly Func<string, string, Task<List<ProfileItemModel>>> _loadProfiles;
+    private int _refreshVersion;
     private readonly Dictionary<string, bool> _dicHeaderSort = new();
     private string _subIndexId = string.Empty;
 
@@ -35,6 +36,9 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
     [Reactive]
     public partial string ServerFilter { get; set; }
 
+    [Reactive]
+    public partial bool IsRefreshing { get; private set; }
+
     // Include/Exclude filter for ConfigType
     [Reactive]
     public partial List<EConfigType> FilterConfigTypes { get; set; }
@@ -52,10 +56,16 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
 
     #region Init
 
-    public ProfilesSelectViewModel()
+    public ProfilesSelectViewModel() : this(null)
+    {
+        _ = Init();
+    }
+
+    internal ProfilesSelectViewModel(Func<string, string, Task<List<ProfileItemModel>>>? loadProfiles)
     {
         _config = ConfigTextHandler.Config;
         _subIndexId = _config.SubIndexId ?? string.Empty;
+        _loadProfiles = loadProfiles ?? GetProfileItemsEx;
 
         #region WhenAnyValue && ReactiveCommand
 
@@ -69,8 +79,17 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
             .SubscribeAsync(async _ => await SubSelectedChangedAsync());
 
         this.WhenAnyValue(x => x.ServerFilter)
-            .Where(y => y != null && _serverFilter != y)
-            .SubscribeAsync(async _ => await ServerFilterChanged());
+            .Skip(1)
+            .Subscribe(filter =>
+            {
+                // Invalidate the previous query immediately, even while the view debounces keystrokes.
+                Interlocked.Increment(ref _refreshVersion);
+                IsRefreshing = true;
+                if (filter.IsNullOrEmpty())
+                {
+                    _ = RefreshServers();
+                }
+            });
 
         // React to ConfigType filter changes
         this.WhenAnyValue(x => x.FilterExclude)
@@ -83,7 +102,6 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
 
         #endregion WhenAnyValue && ReactiveCommand
 
-        _ = Init();
     }
 
     private async Task Init()
@@ -112,7 +130,12 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
 
     public bool CanOk()
     {
-        return SelectedProfile != null && !SelectedProfile.IndexId.IsNullOrEmpty();
+        if (MultiSelect)
+        {
+            // Ticks from other subscriptions survive a filter with no matches.
+            return SelectedProfiles is { Count: > 0 };
+        }
+        return !IsRefreshing && SelectedProfile?.IndexId is { Length: > 0 } && ProfileItems.Contains(SelectedProfile);
     }
 
     public bool SelectFinish()
@@ -138,36 +161,34 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
         await ProfilesFocusInteraction.HandleSafe(RxVoid.Default);
     }
 
-    private async Task ServerFilterChanged()
-    {
-        _serverFilter = ServerFilter;
-        if (_serverFilter.IsNullOrEmpty())
-        {
-            await RefreshServers();
-        }
-    }
-
     public async Task RefreshServers()
     {
+        var version = Interlocked.Increment(ref _refreshVersion);
+        IsRefreshing = true;
+        var subId = _subIndexId;
+        var filter = ServerFilter ?? string.Empty;
         await Signal.FromAsync(async () =>
         {
-            await RefreshServersBiz();
+            try
+            {
+                var rows = await _loadProfiles(subId, filter);
+                if (version == Volatile.Read(ref _refreshVersion))
+                {
+                    ProfileItems.ReplaceRange(rows);
+                    SelectedProfile = rows.FirstOrDefault(t => t.IndexId == _config.IndexId) ?? rows.FirstOrDefault() ?? new();
+                }
+            }
+            finally
+            {
+                if (version == Volatile.Read(ref _refreshVersion))
+                {
+                    IsRefreshing = false;
+                }
+            }
             return RxVoid.Default;
         })
            .SubscribeOn(RxSchedulers.MainThreadScheduler)
            .ToTask();
-    }
-
-    private async Task RefreshServersBiz()
-    {
-        var lstModel = await GetProfileItemsEx(_subIndexId, _serverFilter);
-
-        ProfileItems.ReplaceRange(lstModel);
-        if (lstModel.Count > 0)
-        {
-            var selected = lstModel.FirstOrDefault(t => t.IndexId == _config.IndexId);
-            SelectedProfile = selected ?? lstModel.First();
-        }
     }
 
     private async Task RefreshSubscriptions()
@@ -182,9 +203,9 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
                         : null) ?? subItems.FirstOrDefault();
     }
 
-    private async Task<List<ProfileItemModel>?> GetProfileItemsEx(string subid, string filter)
+    private async Task<List<ProfileItemModel>> GetProfileItemsEx(string subid, string filter)
     {
-        var lstModel = await ConfigDbQuery.ProfileModels(_subIndexId, filter);
+        var lstModel = await ConfigDbQuery.ProfileModels(subid, filter);
         var lstProfileExs = await ProfileExManager.Instance.GetProfileExs();
         lstModel = (from t in lstModel
                     join t3 in lstProfileExs on t.IndexId equals t3.IndexId into t3b

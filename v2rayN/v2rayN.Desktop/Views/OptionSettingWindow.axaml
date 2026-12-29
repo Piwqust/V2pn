@@ -78,7 +78,7 @@
                                 <TextBlock VerticalAlignment="Center" Text="{x:Static loc:L.SetGeneral}" />
                             </StackPanel>
                         </ListBoxItem>
-                        <ListBoxItem>
+                        <ListBoxItem x:Name="navLocalProxy">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <PathIcon Classes="nav" Data="{StaticResource SemiIconLink}" />
                                 <TextBlock VerticalAlignment="Center" Text="{x:Static loc:L.SetInbound}" />
@@ -509,37 +509,37 @@
                                             </Panel>
                                         </Grid>
                                     </Border>
-                                    <Border Classes="srow adv">
+                                    <Border Classes="srow">
                                         <Grid ColumnDefinitions="Auto,*,Auto">
                                             <Border Classes="srowicon blank" />
                                             <StackPanel Grid.Column="1" Classes="srowtext">
-                                                <TextBlock Classes="srowtitle" Text="{x:Static loc:L.OptLanPort}" />
+                                                <TextBlock x:Name="txtLanPortTitle" Classes="srowtitle" Text="{x:Static loc:L.OptLanPort}" />
                                                 <TextBlock Classes="srowhint" Text="{x:Static loc:L.HintNewPortLan}" />
                                             </StackPanel>
                                             <Panel Grid.Column="2" VerticalAlignment="Center">
-                                                <ToggleSwitch x:Name="togNewPort4LAN" />
+                                                <ToggleSwitch x:Name="togNewPort4LAN" AutomationProperties.Name="{x:Static loc:L.OptLanPort}" />
                                             </Panel>
                                         </Grid>
                                     </Border>
-                                    <Border Classes="srow adv">
+                                    <Border Classes="srow">
                                         <Grid ColumnDefinitions="Auto,*,Auto">
                                             <Border Classes="srowicon blank" />
                                             <StackPanel Grid.Column="1" Classes="srowtext">
                                                 <TextBlock Classes="srowtitle" Text="{x:Static loc:L.OptLanUser}" />
                                             </StackPanel>
                                             <Panel Grid.Column="2" VerticalAlignment="Center">
-                                                <TextBox x:Name="txtuser" Width="240" />
+                                                <TextBox x:Name="txtuser" Width="240" AutomationProperties.Name="{x:Static loc:L.OptLanUser}" />
                                             </Panel>
                                         </Grid>
                                     </Border>
-                                    <Border Classes="srow adv">
+                                    <Border Classes="srow">
                                         <Grid ColumnDefinitions="Auto,*,Auto">
                                             <Border Classes="srowicon blank" />
                                             <StackPanel Grid.Column="1" Classes="srowtext">
                                                 <TextBlock Classes="srowtitle" Text="{x:Static loc:L.OptLanPass}" />
                                             </StackPanel>
                                             <Panel Grid.Column="2" VerticalAlignment="Center">
-                                                <TextBox x:Name="txtpass" Width="240" />
+                                                <TextBox x:Name="txtpass" Width="240" PasswordChar="●" AutomationProperties.Name="{x:Static loc:L.OptLanPass}" />
                                             </Panel>
                                         </Grid>
                                     </Border>

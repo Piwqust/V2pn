@@ -88,19 +88,24 @@ public static class V2pnHistory
                 }
                 catch (Exception ex) { Logging.SaveLog(nameof(V2pnHistory), ex); }
             }
-            _timer = new(_ => Flush(), null, 15000, 30000);
+            _timer = new(_ => Flush(), null, Enabled ? 15000 : Timeout.Infinite, 30000);
         }
     }
 
     private static void Trim()
     {
+        var before = Samples.Count + Events.Count;
         var cutoff = Now - 604800;
         foreach (var (list,limit) in new[] { (Events, 24000), (Samples, 32000) })
         {
             if (list.Count > limit) list.RemoveRange(0, list.Count-limit);
             list.RemoveAll(e => e.At < cutoff);
         }
-        _trafficIndex = -1;
+        if (before != Samples.Count + Events.Count)
+        {
+            _dirty = true;
+            _trafficIndex = -1;
+        }
     }
 
     public static void Flush()
@@ -112,13 +117,18 @@ public static class V2pnHistory
             int generation;
             lock (Gate)
             {
-                if (!_dirty || !Enabled || _file == null) return;
+                if (!Enabled || _file == null) return;
+                // Expired history should leave the disk even after the last connection stops.
+                var cutoff = Now - 604800;
+                if (!_dirty && (Events.Count == 0 || Events[0].At >= cutoff) &&
+                    (Samples.Count == 0 || Samples[0].At >= cutoff)) return;
                 Trim();
                 generation = _generation;
                 snapshot = [..Events, ..Samples];
                 _dirty = false;
             }
-            File.WriteAllText(_file + ".tmp", JsonSerializer.Serialize(snapshot, V2pnHistoryJson.Default.V2pnEventArray));
+            using (var stream = File.Create(_file + ".tmp"))
+                JsonSerializer.Serialize(stream, snapshot, V2pnHistoryJson.Default.V2pnEventArray);
             lock (Gate)
             {
                 if (Enabled && generation == _generation) File.Move(_file + ".tmp", _file, true);
@@ -140,6 +150,7 @@ public static class V2pnHistory
                 if (enabled) File.Delete(_file + ".off");
                 else File.WriteAllText(_file + ".off", "");
                 Enabled = enabled;
+                _timer?.Change(enabled ? 15000 : Timeout.Infinite, 30000);
                 _generation++;
                 _dirty = false;
                 _trafficIndex = -1;

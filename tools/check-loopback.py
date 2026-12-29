@@ -86,8 +86,9 @@ def exact(sock, count):
     return data
 
 
-def transfer(port, origin, socks, login, allow):
-    with socket.create_connection((HOST, port), timeout=5) as conn:
+def transfer(port, origin, socks, login, allow, payload=PAYLOAD, connect_timeout=5):
+    with socket.create_connection((HOST, port), timeout=connect_timeout) as conn:
+        conn.settimeout(5)
         if socks:
             conn.sendall(b"\x05\x01" + (b"\x02" if login else b"\x00"))
             try:
@@ -126,15 +127,73 @@ def transfer(port, origin, socks, login, allow):
         if not allow:
             require(response.status in (403, 407), f"Expected HTTP refusal, got {response.status}")
             return
-        require(response.status == 200 and response.read() == PAYLOAD, "Payload mismatch or origin unavailable")
+        require(response.status == 200 and response.read() == payload, "Payload mismatch or origin unavailable")
 
 
-def run(name, folder, origin):
+class Upstream(http.server.BaseHTTPRequestHandler):
+    """Two deliberately different responses. Never forward a request or open another socket."""
+    def log_message(self, *args):
+        pass
+
+    def do_CONNECT(self):
+        require(self.path == self.server.target, "Unexpected CONNECT destination")
+        self.send_response_only(200)
+        self.end_headers()
+        self.close_connection = False
+
+    def do_GET(self):
+        require(self.path in ("/test", f"http://{self.server.target}/test"), "Unexpected path")
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(self.server.payload)))
+        self.end_headers()
+        self.wfile.write(self.server.payload)
+
+
+def use_upstream(data, name, port):
+    if name == "xray":
+        data["outbounds"] = [{"protocol": "http", "settings": {"address": HOST, "port": port}}]
+    elif name == "sing-box":
+        data["outbounds"] = [{"type": "http", "server": HOST, "server_port": port}]
+    else:
+        data["proxies"] = [{"name": "test", "type": "http", "server": HOST, "port": port}]
+        data["rules"] = ["MATCH,test"]
+
+
+def measure_switches(name, folder, origin, rounds):
+    # Reuse the same isolated listener. A stale connection cannot pass the next payload check.
+    with http.server.ThreadingHTTPServer((HOST, 0), Upstream) as a, \
+            http.server.ThreadingHTTPServer((HOST, 0), Upstream) as b:
+        for server in (a, b):
+            server.target = f"{HOST}:{origin}"
+            server.payload = secrets.token_bytes(2048)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with reserve() as x, reserve() as y:
+                ports = (x.getsockname()[1], y.getsockname()[1])
+            timings = []
+            start = time.perf_counter()
+            for i in range(rounds + 1):
+                server = (a, b)[i % 2]
+                stamp = run(name, folder, origin, server, ports)
+                timings.append(round((stamp - start) * 1000, 1))
+                start = stamp  # Includes stopping the previous child and verifying the next reply.
+            print(name, "cold_ms", timings[0], "switch_ms", timings[1:], flush=True)
+        finally:
+            a.shutdown()
+            b.shutdown()
+
+
+def run(name, folder, origin, upstream=None, ports=None):
     exe = folder / BINARIES[name]
     path = folder / ("config.yaml" if name == "mihomo" else "config.json")
-    with reserve() as a, reserve() as b:
-        local, protected = a.getsockname()[1], b.getsockname()[1]
-        path.write_text(json.dumps(config(name, local, protected)), encoding="utf-8")
+    if ports is None:
+        with reserve() as a, reserve() as b:
+            ports = (a.getsockname()[1], b.getsockname()[1])
+    local, protected = ports
+    data = config(name, local, protected)
+    if upstream is not None:
+        use_upstream(data, name, upstream.server_port)
+    path.write_text(json.dumps(data), encoding="utf-8")
     args = (["-d", str(folder), "-f", str(path)] if name == "mihomo" else ["run", "-c", str(path)])
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy") and
            not k.lower().startswith(("xray.", "xray_", "sing_box_", "mihomo_"))}
@@ -144,13 +203,18 @@ def run(name, folder, origin):
         try:
             end = time.monotonic() + 15
             while True:
-                require(proc.poll() is None, f"{name} exited with {proc.returncode}")
+                if proc.poll() is not None:
+                    detail = (folder / "test.log").read_text(encoding="utf-8", errors="replace")[-600:]
+                    raise RuntimeError(f"{name} exited with {proc.returncode}: {detail}")
                 try:
+                    if upstream is not None:
+                        transfer(local, origin, True, False, True, upstream.payload, connect_timeout=.02)
+                        return time.perf_counter()
                     with socket.create_connection((HOST, local), timeout=.25):
                         break
                 except OSError:
                     require(time.monotonic() < end, f"{name} startup timeout")
-                    time.sleep(.08)
+                    time.sleep(.01 if upstream is not None else .08)
             for protocol in (False, True):
                 for label, port, auth, allow in (("local",local,False,True),
                         ("anonymous refusal",protected,False,False),("invalid password",protected,True,False),
@@ -167,6 +231,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--sha256", required=True, help="Expected digest of your trusted local release ZIP")
+    parser.add_argument("--switches", type=int, default=0, choices=range(0, 21), metavar="N",
+                        help="Measure N restarts between two loopback-only HTTP upstreams (0-20)")
     args = parser.parse_args()
     require(os.name == "nt", "Windows x64 only")
     with args.archive.open("rb") as file, tempfile.TemporaryDirectory(prefix="v2pn-core-smoke-") as root:
@@ -174,13 +240,13 @@ def main():
         with zipfile.ZipFile(file) as package, http.server.ThreadingHTTPServer((HOST,0),Fixture) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
-                test_cores(package, server, root)
+                test_cores(package, server, root, args.switches)
             finally:
                 server.shutdown()
     print(f"{8 * len(BINARIES)} local protocol checks passed. Temporary processes stopped.")
 
 
-def test_cores(package, server, root):
+def test_cores(package, server, root, switches=0):
     for name in BINARIES:
         folder = Path(root) / name
         files = [BINARIES[name]]
@@ -194,6 +260,8 @@ def test_cores(package, server, root):
             with package.open("V2pn/bin/" + rel) as source, dest.open("xb") as target:
                 shutil.copyfileobj(source, target)
         run(name, folder, server.server_port)
+        if switches:
+            measure_switches(name, folder, server.server_port, switches)
 
 
 if __name__ == "__main__":

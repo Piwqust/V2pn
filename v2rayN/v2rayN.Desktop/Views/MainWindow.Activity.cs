@@ -218,26 +218,28 @@ public partial class MainWindow
                 (L.MenuLog, () => Leave(() => { _host.ShowPage(L.MenuLog,_host.MsgPage); return Task.CompletedTask; })),
                 (L.UpdCheckNow, () => Leave(() => { _host.MenuCheckUpdate_Click(null,new RoutedEventArgs()); return Task.CompletedTask; }))
             };
-            var commands = actions.Count;
-            foreach (var profile in _host._sidebar?.ServersHere() ?? [])
+            var prefix = Txt("Выбрать · ","Select · ");
+            var servers = new V2pnCommandSearch(_host._sidebar?.ServersHere() ?? [],
+                profile => prefix + CountryResolver.ServerName(profile));
+
+            void AddResult(string name, Action action)
             {
-                var id = profile.IndexId;
-                actions.Add((Txt("Выбрать · ","Select · ")+CountryResolver.ServerName(profile), () => Leave(() => _host.ConnectToAsync(id))));
+                var item = Act(Shorten(name,80),action);
+                ToolTip.SetTip(item, name);
+                Avalonia.Automation.AutomationProperties.SetName(item, name);
+                item.Classes.Add("ghost");
+                item.HorizontalAlignment = HorizontalAlignment.Stretch;
+                item.HorizontalContentAlignment = HorizontalAlignment.Left;
+                list.Children.Add(item);
             }
+
             void Fill()
             {
                 list.Children.Clear();
-                foreach (var (name,action) in actions.Where(a => a.Name.Contains(search.Text?.Trim() ?? "",StringComparison.CurrentCultureIgnoreCase)).Take(50))
-                {
-                    var item = Act(Shorten(name,80),action);
-                    ToolTip.SetTip(item, name);
-                    Avalonia.Automation.AutomationProperties.SetName(item, name);
-                    item.Classes.Add("ghost");
-                    item.HorizontalAlignment = HorizontalAlignment.Stretch;
-                    item.HorizontalContentAlignment = HorizontalAlignment.Left;
-                    list.Children.Add(item);
-                }
                 var query = search.Text?.Trim() ?? "";
+                foreach (var (name, action) in actions)
+                    if (name.Contains(query, StringComparison.CurrentCultureIgnoreCase)) AddResult(name, action);
+                var remaining = 50 - list.Children.Count;
                 if (query.Length > 0)
                 {
                     var find = Act(Txt("Искать в настройках   ·   ","Search settings   ·   ") + Shorten(query, 45),
@@ -245,10 +247,10 @@ public partial class MainWindow
                     ToolTip.SetTip(find, query);
                     find.HorizontalAlignment = HorizontalAlignment.Stretch;
                     find.HorizontalContentAlignment = HorizontalAlignment.Left;
-                    var firstServer = actions.Take(commands).Count(a =>
-                        a.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase));
-                    list.Children.Insert(firstServer, find);
+                    list.Children.Add(find);
                 }
+                foreach (var (id, name) in servers.Matches(query, remaining))
+                    AddResult(name, () => Leave(() => _host.ConnectToAsync(id)));
             }
             search.TextChanged += (_,_) => Fill();
             search.KeyDown += (_,e) =>
@@ -449,10 +451,11 @@ public partial class MainWindow
             Heading(Txt("Качество в этой сети","Quality on this network"));
             var scores = V2pnHistory.Scores();
             var network=V2pnNetworkId.Current;
+            var unmeasured = V2pnQuality.From([]);
             var servers = (_host._sidebar?.ServersHere() ?? []).Select(m=>
             {
-                var data=scores.GetValueOrDefault(V2pnHistory.Key(m.IndexId,network));
-                return (Model:m, Q:data.Quality ?? V2pnQuality.From([]), data.Speed);
+                var data = scores.Count == 0 ? default : scores.GetValueOrDefault(V2pnHistory.Key(m.IndexId,network));
+                return (Model:m, Q:data.Quality ?? unmeasured, data.Speed);
             }).ToArray();
             var order = new ComboBox { ItemsSource=new[] {Txt("Для работы","Work"),Txt("Самый стабильный","Stability"),
                 Txt("Самый быстрый","Latency"),Txt("Для загрузок","Downloads")}, SelectedIndex=0, MinWidth=168 };

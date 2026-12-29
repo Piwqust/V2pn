@@ -57,7 +57,7 @@ public partial class ClashProxiesViewModel : MyReactiveObject
 
         this.WhenActivated(disposables =>
         {
-            var cancelDisposable = new CancellationDisposable();
+            var cancelDisposable = new ActivationCancellation();
             cancelDisposable.DisposeWith(disposables);
             var token = cancelDisposable.Token;
 

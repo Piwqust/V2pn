@@ -950,33 +950,15 @@ public static partial class ConfigDbHandler
             return new Tuple<int, int>(0, 0);
         }
 
-        List<ProfileItem> lstKeep = [];
-        List<ProfileItem> lstRemove = [];
         if (!CurrentConfig.GuiItem.KeepOlderDedupl)
         {
             lstProfile.Reverse();
         }
 
-        foreach (var item in lstProfile)
-        {
-            if (item.IsComplex())
-            {
-                lstKeep.Add(item);
-                continue;
-            }
-
-            if (lstKeep.Exists(i => CompareProfileItem(i, item, false)))
-            {
-                lstRemove.Add(item);
-            }
-            else
-            {
-                lstKeep.Add(item);
-            }
-        }
+        var lstRemove = DuplicateProfiles(lstProfile);
         await RemoveServers(lstRemove);
 
-        return new Tuple<int, int>(lstProfile.Count, lstKeep.Count);
+        return new Tuple<int, int>(lstProfile.Count, lstProfile.Count - lstRemove.Count);
     }
 
     /// <summary>
@@ -1044,7 +1026,7 @@ public static partial class ConfigDbHandler
     /// <param name="n">Second profile item</param>
     /// <param name="remarks">Whether to compare remarks</param>
     /// <returns>True if the profiles match, false otherwise</returns>
-    private static bool CompareProfileItem(ProfileItem? o, ProfileItem? n, bool remarks)
+    internal static bool CompareProfileItem(ProfileItem? o, ProfileItem? n, bool remarks)
     {
         if (o == null || n == null)
         {
@@ -2033,32 +2015,7 @@ public static partial class ConfigDbHandler
         // The new rows as the subscription lists them; the kept ids must end up in this order too.
         var order = fresh.Select(t => t.IndexId).ToList();
         var finalIds = new Dictionary<string, string>();
-        var free = oldItems.Where(t => t.IsSub).ToList();
-        var pairs = new List<(ProfileItem Fresh, ProfileItem Old)>();
-        Func<ProfileItem, ProfileItem, bool>[] rules =
-        [
-            (o, n) => CompareProfileItem(o, n, true),
-            (o, n) => CompareProfileItem(o, n, false),
-            (o, n) => o.Remarks == n.Remarks
-                && o.ConfigType == n.ConfigType
-                && n.Address.IsNotEmpty()
-                && string.Equals(o.Address?.Trim(), n.Address.Trim(), StringComparison.OrdinalIgnoreCase)
-                && o.Port == n.Port,
-        ];
-        foreach (var rule in rules)
-        {
-            foreach (var item in fresh.ToList())
-            {
-                var same = free.FirstOrDefault(o => rule(o, item));
-                if (same == null)
-                {
-                    continue;
-                }
-                free.Remove(same);
-                fresh.Remove(item);
-                pairs.Add((item, same));
-            }
-        }
+        var pairs = MatchRefreshRows(oldItems, fresh);
 
         foreach (var (item, old) in pairs)
         {

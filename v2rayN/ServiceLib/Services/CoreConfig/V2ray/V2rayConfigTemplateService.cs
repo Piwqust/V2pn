@@ -147,6 +147,7 @@ public partial class CoreConfigV2rayService
         // Handle balancer and rules modifications (for multiple load scenarios)
         if (_coreConfig.routing?.balancers?.Count > 0)
         {
+            fullConfigTemplateNode["routing"] ??= new JsonObject();
             var balancer =
                 _coreConfig.routing.balancers.FirstOrDefault(b => b.tag == Global.ProxyTag + Global.BalancerTagSuffix, null);
 
@@ -228,24 +229,9 @@ public partial class CoreConfigV2rayService
                     continue;
                 }
             }
-            else if (!fullConfigTemplate.ProxyDetour.IsNullOrEmpty()
-                && (outbound["streamSettings"]?["sockopt"]?["dialerProxy"].ToString().IsNullOrEmpty() ?? true))
+            else if (outbound is JsonObject proxy)
             {
-                var outboundAddress = outbound["settings"]?["servers"]?.AsArray()?.FirstOrDefault()?["address"]?.ToString()
-                    ?? outbound["settings"]?["vnext"]?.AsArray()?.FirstOrDefault()?["address"]?.ToString()
-                    ?? string.Empty;
-                if (!Utils.IsPrivateNetwork(outboundAddress))
-                {
-                    //FillDialerProxy(outbound, fullConfigTemplate.ProxyDetour);
-                    outbound["streamSettings"] ??= new JsonObject();
-                    outbound["streamSettings"]["sockopt"] ??= new JsonObject();
-                    outbound["streamSettings"]["sockopt"]["dialerProxy"] = fullConfigTemplate.ProxyDetour;
-                    if (outbound["streamSettings"]?["xhttpSettings"]?["extra"]?["downloadSettings"] is JsonObject downloadSettings)
-                    {
-                        downloadSettings["sockopt"] ??= new JsonObject();
-                        downloadSettings["sockopt"]["dialerProxy"] = fullConfigTemplate.ProxyDetour;
-                    }
-                }
+                ApplyTemplateProxyDetour(proxy, fullConfigTemplate.ProxyDetour);
             }
             customOutboundsNode.Add(JsonUtils.DeepCopy(outbound));
         }
@@ -261,6 +247,48 @@ public partial class CoreConfigV2rayService
         fullConfigTemplateNode["outbounds"] = customOutboundsNode;
 
         return JsonUtils.Serialize(fullConfigTemplateNode);
+    }
+
+    // Xray's current proxy schema is flat. Array-valued address belongs to the WireGuard
+    // interface itself, so the remote host must come from the peer endpoint in that case.
+    private static string? ProxyAddress(JsonNode? address) =>
+        address is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text)
+            ? text.Trim().TrimEnd('.') : null;
+
+    private static string? PeerHost(string? endpoint) =>
+        !string.IsNullOrWhiteSpace(endpoint) && Uri.TryCreate($"http://{endpoint}", UriKind.Absolute, out var uri)
+            ? uri.IdnHost.TrimEnd('.') : null;
+
+    internal static void ApplyTemplateProxyDetour(JsonObject outbound, string? detour)
+    {
+        if (detour.IsNullOrEmpty() || outbound["tag"]?.ToString() == detour
+            || string.Equals(outbound["protocol"]?.ToString(), "loopback", StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrWhiteSpace(outbound["streamSettings"]?["sockopt"]?["dialerProxy"]?.ToString()))
+        {
+            return;
+        }
+
+        var settings = outbound["settings"] as JsonObject;
+        static JsonObject? First(JsonNode? list) => list is JsonArray { Count: > 0 } rows ? rows[0] as JsonObject : null;
+        var address = ProxyAddress(settings?["address"])
+            ?? ProxyAddress(First(settings?["servers"])?["address"])
+            ?? ProxyAddress(First(settings?["vnext"])?["address"])
+            ?? PeerHost(First(settings?["peers"])?["endpoint"]?.ToString());
+        if (string.Equals(address, "localhost", StringComparison.OrdinalIgnoreCase)
+            || Utils.IsPrivateNetwork(address ?? string.Empty))
+        {
+            return;
+        }
+
+        var stream = outbound["streamSettings"] ??= new JsonObject();
+        stream["sockopt"] ??= new JsonObject();
+        stream["sockopt"]["dialerProxy"] = detour;
+        if (stream["xhttpSettings"]?["extra"]?["downloadSettings"] is JsonObject download
+            && string.IsNullOrWhiteSpace(download["sockopt"]?["dialerProxy"]?.ToString()))
+        {
+            download["sockopt"] ??= new JsonObject();
+            download["sockopt"]["dialerProxy"] = detour;
+        }
     }
 
     private void ApplyOutboundBindInterface()
@@ -323,8 +351,8 @@ public partial class CoreConfigV2rayService
             return false;
         }
 
-        var outboundAddress = outbound.settings?.address?.ToString()
-                              ?? outbound.settings?.peers?.FirstOrDefault()?.endpoint
+        var outboundAddress = ProxyAddress(outbound.settings?.address)
+                              ?? PeerHost(outbound.settings?.peers?.FirstOrDefault()?.endpoint)
                               ?? string.Empty;
 
         if (outboundAddress.Equals("localhost", StringComparison.OrdinalIgnoreCase))

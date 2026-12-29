@@ -71,7 +71,7 @@ public partial class MainWindow
             {
                 return;
             }
-            var hasServers = ((await ConfigDbQuery.ProfileItems(string.Empty))?.Count ?? 0) > 0;
+            var hasServers = await ConfigDbQuery.HasProfiles();
             if (V2pnFirstRun.Resume(_config.UiItem.V2pnOnboardingStep, hasServers) is not { } step)
             {
                 // Set up before the walkthrough existed (or moved whole from v2rayN): nothing to walk through.

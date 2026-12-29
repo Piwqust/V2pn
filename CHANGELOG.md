@@ -2,6 +2,13 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## 1.10.6
+
+- Speed up large subscriptions, refreshing favorites, processing ping results and matching servers after updates. Ctrl+K builds its results on demand. Searching for an apostrophe, percent sign or underscore now finds the literal character.
+- Keep local servers on the local network when applying a full Xray configuration template. Support flat addresses and older formats, preserve explicit detours and avoid sending a proxy through itself.
+- Fit the import buttons in the mini window. Stop the history timer when recording is disabled, clear expired entries during idle periods and save history without building a second copy of the JSON text.
+- Update 13 indirect desktop dependencies and two additional WPF packages. Keep .NET 10 for these portable builds. The picker supports 1.10.0 through 1.10.6.
+
 ## 1.10.5
 
 - Paste a subscription or server on the first screen, change language there and review routing and mode after import. Block double submissions while a request is running.

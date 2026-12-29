@@ -205,9 +205,12 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
 
     private async Task<List<ProfileItemModel>> GetProfileItemsEx(string subid, string filter)
     {
-        var lstModel = await ConfigDbQuery.ProfileModels(subid, filter);
+        var rows = await ConfigDbQuery.ProfileModels(subid, filter) ?? [];
+        // Excluded servers need neither an extended model nor a place in the sorted results.
+        var types = FilterConfigTypes is { Count: > 0 } ? FilterConfigTypes.ToHashSet() : null;
         var lstProfileExs = await ProfileExManager.Instance.GetProfileExs();
-        lstModel = (from t in lstModel
+        return (from t in rows
+                    where !ExcludeIds.Contains(t.IndexId) && (types == null || types.Contains(t.ConfigType) != FilterExclude)
                     join t3 in lstProfileExs on t.IndexId equals t3.IndexId into t3b
                     from t33 in t3b.DefaultIfEmpty()
                     select new ProfileItemModel
@@ -231,25 +234,6 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
                         IpInfo = t33?.IpInfo ?? string.Empty,
                     }).OrderBy(t => t.Sort).ToList();
 
-        if (ExcludeIds.Count > 0)
-        {
-            lstModel = lstModel.Where(t => !ExcludeIds.Contains(t.IndexId)).ToList();
-        }
-
-        // Apply ConfigType filter (include or exclude)
-        if (FilterConfigTypes is { Count: > 0 })
-        {
-            if (FilterExclude)
-            {
-                lstModel = lstModel.Where(t => !FilterConfigTypes.Contains(t.ConfigType)).ToList();
-            }
-            else
-            {
-                lstModel = lstModel.Where(t => FilterConfigTypes.Contains(t.ConfigType)).ToList();
-            }
-        }
-
-        return lstModel;
     }
 
     public async Task<ProfileItem?> GetProfileItem()

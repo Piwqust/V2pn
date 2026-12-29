@@ -42,4 +42,21 @@
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />
     <PackageVersion Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0.100" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Win32.SystemEvents" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161" />
+    <PackageVersion Include="ReactiveUI.Primitives.Wpf" Version="11.2.0" />
+    <PackageVersion Include="ReactiveUI.Disposables" Version="11.2.0" />
+    <PackageVersion Include="ReactiveUI.Primitives" Version="11.2.0" />
+    <PackageVersion Include="ReactiveUI.Primitives.Avalonia" Version="11.2.0" />
+    <PackageVersion Include="ReactiveUI.Primitives.Core" Version="11.2.0" />
+    <PackageVersion Include="Splat" Version="23.1.0" />
+    <PackageVersion Include="Splat.Builder" Version="23.1.0" />
+    <PackageVersion Include="Splat.Core" Version="23.1.0" />
+    <PackageVersion Include="Splat.Logging" Version="23.1.0" />
+    <PackageVersion Include="System.Drawing.Common" Version="11.0.1" />
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
+  </ItemGroup>
 </Project>

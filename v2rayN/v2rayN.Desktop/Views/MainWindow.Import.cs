@@ -163,7 +163,8 @@ public partial class MainWindow
     {
         // Rows and columns only: reparenting the paste button left screen readers a stale tree (E_FAIL).
         var qr = btnWelcomeQr.IsVisible;
-        if (compact)
+        var narrow = gridWelcomeHand.Bounds.Width < 360;
+        if (compact && !narrow)
         {
             gridWelcomeHand.ColumnDefinitions = new ColumnDefinitions(qr ? "*,8,*,8,*" : "*,8,*");
             gridWelcomeHand.RowSpacing = 0;
@@ -184,9 +185,14 @@ public partial class MainWindow
             Place(btnWelcomeSub, 1, 0, qr ? 1 : 3);
             Place(btnWelcomeQr, 1, 2, 1);
             btnWelcomePaste.Content = L.WelcomePaste;
-            btnWelcomeSub.Content = L.AddSubscription;
-            btnWelcomeQr.Content = L.WelcomeQr;
+            btnWelcomeSub.Content = narrow ? L.HandSubscription : L.AddSubscription;
+            btnWelcomeQr.Content = narrow ? L.HandQr : L.WelcomeQr;
         }
+
+        ToolTip.SetTip(btnWelcomeSub, L.AddSubscription);
+        ToolTip.SetTip(btnWelcomeQr, L.WelcomeQr);
+        AutomationProperties.SetName(btnWelcomeSub, L.AddSubscription);
+        AutomationProperties.SetName(btnWelcomeQr, L.WelcomeQr);
 
         static void Place(Control c, int row, int column, int span)
         {

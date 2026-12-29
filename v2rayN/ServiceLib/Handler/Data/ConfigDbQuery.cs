@@ -18,6 +18,9 @@ public class ConfigDbQuery
         return (await SQLiteHelper.Instance.QueryAsync<SubItem>("select * from SubItem where Id = ? limit 1", subid)).FirstOrDefault();
     }
 
+    public static async Task<bool> HasProfiles() =>
+        (await SQLiteHelper.Instance.QueryAsync<ProfileItem>("select IndexId from ProfileItem limit 1")).Count > 0;
+
     public static async Task<List<ProfileItem>?> ProfileItems(string subid)
     {
         if (subid.IsNullOrEmpty())
@@ -37,7 +40,14 @@ public class ConfigDbQuery
 
     public static async Task<List<ProfileItemModel>?> ProfileModels(string subid, string filter)
     {
-        var sql = @$"select a.IndexId
+        var (sql, args) = ProfileModelsQuery(subid, filter);
+        return await SQLiteHelper.Instance.QueryAsync<ProfileItemModel>(sql, args);
+    }
+
+    internal static (string Sql, object[] Args) ProfileModelsQuery(string? subid, string? filter)
+    {
+        var args = new List<object>(3);
+        var sql = @"select a.IndexId
                            ,a.ConfigType
                            ,a.Remarks
                            ,a.Address
@@ -49,20 +59,21 @@ public class ConfigDbQuery
                         from ProfileItem a
                         left join SubItem b on a.subid = b.id
                         where 1=1 ";
-        if (subid.IsNotEmpty())
+        if (!string.IsNullOrWhiteSpace(subid))
         {
-            sql += $" and a.subid = '{subid}'";
+            sql += " and a.subid = ?";
+            args.Add(subid);
         }
-        if (filter.IsNotEmpty())
+        if (!string.IsNullOrWhiteSpace(filter))
         {
-            if (filter.Contains('\''))
-            {
-                filter = filter.Replace("'", "");
-            }
-            sql += string.Format(" and (a.remarks like '%{0}%' or a.address like '%{0}%') ", filter);
+            // Text search, just like the sidebar: apostrophes, underscores and percent are literal.
+            var pattern = "%" + filter.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_") + "%";
+            sql += " and (a.remarks like ? escape '!' or a.address like ? escape '!')";
+            args.Add(pattern);
+            args.Add(pattern);
         }
 
-        return await SQLiteHelper.Instance.QueryAsync<ProfileItemModel>(sql);
+        return (sql, args.ToArray());
     }
 
     public static async Task<ProfileItem?> GetProfileItem(string indexId)

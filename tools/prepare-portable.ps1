@@ -2,7 +2,7 @@
 # Local, offline extraction only. Neither executable nor installer is run.
 [CmdletBinding()]
 param(
-    [ValidateSet('1.10.0','1.10.1','1.10.2','1.10.3','1.10.4','1.10.5')][string]$Version,
+    [ValidateSet('1.10.0','1.10.1','1.10.2','1.10.3','1.10.4','1.10.5','1.10.6')][string]$Version,
     [string]$SourceFolder,
     [switch]$Clean,
     [string]$DestinationRoot = (Join-Path $env:LOCALAPPDATA 'V2pn-Portable')
@@ -159,9 +159,9 @@ function Expand-V2pnPackage([string]$Relative, [string]$To) {
 
 if (!$Version) {
     Write-Host 'Подготовка отдельной копии V2pn. Работающий клиент останется на месте.'
-    $Version = Read-Host 'Укажите версию 1.10.5, 1.10.4, 1.10.3, 1.10.2, 1.10.1 или 1.10.0'
+    $Version = Read-Host 'Укажите версию 1.10.6, 1.10.5, 1.10.4, 1.10.3, 1.10.2, 1.10.1 или 1.10.0'
 }
-if ($Version -notin '1.10.0','1.10.1','1.10.2','1.10.3','1.10.4','1.10.5') { throw 'Неизвестная версия.' }
+if ($Version -notin '1.10.0','1.10.1','1.10.2','1.10.3','1.10.4','1.10.5','1.10.6') { throw 'Неизвестная версия.' }
 if ($Clean -and $SourceFolder) { throw 'Выберите чистую копию или перенос настроек.' }
 if (!$Clean -and !$SourceFolder) {
     $SourceFolder = Read-Host 'Введите 1 для переноса из установленного V2pn после выхода, путь к другой копии или Enter для чистой сборки'

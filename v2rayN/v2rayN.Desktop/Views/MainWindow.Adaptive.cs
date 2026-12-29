@@ -79,9 +79,16 @@ public partial class MainWindow
         menuMiniWindow.Click += (_, _) => _ = SnapAsync();
         gridBody.SizeChanged += (_, _) => UpdateStackedRows();
         panelHeader.SizeChanged += (_, _) => UpdateStackedRows();
+        gridWelcomeHand.SizeChanged += (_, e) =>
+        {
+            if ((e.NewSize.Width < 360) != (e.PreviousSize.Width < 360))
+                LayOutHandButtons(_importSources?.Any(s => !s.Locked) == true);
+        };
         cardWelcome.GetObservable(IsVisibleProperty).Subscribe(shown =>
         {
             scrollWelcome.IsVisible = shown;
+            // The scrollable empty-state card otherwise covers half of the history link.
+            btnActivity.IsVisible = !shown;
             UpdateStackedRows();
         });
         pageOverlay.GetObservable(IsVisibleProperty).Subscribe(_ => UpdateStackedRows());

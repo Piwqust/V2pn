@@ -19,6 +19,8 @@ public partial class ProfilesViewModel : MyReactiveObject
     private readonly Dictionary<string, bool> _dicHeaderSort = new();
     private SpeedtestService? _speedtestService;
     private HashSet<string> _pingPending = [];
+    private readonly V2pnProfileRows _listedRows;
+    private readonly V2pnProfileRows _favoriteRows;
 
     // V2pn: the progress belongs to the runs started by PingProfilesAsync, not to whatever run ends first.
     private readonly V2pnPingRuns _pingRuns = new();
@@ -136,6 +138,8 @@ public partial class ProfilesViewModel : MyReactiveObject
     public ProfilesViewModel()
     {
         _config = ConfigTextHandler.Config;
+        _listedRows = new(ProfileItems);
+        _favoriteRows = new(FavoriteItems);
 
         #region WhenAnyValue && ReactiveCommand
 
@@ -348,14 +352,14 @@ public partial class ProfilesViewModel : MyReactiveObject
             PingDone = PingTotal - _pingPending.Count;
             Pinged?.Invoke(result.IndexId, result.Delay.ToInt());
         }
-        var favorite = FavoriteItems.FirstOrDefault(it => it.IndexId == result.IndexId);
+        var favorite = _favoriteRows.Find(result.IndexId);
         if (favorite != null && result.Delay.IsNotEmpty())
         {
             favorite.Delay = result.Delay.ToInt();
             favorite.DelayVal = result.Delay ?? string.Empty;
         }
 
-        var item = ProfileItems.FirstOrDefault(it => it.IndexId == result.IndexId);
+        var item = _listedRows.Find(result.IndexId);
         if (item == null)
         {
             return;
@@ -388,7 +392,7 @@ public partial class ProfilesViewModel : MyReactiveObject
 
         try
         {
-            var item = ProfileItems.FirstOrDefault(it => it.IndexId == update.IndexId);
+            var item = _listedRows.Find(update.IndexId);
             if (item != null)
             {
                 item.TodayDown = Utils.HumanFy(update.TodayDown);
@@ -436,12 +440,14 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     public async Task RefreshServersBiz()
     {
-        var lstModel = await GetProfileItemsEx(_config.SubIndexId, _serverFilter);
-        // V2pn: servers a partner hides are not offered (its own recommendation can still connect to one).
-        lstModel = lstModel?.Where(m => !V2pnPartnerLive.Instance.Hidden(m.Subid, m.Remarks, m.Address)).ToList();
-
-        ProfileItems.ReplaceRange(lstModel ?? []);
-        if (lstModel?.Count > 0)
+        var subId = _config.SubIndexId;
+        var filter = _serverFilter;
+        var rows = await ConfigDbQuery.ProfileModels(subId, filter) ?? [];
+        await ConfigTextHandler.SetDefaultServer(rows);
+        var metadata = await ProfileExManager.Instance.GetProfileExs();
+        var lstModel = GetProfileItemsEx(rows, metadata);
+        ProfileItems.ReplaceRange(lstModel);
+        if (lstModel.Count > 0)
         {
             ProfileItemModel? selected = null;
             if (!_pendingSelectIndexId.IsNullOrEmpty())
@@ -453,7 +459,9 @@ public partial class ProfilesViewModel : MyReactiveObject
             SelectedProfile = selected ?? lstModel.First();
         }
 
-        await RefreshNavCounts();
+        // When the whole list was queried, navigation can use the same unfiltered snapshot.
+        // A subscription or text filter must never narrow the global counters.
+        await RefreshNavCounts(subId.IsNullOrEmpty() && filter.IsNullOrEmpty() ? rows : null, metadata);
 
         await DispatcherRefreshServersBizInteraction.HandleSafe(RxVoid.Default);
     }
@@ -461,17 +469,18 @@ public partial class ProfilesViewModel : MyReactiveObject
     /// <summary>
     /// Recomputes sidebar counters and the favorites strip from every stored server.
     /// </summary>
-    public async Task RefreshNavCounts()
+    public Task RefreshNavCounts() => RefreshNavCounts(null, null);
+
+    private async Task RefreshNavCounts(List<ProfileItemModel>? all, ICollection<ProfileExItem>? metadata)
     {
-        var all = await ConfigDbQuery.ProfileModels(string.Empty, string.Empty) ?? [];
-        var lstProfileExs = await ProfileExManager.Instance.GetProfileExs();
-        var favoriteIds = lstProfileExs.Where(t => t.IsFavorite).Select(t => t.IndexId).ToHashSet();
+        all ??= await ConfigDbQuery.ProfileModels(string.Empty, string.Empty) ?? [];
+        metadata ??= await ProfileExManager.Instance.GetProfileExs();
 
         AllServersCount = all.Count;
 
         // V2pn: a server its partner hides is not counted either.
-        var counts = all.Where(t => !V2pnPartnerLive.Instance.Hidden(t.Subid, t.Remarks, t.Address))
-            .GroupBy(t => t.Subid ?? string.Empty).ToDictionary(g => g.Key, g => g.Count());
+        var (counts, favorites) = V2pnProfileRows.Navigation(all, metadata, _config.IndexId,
+            static row => V2pnPartnerLive.Instance.Hidden(row.Subid, row.Remarks, row.Address));
         // An update writes UpdateTime to the database; the cached items need it too for "updated 5 min ago".
         var stored = (await ConfigDbQuery.SubItems() ?? []).ToDictionary(t => t.Id ?? string.Empty, t => t.UpdateTime);
         foreach (var sub in SubNavItems)
@@ -483,28 +492,6 @@ public partial class ProfilesViewModel : MyReactiveObject
             }
         }
 
-        var favorites = (from t in all
-                         where favoriteIds.Contains(t.IndexId) && !V2pnPartnerLive.Instance.Hidden(t.Subid, t.Remarks, t.Address)
-                         join t3 in lstProfileExs on t.IndexId equals t3.IndexId into t3b
-                         from t33 in t3b.DefaultIfEmpty()
-                         orderby t33?.Sort ?? 0
-                         select new ProfileItemModel
-                         {
-                             IndexId = t.IndexId,
-                             ConfigType = t.ConfigType,
-                             Remarks = t.Remarks,
-                             Address = t.Address,
-                             Port = t.Port,
-                             Network = t.Network,
-                             StreamSecurity = t.StreamSecurity,
-                             Subid = t.Subid,
-                             SubRemarks = t.SubRemarks,
-                             IsActive = t.IndexId == _config.IndexId,
-                             IsFavorite = true,
-                             Sort = t33?.Sort ?? 0,
-                             Delay = t33?.Delay ?? 0,
-                             DelayVal = t33?.Delay != 0 ? $"{t33?.Delay}" : string.Empty,
-                         }).ToList();
         FavoritesCount = favorites.Count;
         FavoriteItems.ReplaceRange(favorites);
     }
@@ -537,7 +524,7 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             ProfileExManager.Instance.SetFavorite(target.IndexId, value);
             target.IsFavorite = value;
-            var listed = ProfileItems.FirstOrDefault(t => t.IndexId == target.IndexId);
+            var listed = _listedRows.Find(target.IndexId);
             if (listed != null)
             {
                 listed.IsFavorite = value;
@@ -639,19 +626,16 @@ public partial class ProfilesViewModel : MyReactiveObject
         await AdjustMainLvColWidthInteraction.HandleSafe(RxVoid.Default);
     }
 
-    private async Task<List<ProfileItemModel>?> GetProfileItemsEx(string subid, string filter)
+    private List<ProfileItemModel> GetProfileItemsEx(List<ProfileItemModel> lstModel, ICollection<ProfileExItem> lstProfileExs)
     {
-        var lstModel = await ConfigDbQuery.ProfileModels(_config.SubIndexId, filter);
-
-        await ConfigTextHandler.SetDefaultServer(lstModel);
-
         var lstServerStat = (_config.GuiItem.EnableStatistics ? StatisticsManager.Instance.ServerStat : null) ?? [];
-        var lstProfileExs = await ProfileExManager.Instance.GetProfileExs();
         lstModel = (from t in lstModel
+                    where !V2pnPartnerLive.Instance.Hidden(t.Subid, t.Remarks, t.Address)
                     join t2 in lstServerStat on t.IndexId equals t2.IndexId into t2b
                     from t22 in t2b.DefaultIfEmpty()
                     join t3 in lstProfileExs on t.IndexId equals t3.IndexId into t3b
                     from t33 in t3b.DefaultIfEmpty()
+                    where !FavoritesOnly || t33?.IsFavorite == true
                     select new ProfileItemModel
                     {
                         IndexId = t.IndexId,
@@ -677,11 +661,6 @@ public partial class ProfilesViewModel : MyReactiveObject
                         TotalDown = t22 == null ? "" : Utils.HumanFy(t22.TotalDown),
                         TotalUp = t22 == null ? "" : Utils.HumanFy(t22.TotalUp)
                     }).OrderBy(t => t.Sort).ToList();
-
-        if (FavoritesOnly)
-        {
-            lstModel = lstModel.Where(t => t.IsFavorite).ToList();
-        }
 
         return lstModel;
     }

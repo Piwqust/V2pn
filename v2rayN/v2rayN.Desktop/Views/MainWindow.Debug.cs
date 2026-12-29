@@ -77,7 +77,8 @@ public partial class MainWindow
                 name = name[..dot];
             }
             if (name is not ("hide" or "show" or "toggle" or "minimize" or "restore" or "back" or "tray" or "traymenu" or "macmenu" or "type" or "link")
-                && !name.StartsWith("click-", StringComparison.Ordinal) && !name.StartsWith("tab-", StringComparison.Ordinal))
+                && !name.StartsWith("click-", StringComparison.Ordinal) && !name.StartsWith("tab-", StringComparison.Ordinal)
+                && !(OffscreenMode.IsOn && name.StartsWith("panel-", StringComparison.Ordinal)))
             {
                 return;
             }
@@ -109,6 +110,14 @@ public partial class MainWindow
                 }
                 switch (name)
                 {
+                    case not null when name.StartsWith("panel-", StringComparison.Ordinal) && OffscreenMode.IsOn:
+                        if (int.TryParse(name[6..], out var pane))
+                        {
+                            if (pane is >= 0 and <= 5) _ = OpenActivityAsync(pane);
+                            if (pane is >= 10 and <= 14) _ = OpenRoutesHubAsync(pane-10);
+                            if (pane == 20) _ = ShowDiagnosticsAsync();
+                        }
+                        break;
                     case "hide":
                         ShowHideWindow(false);
                         break;

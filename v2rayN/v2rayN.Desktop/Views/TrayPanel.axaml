@@ -297,6 +297,7 @@
                 </ListBox>
             </StackPanel>
 
+            <Button x:Name="btnGuard" Classes="ghost small" HorizontalAlignment="Stretch" Theme="{StaticResource V2Button}" />
             <Border Classes="tsep" />
 
             <!--  Paste, Update, Update through the VPN and the terminal command; then the window, Settings and Quit.  -->

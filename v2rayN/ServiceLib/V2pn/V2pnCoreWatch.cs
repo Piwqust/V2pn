@@ -71,6 +71,9 @@ public static class V2pnCoreWatch
     /// <summary>Set only when V2pn saw the cause; otherwise Unknown, and the screen does not guess.</summary>
     public static EV2pnFailureCause FailureCause => _failure.Cause;
 
+    // Keep PortBusy for the kill switch: an occupied port must never be treated as a fail-closed proxy.
+    public static bool OwnPortBusy { get; internal set; }
+
     private static string? _lastProblem;
     private static V2pnCoreError? _startError;
     private static EV2pnFailureCause _lastCause;
@@ -115,6 +118,7 @@ public static class V2pnCoreWatch
             _startError = null;
             _lastProblem = null;
             _lastCause = EV2pnFailureCause.Unknown;
+            OwnPortBusy = false;
             _failure = new();
             // A restart after a crash keeps saying "reconnecting" until the core is up.
             if (State != EV2pnCoreState.Restarting)

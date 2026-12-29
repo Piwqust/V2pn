@@ -14,6 +14,23 @@ public class CoreManager
 
     private ProcessService? _processService;
     private ProcessService? _processPreService;
+    private readonly Dictionary<int, DateTime> _launched = [];
+
+    public int? ActiveMainPid => RunningPid(_processService);
+    public int? ActiveHelperPid => RunningPid(_processPreService);
+
+    private static int? RunningPid(ProcessService? service)
+    {
+        try
+        {
+            return service is { HasExited: false } ? service.Id : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     private bool _linuxSudo = false;
     private Func<bool, string, Task>? _updateFunc;
     private const string _tag = "CoreHandler";
@@ -142,15 +159,97 @@ public class CoreManager
     // failure while a start was running used to reach the process fields half way through the other's work.
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
 
-    /// <param name="mainContext">Resolved main context (with pre-socks ports already merged if applicable).</param>
-    /// <param name="preContext">Optional pre-socks context passed to <see cref="CoreStartPreService"/>.</param>
-    /// <returns>V2pn: how it ended; only <see cref="EV2pnCoreLoad.Started"/> is a connection that runs what was asked.</returns>
+    private volatile V2pnPreparedConnection? _active;
+    private volatile V2pnPreparedConnection? _verified;
+
+    internal void Verified(AvailabilityProbeEndpoint endpoint)
+    {
+        var current = _active;
+        if (current?.Scope != null && ReferenceEquals(current.Probe, endpoint) && IsConnectionAlive)
+        {
+            _verified = current;
+        }
+    }
+
+    internal V2pnPreparedConnection? Fallback(string? scope)
+        => _verified is { } known && known.Compatible(scope) ? known : null;
+
+    internal bool IsRunning(V2pnPreparedConnection plan) => ReferenceEquals(plan, _active) && IsConnectionAlive;
+
+    internal V2pnPreparedConnection? RunningVerified => _verified is { } known && IsRunning(known) ? known : null;
+
+    /// <summary>Build and validate both configurations while the existing connection is still intact.</summary>
+    internal async Task<V2pnPreparedConnection?> PrepareAsync(CoreConfigContext? mainContext, CoreConfigContext? preContext,
+        string? scope = null)
+    {
+        try
+        {
+            if (mainContext == null)
+            {
+                await UpdateFunc(false, ResUI.CheckServerSettings);
+                return null;
+            }
+            if (await PrepareOneAsync(mainContext) is not { } main)
+            {
+                return null;
+            }
+            var helper = preContext == null ? null : await PrepareOneAsync(preContext);
+            if (preContext != null && helper == null)
+            {
+                return null;
+            }
+            return new(main, helper, mainContext.Node.GetSummary(), mainContext.AvailabilityProbe, scope)
+            {
+                ProfileId = mainContext.Node.IndexId,
+            };
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(PrepareAsync), ex);
+            V2pnCoreWatch.NoteProblem(ResUI.FailedGenDefaultConfiguration);
+            await UpdateFunc(true, ResUI.FailedGenDefaultConfiguration);
+            return null;
+        }
+    }
+
+    private async Task<V2pnPreparedCore?> PrepareOneAsync(CoreConfigContext context)
+    {
+        var path = Utils.GetBinConfigPath($"preflight-{Guid.NewGuid():N}.json");
+        try
+        {
+            var result = await CoreConfigHandler.GenerateClientConfig(context, path);
+            var type = context.RunCoreType;
+            var info = CoreInfoManager.Instance.GetCoreInfo(type);
+            var error = ResUI.FailedToRunCore;
+            var exe = info == null ? null : CoreInfoManager.Instance.GetCoreExecFile(info, out error);
+            if (!result.Success || string.IsNullOrEmpty(exe) || (V2pnCorePreflight.Supported(type) &&
+                !await V2pnCorePreflight.CheckAsync(type, exe, path)))
+            {
+                var reason = !result.Success ? result.Msg ?? ResUI.FailedGenDefaultConfiguration
+                    : string.IsNullOrEmpty(exe) ? error : string.Format(ResUI.MsgV2pnPreflightFailed, type);
+                V2pnCoreWatch.NoteProblem(reason);
+                await UpdateFunc(true, reason);
+                return null;
+            }
+            return new(type, context.IsTunEnabled,
+                context.Node.ConfigType != EConfigType.Custom || context.Node.DisplayLog,
+                context.Node.Port, await File.ReadAllBytesAsync(path));
+        }
+        finally
+        {
+            V2pnPreparedCore.Remove(path);
+        }
+    }
+
     public async Task<EV2pnCoreLoad> LoadCore(CoreConfigContext? mainContext, CoreConfigContext? preContext)
+        => await PrepareAsync(mainContext, preContext) is { } plan ? await LoadPreparedAsync(plan) : EV2pnCoreLoad.ConfigFailed;
+
+    internal async Task<EV2pnCoreLoad> LoadPreparedAsync(V2pnPreparedConnection plan)
     {
         await _lifecycle.WaitAsync();
         try
         {
-            return await LoadCoreLockedAsync(mainContext, preContext);
+            return await LoadCoreLockedAsync(plan);
         }
         finally
         {
@@ -158,27 +257,16 @@ public class CoreManager
         }
     }
 
-    private async Task<EV2pnCoreLoad> LoadCoreLockedAsync(CoreConfigContext? mainContext, CoreConfigContext? preContext)
+    private async Task<EV2pnCoreLoad> LoadCoreLockedAsync(V2pnPreparedConnection plan)
     {
-        if (mainContext == null)
-        {
-            await UpdateFunc(false, ResUI.CheckServerSettings);
-            return EV2pnCoreLoad.ConfigFailed;
-        }
-
-        var node = mainContext.Node;
-        var fileName = Utils.GetBinConfigPath(Global.CoreConfigFileName);
-        var result = await CoreConfigHandler.GenerateClientConfig(mainContext, fileName);
-        if (result.Success != true)
-        {
-            V2pnCoreWatch.NoteProblem(result.Msg); // V2pn
-            await UpdateFunc(true, result.Msg);
-            return EV2pnCoreLoad.ConfigFailed;
-        }
-
-        await UpdateFunc(false, $"{node.GetSummary()}");
+        await UpdateFunc(false, plan.Summary);
         await UpdateFunc(false, $"{Utils.GetRuntimeInfo()}");
         await UpdateFunc(false, string.Format(ResUI.StartService, DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss")));
+        _active = null;
+        if (_verified?.Scope != plan.Scope)
+        {
+            _verified = null;
+        }
         var oldCoreGone = await CoreStopLockedAsync();
         // V2pn: the stop waits until the process is gone, and a process that is gone holds no port, so the pause v2rayN
         // made here is kept only for a stop that was not confirmed (the port wait below then does the real waiting).
@@ -195,13 +283,19 @@ public class CoreManager
         if (!await PortFreeAsync(localPort, oldCoreGone))
         {
             // Starting anyway would point Windows at the other program's port and report its traffic as ours.
-            var portBusy = string.Format(ResUI.MsgV2pnLocalPortBusy, localPort);
+            var portBusy = string.Format(V2pnCoreWatch.OwnPortBusy
+                ? ResUI.MsgV2pnOwnPortBusy : ResUI.MsgV2pnLocalPortBusy, localPort);
             V2pnCoreWatch.NoteProblem(portBusy, EV2pnFailureCause.PortBusy);
             await UpdateFunc(true, portBusy);
             return EV2pnCoreLoad.PortBusy;
         }
 
-        if (Utils.IsWindows() && UsesTunnel(mainContext, preContext))
+        await plan.Main.InstallAsync(Global.CoreConfigFileName);
+        if (plan.Helper != null)
+        {
+            await plan.Helper.InstallAsync(Global.CorePreConfigFileName);
+        }
+        if (Utils.IsWindows() && plan.UsesTunnel)
         {
             await Task.Delay(100);
             await WindowsUtils.RemoveTunDevice();
@@ -210,24 +304,25 @@ public class CoreManager
         // V2pn: in proxy mode the reload waits for the core to listen on its port, which also ends at once when it exits,
         // so the pause RunProcess makes to catch a core that exits at once is not needed there. The tunnel's helper is
         // started right after the main core and wants to know first.
-        if (!await CoreStart(mainContext, settle: mainContext.IsTunEnabled || preContext != null))
+        if (!await CoreStart(plan.Main, settle: plan.Main.Tunnel || plan.Helper != null))
         {
             return EV2pnCoreLoad.MainFailed;
         }
 
-        await WaitForProxyPort(preContext);
-        if (!await CoreStartPreService(preContext))
+        await WaitForProxyPort(plan.Helper);
+        if (!await CoreStartPreService(plan.Helper))
         {
             // The main core runs, but the connection the mode asked for does not: the caller stops it and says so
             // instead of showing a tunnel that is not there.
             return IsCoreAlive ? EV2pnCoreLoad.HelperFailed : EV2pnCoreLoad.MainFailed;
         }
 
-        AppManager.Instance.RunningCoreType = preContext?.RunCoreType ?? mainContext.RunCoreType;
+        AppManager.Instance.RunningCoreType = plan.Helper?.Type ?? plan.Main.Type;
+        _active = plan.Scope != null ? plan : null;
 
         if (_processService != null)
         {
-            await UpdateFunc(true, $"{node.GetSummary()}");
+            await UpdateFunc(true, plan.Summary);
         }
         return EV2pnCoreLoad.Started;
     }
@@ -238,13 +333,21 @@ public class CoreManager
     /// finish exiting, or one a lost reference left running) is stopped, since it serves nobody; any other program is
     /// named in the log and the port is reported busy.
     /// </summary>
-    private static async Task<bool> PortFreeAsync(int port, bool oldCoreGone)
+    private async Task<bool> PortFreeAsync(int port, bool oldCoreGone)
     {
-        var wait = await V2pnPortWait.WaitFreeAsync(port, Utils.GetBinPath(string.Empty),
-            V2pnConnection.LocalPortBusy, V2pnPortOwner.Find, pid => V2pnPortOwner.TryKill(pid), Task.Delay,
+        var folder = Utils.GetBinPath(string.Empty);
+        var wait = await V2pnPortWait.WaitFreeAsync(port, folder,
+            V2pnConnection.LocalPortBusy, V2pnPortOwner.Find,
+            pid => _launched.TryGetValue(pid, out var start) && V2pnPortOwner.TryStopOwn(pid, port, folder, start), Task.Delay,
             message => Logging.SaveLog($"{message} (the stop of the old core {(oldCoreGone ? "was confirmed" : "was not confirmed")})"));
+        V2pnCoreWatch.OwnPortBusy = !wait.Free && wait.Holder?.IsFrom(folder) == true;
+        if (V2pnCoreWatch.OwnPortBusy)
+        {
+            V2pnHistory.Note("port-own");
+        }
         if (wait.Free)
         {
+            _launched.Clear();
             return true;
         }
         Logging.SaveLog(wait.Holder == null
@@ -332,6 +435,8 @@ public class CoreManager
         await _lifecycle.WaitAsync();
         try
         {
+            _active = null;
+            _verified = null;
             await CoreStopLockedAsync();
         }
         finally
@@ -410,19 +515,37 @@ public class CoreManager
 
     #region Private
 
-    private async Task<bool> CoreStart(CoreConfigContext context, bool settle = true)
+    private void RememberLaunch(ProcessService service)
     {
-        var node = context.Node;
-        var coreType = AppManager.Instance.GetCoreType(node, node.ConfigType);
-        var coreInfo = CoreInfoManager.Instance.GetCoreInfo(coreType);
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        try
+        {
+            using var process = Process.GetProcessById(service.Id);
+            if (!service.HasExited)
+            {
+                _launched[service.Id] = process.StartTime.ToUniversalTime();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(RememberLaunch), ex);
+        }
+    }
 
-        var displayLog = node.ConfigType != EConfigType.Custom || node.DisplayLog;
-        var proc = await RunProcess(coreInfo, Global.CoreConfigFileName, displayLog, true, context.IsTunEnabled, settle);
+    private async Task<bool> CoreStart(V2pnPreparedCore context, bool settle = true)
+    {
+        var coreInfo = CoreInfoManager.Instance.GetCoreInfo(context.Type);
+
+        var proc = await RunProcess(coreInfo, Global.CoreConfigFileName, context.DisplayLog, true, context.Tunnel, settle);
         if (proc is null)
         {
             return false;
         }
         _processService = proc;
+        RememberLaunch(proc);
         proc.ExitedUnexpectedly += code => OnCoreExited(proc, code); // V2pn
         return true;
     }
@@ -439,7 +562,7 @@ public class CoreManager
         V2pnCoreWatch.CoreExited.Publish(exitCode);
     }
 
-    private async Task<bool> CoreStartPreService(CoreConfigContext? preContext)
+    private async Task<bool> CoreStartPreService(V2pnPreparedCore? preContext)
     {
         if (preContext is null)
         {
@@ -452,25 +575,15 @@ public class CoreManager
             return false;
         }
 
-        var preCoreType = preContext.Node?.CoreType ?? ECoreType.sing_box;
-        var fileName = Utils.GetBinConfigPath(Global.CorePreConfigFileName);
-        var result = await CoreConfigHandler.GenerateClientConfig(preContext, fileName);
-        if (!result.Success)
-        {
-            // Previously this result was ignored, so a missing/invalid
-            // configPre.json made Linux TUN fail without any actionable error.
-            await UpdateFunc(true, result.Msg ?? ResUI.FailedGenDefaultConfiguration);
-            return false;
-        }
-
-        var coreInfo = CoreInfoManager.Instance.GetCoreInfo(preCoreType);
-        var proc = await RunProcess(coreInfo, Global.CorePreConfigFileName, true, true, preContext.IsTunEnabled);
+        var coreInfo = CoreInfoManager.Instance.GetCoreInfo(preContext.Type);
+        var proc = await RunProcess(coreInfo, Global.CorePreConfigFileName, true, true, preContext.Tunnel);
         if (proc is null)
         {
             return false;
         }
 
         _processPreService = proc;
+        RememberLaunch(proc);
         proc.ExitedUnexpectedly += code => OnCoreExited(proc, code); // V2pn
         return true;
     }
@@ -480,13 +593,13 @@ public class CoreManager
         await _updateFunc?.Invoke(notify, msg);
     }
 
-    private static async Task WaitForProxyPort(CoreConfigContext? preContext)
+    private static async Task WaitForProxyPort(V2pnPreparedCore? preContext)
     {
         if (preContext is null)
         {
             return;
         }
-        if (!preContext.IsTunEnabled)
+        if (!preContext.Tunnel)
         {
             return;
         }
@@ -494,7 +607,7 @@ public class CoreManager
         using var rootCts = new CancellationTokenSource(Global.LocalFetch);
         var rootToken = rootCts.Token;
 
-        var port = preContext.Node.Port;
+        var port = preContext.Port;
         // SOCKS5 client greeting: VER=5, NMETHODS=1, METHOD=0x00 (no auth)
         ReadOnlyMemory<byte> greeting = new byte[] { 0x05, 0x01, 0x00 };
         var buf = new byte[2];

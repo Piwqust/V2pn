@@ -24,6 +24,18 @@ public sealed class V2pnAutoSwitch
     /// <summary>How often a connection that works is checked again, so a server that dies mid-session is noticed.</summary>
     public static readonly TimeSpan Recheck = TimeSpan.FromMinutes(5);
 
+    // Monitoring remains active after the replacement search fails, in its cooldown, and with automatic
+    // switching disabled. These intervals are for probes, independent of the switch cooldown.
+    public static TimeSpan NextCheck(int failures) => failures switch
+    {
+        1 => TimeSpan.FromSeconds(30),
+        2 => TimeSpan.FromMinutes(1),
+        3 => TimeSpan.FromMinutes(2),
+        _ => Recheck,
+    };
+
+    public static bool CanRecheck(AvailabilityCheckResult result) => result.IsAvailable || result.IsFailure;
+
     /// <summary>The wait before the second check that confirms a failure.</summary>
     public static readonly TimeSpan Confirm = TimeSpan.FromSeconds(15);
 

@@ -2,6 +2,15 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## 1.10.2
+
+- Check the main core and tunnel helper before replacing a connection. Recover a previously verified configuration only while its network policy still matches. Identify a previous V2pn process holding the local port separately from another application. Recheck a failed connection even when the search found no alternative.
+- Keep background delay measurements current. The connection history shows local checks, failures, recovery intervals and traffic for up to seven days. The server list in that window can rank the current tab by stability, latency, work or download speed on this network. CPU and memory are sampled only on the resources page.
+- Work protection defers subscription changes, guards update installation and warns before switching. An assistant with Control permission can request a temporary hold with v2pn_protect_work. Explicitly timed route exceptions still expire.
+- Press Ctrl+K to find a command or server. Diagnostics now includes My IP on demand. The log can show just errors, connections or updates. Ctrl+F focuses the existing settings search.
+- Routes, applications and sites share a window. Preview the matching rule, set a temporary exception or save a profile. The LAN page shows connection details and a QR code. On Windows, optional trusted LAN mode limits sharing to TCP on a selected home network. Existing LAN settings are unchanged by default.
+- Validate downloaded core binaries before stopping the running core. Create local settings restore points and schedule a restore for the next launch. Restore preserves LAN, current server, connection mode and control permissions. The Windows portable preparation tool verifies local versioned packages and creates separate folders for testing or rollback.
+
 ## 1.10.1
 
 - A late background check can no longer replace a newer connection result. After a network change V2pn waits for the selected adapter and checks that its address and gateway belong to the same IP family.

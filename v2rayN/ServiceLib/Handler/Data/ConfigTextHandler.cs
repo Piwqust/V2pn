@@ -21,6 +21,12 @@ public static class ConfigTextHandler
             return false;
         }
 
+        if (V2pnBackups.Waiting)
+        {
+            // Run the same defaulting and migration as a normal startup, including older snapshots.
+            var restored = V2pnBackups.RestoreAtStartup(config);
+            if (!ReferenceEquals(restored, config)) config = LoadConfig() ?? config;
+        }
         Config = config;
         return true;
     }
@@ -258,6 +264,7 @@ public static class ConfigTextHandler
                 await writer.WriteAsync(content);
             }
 
+            V2pnBackups.Capture(automatic: true);
             File.Move(tempPath, resPath, true);
         }
         catch (Exception ex)

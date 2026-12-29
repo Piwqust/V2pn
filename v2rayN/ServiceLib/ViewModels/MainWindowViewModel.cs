@@ -343,6 +343,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         //await ConfigDbHandler.InitBuiltinRouting();
         await ConfigDbHandler.InitBuiltinDNS();
         await ConfigDbHandler.InitBuiltinFullConfigTemplate();
+        V2pnHistory.Start();
         await ProfileExManager.Instance.Init();
         await CoreManager.Instance.Init(_config, UpdateHandler);
         await CertPemManager.Instance.Init(_config);
@@ -354,7 +355,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         }
         await RefreshServersDispatcherAsync();
 
-        if (V2pnBypass.On(_config))
+        if (V2pnBypass.On(_config) || V2pnHistory.Enabled)
         {
             await V2pnNetworkId.RefreshAsync();
         }
@@ -386,6 +387,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         }
         Logging.SaveLog($"V2pn: {reason}; checking the connection again ({V2pnNetworkSnapshot.Change()})");
         V2pnDiagnostics.NoteNetworkEvent(reason);
+        V2pnHistory.Note("network");
         // After a wake the adapters come up one by one; a check made before there is a route proves nothing, and a core
         // restarted then meets a network that is not there. Wait for a route (up to 45 s) before judging the connection.
         var bindInterface = _runningBindInterface;
@@ -403,6 +405,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         {
             Logging.SaveLog($"V2pn: the network had a usable route after {waited.Value.TotalSeconds:0.#} s");
         }
+        if (V2pnHistory.Enabled && !V2pnBypass.On(_config)) await V2pnNetworkId.RefreshAsync();
         if (await ApplyBypassForNetworkAsync())
         {
             return;
@@ -426,6 +429,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             {
                 if (StillCurrent() && !_reloadGate.Busy)
                 {
+                    V2pnHistory.Note("restart");
                     Logging.SaveLog("V2pn: no answer after the network change; restarting the core once");
                     _ = Reload();
                 }
@@ -457,10 +461,18 @@ public partial class MainWindowViewModel : MyReactiveObject
             // V2pn: after a subscription update, restart the core only when the server in use changed.
             if (msg == ResUI.MsgUpdateSubscriptionEnd && await RunningConnectionUnchangedAsync())
             {
+                V2pnHistory.Note("unchanged");
                 Logging.SaveLog("V2pn: subscription updated, the server in use is unchanged; core left running");
             }
             // V2pn: the server in use got new settings (a rotated key, another SNI). The core must take them
             // whichever subscription the list shows; v2rayN reloads only for the subscription that is open.
+            else if (V2pnWorkGuard.Active && CoreManager.Instance.IsConnectionAlive &&
+                (msg == ResUI.MsgUpdateSubscriptionEnd || _config.IndexId != _config.PreIndexId))
+            {
+                V2pnWorkGuard.MarkPending();
+                V2pnHistory.Note("deferred");
+                NoticeManager.Instance.SendMessageAndEnqueue(V2pnWorkGuard.Warning);
+            }
             else if (msg == ResUI.MsgUpdateSubscriptionEnd && _runningConnectionKey != null && CoreManager.Instance.IsCoreAlive)
             {
                 Logging.SaveLog("V2pn: subscription updated, the server in use changed; core reloaded");
@@ -480,6 +492,7 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     private async Task UpdateStatisticsHandler(ServerSpeedItem update)
     {
+        V2pnHistory.Traffic(update.ProxyDown + update.ProxyUp);
         if (!AppManager.Instance.ShowInTaskbar)
         {
             return;
@@ -797,27 +810,43 @@ public partial class MainWindowViewModel : MyReactiveObject
         StatusBarViewModel.InvalidateAvailability();
         // With the kill switch the internet stays closed instead (V2pnKillSwitch): the VPN-mode block stays in place,
         // or the system proxy stays on V2pn's port with no core behind it. Disconnect or a new connection ends it.
-        var hold = V2pnKillSwitch.CanHold(_config, V2pnCoreWatch.ObservedCause);
+        var request = _reloadGate.Requests;
+        var target = StatusBarViewModel.CaptureAvailabilityTarget();
+        bool Current() => request == _reloadGate.Requests && target == StatusBarViewModel.CaptureAvailabilityTarget();
+        var cause = V2pnCoreWatch.ObservedCause;
+        var action = await Task.Run(() => V2pnKillSwitch.StopFailedAsync(_config, cause, Current,
+            () =>
+            {
+                V2pnKillSwitch.Sync(_config);
+                return V2pnKillSwitch.CanHold(_config, cause);
+            },
+            () => CoreManager.Instance.CoreStop(),
+            () => V2pnKillSwitch.IsProxyPortFreeAsync(target.Port),
+            async () =>
+            {
+                var applied = await SysProxyHandler.UpdateSysProxy(_config, false);
+                if (Current() && applied) V2pnKillSwitch.Sync(_config);
+                return applied;
+            }));
+        if (action == V2pnKillSwitch.FailureAction.Superseded || !Current()) return;
+        if (action == V2pnKillSwitch.FailureAction.PortBusy && cause != EV2pnFailureCause.PortBusy)
+        {
+            V2pnCoreWatch.OwnPortBusy = V2pnPortOwner.Find(target.Port)?.IsFrom(Utils.GetBinPath(string.Empty)) == true;
+            detail = string.Format(V2pnCoreWatch.OwnPortBusy ? ResUI.MsgV2pnOwnPortBusy : ResUI.MsgV2pnLocalPortBusy, target.Port);
+            V2pnCoreWatch.NoteProblem(detail, EV2pnFailureCause.PortBusy);
+        }
+        var hold = action == V2pnKillSwitch.FailureAction.Holding;
         V2pnKillSwitch.SetHolding(hold);
         V2pnCoreWatch.MarkFailed(failure, detail, error);
         if (hold)
         {
             Logging.SaveLog($"V2pn: the connection failed ({failure}) and the kill switch holds the internet closed: {V2pnCoreWatch.FailureDetail}");
-            await Task.Run(async () =>
-            {
-                await CoreManager.Instance.CoreStop();
-                V2pnKillSwitch.Sync(_config);
-                if (!_config.TunModeItem.EnableTun)
-                {
-                    await SysProxyHandler.UpdateSysProxy(_config, false);
-                }
-            });
             return;
         }
         Logging.SaveLog($"V2pn: switched off after a failure ({failure}): {V2pnCoreWatch.FailureDetail}");
-        await Task.Run(async () => await CoreManager.Instance.CoreStop());
         RxSchedulers.MainThreadScheduler.Schedule(() =>
         {
+            if (!Current()) return;
             if (StatusBarViewModel.EnableTun)
             {
                 StatusBarViewModel.EnableTun = false;
@@ -881,6 +910,7 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     private async Task ReloadOnceAsync()
     {
+        var request = _reloadGate.Requests;
         var availabilityGeneration = StatusBarViewModel.InvalidateAvailability();
         if (DesignMode)
         {
@@ -906,6 +936,10 @@ public partial class MainWindowViewModel : MyReactiveObject
             var profileItem = disconnected ? null : await ConfigTextHandler.GetDefaultServer();
             if (profileItem == null)
             {
+                if (disconnected && V2pnCoreWatch.Failure == EV2pnFailure.None)
+                {
+                    V2pnHistory.Note("off");
+                }
                 // V2pn: no servers means off. Pointing Windows at a port no core listens on would cut the
                 // internet while the UI says Unprotected. forceDisable leaves "keep system settings" alone.
                 await Task.Run(async () =>
@@ -924,14 +958,10 @@ public partial class MainWindowViewModel : MyReactiveObject
                 return;
             }
             var availabilityTarget = StatusBarViewModel.CaptureAvailabilityTarget();
+            V2pnHistory.Note("start");
             V2pnCoreWatch.MarkStarting();
             var allResult = await CoreConfigContextBuilder.BuildAll(_config, profileItem);
-            if (NoticeManager.Instance.NotifyValidatorResult(allResult.CombinedValidatorResult) && !allResult.Success)
-            {
-                await StopAfterFailureAsync(EV2pnFailure.StartFailed,
-                    allResult.CombinedValidatorResult?.Errors?.FirstOrDefault());
-                return;
-            }
+            NoticeManager.Instance.NotifyValidatorResult(allResult.CombinedValidatorResult);
 
             var context = allResult.MainResult.Context;
             AvailabilityProbeEndpoint? probe = null;
@@ -946,9 +976,67 @@ public partial class MainWindowViewModel : MyReactiveObject
                     Logging.SaveLog("Availability probe port", ex);
                 }
             }
-            var loaded = EV2pnCoreLoad.MainFailed;
-            await Task.Run(async () =>
+            var manager = CoreManager.Instance;
+            var helper = allResult.PreSocksResult?.Context;
+            var scope = V2pnPreparedConnection.Policy(_config, context, helper);
+            var known = manager.Fallback(scope);
+            var candidate = allResult.Success
+                ? await Task.Run(() => manager.PrepareAsync(context with { AvailabilityProbe = probe }, helper, scope))
+                : null;
+            if (request != _reloadGate.Requests)
             {
+                return;
+            }
+            // A rejected server selection has not touched the live connection yet. Re-select the still
+            // running server, but only when it is still in the database with exactly the same policy.
+            var retainedSelection = false;
+            if (candidate == null && known == null &&
+                manager.RunningVerified is { ProfileId: { Length: > 0 } previousId } previous &&
+                previousId != profileItem.IndexId && availabilityTarget == StatusBarViewModel.CaptureAvailabilityTarget() &&
+                await ConfigDbQuery.GetProfileItem(previousId) is { } previousItem &&
+                JsonUtils.DeepCopy(_config) is { } before)
+            {
+                before.IndexId = previousId;
+                var prior = await CoreConfigContextBuilder.BuildAll(before, previousItem);
+                if (prior.Success && previous.Compatible(V2pnPreparedConnection.Policy(before,
+                        prior.MainResult.Context, prior.PreSocksResult?.Context)) &&
+                    previous.ConnectionKey != null && previous.ConnectionKey == await V2pnSubUpdate.ConnectionKey(previousItem) &&
+                    manager.IsRunning(previous) && request == _reloadGate.Requests &&
+                    availabilityTarget == StatusBarViewModel.CaptureAvailabilityTarget() && !V2pnConnection.IsOff(_config))
+                {
+                    await ConfigTextHandler.SetDefaultServerIndex(previousId);
+                    await RefreshServersDispatcherAsync();
+                    profileItem = previousItem;
+                    availabilityTarget = availabilityTarget with { ProfileId = previousId };
+                    known = previous;
+                    retainedSelection = true;
+                }
+            }
+            if (request != _reloadGate.Requests)
+            {
+                return;
+            }
+            bool MayRestore() => known != null && request == _reloadGate.Requests &&
+                !V2pnConnection.IsOff(_config) && availabilityTarget == StatusBarViewModel.CaptureAvailabilityTarget() &&
+                (retainedSelection ? manager.IsRunning(known) :
+                    known.Compatible(V2pnPreparedConnection.Policy(_config, context, helper)));
+            if (candidate == null && !MayRestore())
+            {
+                V2pnHistory.Note("failed");
+                await StopAfterFailureAsync(EV2pnFailure.StartFailed,
+                    allResult.CombinedValidatorResult?.Errors?.FirstOrDefault());
+                return;
+            }
+            var plan = candidate ?? known!;
+            var loaded = EV2pnCoreLoad.MainFailed;
+            async Task ActivateAsync(V2pnPreparedConnection prepared)
+            {
+                if (ReferenceEquals(prepared, known) && manager.IsRunning(prepared))
+                {
+                    // Validation failed without touching the old process. Keep every existing session.
+                    loaded = EV2pnCoreLoad.Started;
+                    return;
+                }
                 // The VPN-mode block goes up before the core starts: nothing leaves directly while the tunnel comes up.
                 V2pnKillSwitch.Sync(_config);
                 if (availabilityTarget.Tun && _config.TunModeItem.EnableTun
@@ -958,7 +1046,7 @@ public partial class MainWindowViewModel : MyReactiveObject
                 }
                 try
                 {
-                    loaded = await LoadCoreWithRetryAsync(context with { AvailabilityProbe = probe }, allResult.PreSocksResult?.Context);
+                    loaded = await LoadCoreWithRetryAsync(prepared, request);
                 }
                 catch (Exception ex)
                 {
@@ -972,7 +1060,7 @@ public partial class MainWindowViewModel : MyReactiveObject
                 // catches a core that started and exited at once (a config it rejects).
                 if (loaded == EV2pnCoreLoad.Started && CoreManager.Instance.IsConnectionAlive)
                 {
-                    if (CoreManager.UsesTunnel(context, allResult.PreSocksResult?.Context))
+                    if (prepared.UsesTunnel)
                     {
                         // The tunnel's adapter comes up during this second, and what follows (the VPN block, the check)
                         // counts on it being there.
@@ -986,28 +1074,55 @@ public partial class MainWindowViewModel : MyReactiveObject
                         await SysProxyHandler.UpdateSysProxy(_config, false);
                     }
                 }
-            });
+            }
+            await Task.Run(() => ActivateAsync(plan));
+            if (candidate != null && loaded != EV2pnCoreLoad.PortBusy &&
+                (loaded != EV2pnCoreLoad.Started || !manager.IsConnectionAlive) && MayRestore())
+            {
+                plan = known!;
+                await Task.Run(() => ActivateAsync(plan));
+            }
+            if (request != _reloadGate.Requests)
+            {
+                return;
+            }
             // V2pn: only a start that ran everything asked for is a connection. A config that was not built (the old
             // core, if any, kept running) and a helper core that did not start (the main one did) used to pass for
             // one, with the new server shown as connected.
             if (loaded != EV2pnCoreLoad.Started || !CoreManager.Instance.IsConnectionAlive)
             {
                 Logging.SaveLog($"V2pn: the connection did not start ({loaded})");
+                V2pnHistory.Note("failed");
                 await StopAfterFailureAsync(EV2pnFailure.StartFailed, error: await CoreManager.Instance.ReadCoreErrorAsync());
                 return;
             }
-            // Use the binding that survived validation. AUTO must be free to recover on a different adapter.
-            if (context.Node.ConfigType != EConfigType.Custom && context.FullConfigTemplate is not { Enabled: true }
-                && !NetworkUtils.IsAutoBindInterface(_config.CoreBasicItem.BindInterface))
+            var restored = ReferenceEquals(plan, known);
+            if (restored)
             {
-                _runningBindInterface = context.AppConfig.CoreBasicItem.BindInterface;
+                V2pnHistory.Note("fallback");
+                var fallbackMessage = retainedSelection ? ResUI.MsgV2pnPreviousServer : ResUI.MsgV2pnFallback;
+                NoticeManager.Instance.Enqueue(fallbackMessage);
+                NoticeManager.Instance.SendMessageEx(fallbackMessage);
             }
+            else
+            {
+                // AUTO must be free to recover on a different adapter.
+                if (context.Node.ConfigType != EConfigType.Custom && context.FullConfigTemplate is not { Enabled: true }
+                    && !NetworkUtils.IsAutoBindInterface(_config.CoreBasicItem.BindInterface))
+                {
+                    plan.BindInterface = context.AppConfig.CoreBasicItem.BindInterface;
+                }
+                plan.ConnectionKey = await V2pnSubUpdate.ConnectionKey(profileItem);
+            }
+            _runningBindInterface = plan.BindInterface;
+            _runningConnectionKey = plan.ConnectionKey;
+            V2pnWorkGuard.MarkPending(false);
+            probe = plan.Probe;
             V2pnKillSwitch.SetHolding(false);
             V2pnCoreWatch.MarkRunning();
             V2pnRunTrail.Phase("core started");
             // The tunnel adapter is up now; the block lets traffic through it by the adapter as well as by address.
             await Task.Run(() => V2pnKillSwitch.Sync(_config));
-            _runningConnectionKey = await V2pnSubUpdate.ConnectionKey(profileItem);
             RxSchedulers.MainThreadScheduler.Schedule(async () =>
             {
                 if (availabilityTarget.ProfileId != profileItem.IndexId
@@ -1032,7 +1147,10 @@ public partial class MainWindowViewModel : MyReactiveObject
                     IpInfo = result.Ip,
                     Delay = result.IsAvailable ? result.Time.ToString() : null
                 });
-                _ = Task.Run(() => AfterAvailabilityAsync(profileItem, result));
+                if (!restored)
+                {
+                    _ = Task.Run(() => AfterAvailabilityAsync(profileItem, result));
+                }
             });
 
             var showClashUI = AppManager.Instance.IsRunningCore(ECoreType.sing_box);
@@ -1075,32 +1193,41 @@ public partial class MainWindowViewModel : MyReactiveObject
         RxSchedulers.MainThreadScheduler.Schedule(() => BlReloadEnabled = enabled);
     }
 
-    private async Task<EV2pnCoreLoad> LoadCore(CoreConfigContext? mainContext, CoreConfigContext? preContext)
-    {
-        return await CoreManager.Instance.LoadCore(mainContext, preContext);
-    }
-
     // V2pn: a busy local port right after our own core was stopped is usually that core still going down, not another
     // program. Two more tries (after 2 s and after 4 more) cost nothing when it is another program, and spare a switch-off
     // that the person had to undo by hand when it was not.
     private static readonly TimeSpan[] PortRetryPauses = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)];
 
-    private async Task<EV2pnCoreLoad> LoadCoreWithRetryAsync(CoreConfigContext? mainContext, CoreConfigContext? preContext)
+    private async Task<EV2pnCoreLoad> LoadCoreWithRetryAsync(V2pnPreparedConnection plan, long request)
     {
-        var loaded = await LoadCore(mainContext, preContext);
+        var loaded = await CoreManager.Instance.LoadPreparedAsync(plan);
         foreach (var pause in PortRetryPauses)
         {
-            if (loaded != EV2pnCoreLoad.PortBusy || V2pnConnection.IsOff(_config))
+            if (loaded != EV2pnCoreLoad.PortBusy || V2pnConnection.IsOff(_config) || request != _reloadGate.Requests)
             {
                 break;
             }
             Logging.SaveLog($"V2pn: the local port is still held; starting the core again in {pause.TotalSeconds:0} s");
             await Task.Delay(pause);
-            if (V2pnConnection.IsOff(_config))
+            if (V2pnConnection.IsOff(_config) || request != _reloadGate.Requests)
             {
                 break;
             }
-            loaded = await LoadCore(mainContext, preContext);
+            loaded = await CoreManager.Instance.LoadPreparedAsync(plan);
+        }
+        // A driver or the OS may still be releasing the socket after process exit. Wait once more for
+        // this exact port; never change the address LAN clients use, or kill a new process that took it.
+        if (loaded == EV2pnCoreLoad.PortBusy && V2pnCoreWatch.OwnPortBusy)
+        {
+            var port = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
+            for (var i = 0; i < 15 && request == _reloadGate.Requests && !V2pnConnection.IsOff(_config); i++)
+            {
+                await Task.Delay(1000);
+                if (!V2pnConnection.LocalPortBusy(port) && request == _reloadGate.Requests && !V2pnConnection.IsOff(_config))
+                {
+                    return await CoreManager.Instance.LoadPreparedAsync(plan);
+                }
+            }
         }
         return loaded;
     }

@@ -366,6 +366,12 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
             NoticeManager.Instance.Enqueue(ResUI.FillFragmentParameterError);
             return;
         }
+        if (V2pnWorkGuard.Active && CoreManager.Instance.IsConnectionAlive)
+        {
+            NoticeManager.Instance.Enqueue(V2pnWorkGuard.Warning);
+            return;
+        }
+        V2pnBackups.Capture();
         var needReboot = EnableStatistics != _config.GuiItem.EnableStatistics
                           || DisplayRealTimeSpeed != _config.GuiItem.DisplayRealTimeSpeed
                         || EnableDragDropSort != _config.UiItem.EnableDragDropSort

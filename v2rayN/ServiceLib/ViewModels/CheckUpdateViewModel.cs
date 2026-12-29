@@ -174,6 +174,11 @@ public partial class CheckUpdateViewModel : MyReactiveObject
 
     private async Task CheckUpdateTask(Selection[] selected)
     {
+        if (V2pnWorkGuard.Active)
+        {
+            NoticeManager.Instance.SendMessageAndEnqueue(V2pnWorkGuard.Warning);
+            return;
+        }
         var batch = new CoreUpdateBatch();
         foreach (var item in selected)
         {
@@ -206,6 +211,12 @@ public partial class CheckUpdateViewModel : MyReactiveObject
             }
         }
 
+        await batch.ValidateAsync(ValidateDownload);
+        if (V2pnWorkGuard.Active)
+        {
+            NoticeManager.Instance.SendMessageAndEnqueue(V2pnWorkGuard.Warning);
+            return;
+        }
         await batch.ApplyAsync(CoreManager.Instance.CoreStop, UpgradeCore, () => ReloadRequested.Publish());
         if (batch.GuiArchive is { } fileName)
         {
@@ -274,6 +285,27 @@ public partial class CheckUpdateViewModel : MyReactiveObject
         {
             await UpdateView(_v2rayN, ex.Message);
         }
+    }
+
+    private async Task<bool> ValidateDownload(ECoreType type, string archive)
+    {
+        if (!V2pnCorePreflight.Supported(type)) return true;
+        var folder = Directory.CreateTempSubdirectory("v2pn-core-test-");
+        try
+        {
+            var names = CoreInfoManager.Instance.GetCoreInfo(type)?.CoreExes?.Select(Utils.GetExeName).ToArray() ?? [];
+            await Task.Run(() => V2pnCoreInstaller.Install(type,archive,folder.FullName,names));
+            var exe = names.Select(n => Path.Combine(folder.FullName,n)).First(File.Exists);
+            if (await V2pnCorePreflight.CheckVersionAsync(type,exe)) return true;
+        }
+        catch (Exception ex) { Logging.SaveLog(_tag,ex); }
+        finally
+        {
+            try { folder.Delete(true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+        V2pnHistory.Note("rejected");
+        await UpdateView(type, ResUI.OperationFailed);
+        return false;
     }
 
     private async Task UpgradeCore(ECoreType type, string fileName)

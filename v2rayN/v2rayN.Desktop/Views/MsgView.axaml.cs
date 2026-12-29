@@ -4,11 +4,35 @@ namespace v2rayN.Desktop.Views;
 
 public partial class MsgView : ReactiveUserControl<MsgViewModel>
 {
-    //private const int KeepLines = 30;
+    private string _quick = "";
+    private readonly StringBuilder _recentLog = new();
+    private string FilterQuick(string text) => _quick.Length == 0 ? text :
+        string.Join("", System.Text.RegularExpressions.Regex.Split(text, @"(?<=\n)")
+            .Where(s => System.Text.RegularExpressions.Regex.IsMatch(s, _quick)));
 
     public MsgView()
     {
         InitializeComponent();
+        foreach (var (title,pattern) in new (string,string)[] {
+            (MainWindow.Txt("Все","All"),""),
+            (MainWindow.Txt("Ошибки","Errors"),"(?i)error|failed|exception|denied|timeout|ошиб|не удалось"),
+            (MainWindow.Txt("Подключения","Connections"),"(?i)connect|accepted|restart|listen|подключ|запуск"),
+            (MainWindow.Txt("Обновления","Updates"),"(?i)updat|download|subscript|обнов|подпис") })
+        {
+            var b = new Button { Content = title, Classes = { "ghost","small" } };
+            b.Bind(ThemeProperty,b.GetResourceObservable("V2Button"));
+            b.Click += (_,_) =>
+            {
+                _quick = pattern;
+                foreach (var filter in quickFilters.Children.OfType<Button>())
+                {
+                    filter.Classes.Set("accent", filter == b);
+                    filter.Classes.Set("ghost", filter != b);
+                }
+                txtMsg.Text = FilterQuick(_recentLog.ToString());
+            };
+            quickFilters.Children.Add(b);
+        }
         txtMsg.TextArea.TextView.Options.EnableHyperlinks = false;
         txtMsg.Document.TextChanged += (_, _) => panelEmpty.IsVisible = txtMsg.Document.TextLength == 0;
 
@@ -44,7 +68,10 @@ public partial class MsgView : ReactiveUserControl<MsgViewModel>
             ClearMsg();
         }
 
-        txtMsg.AppendText(msg.ToString());
+        var line = msg.ToString() ?? "";
+        if (_recentLog.Length + line.Length > 2_000_000) _recentLog.Clear();
+        _recentLog.Append(line);
+        txtMsg.AppendText(FilterQuick(line));
         if (togScrollToEnd.IsChecked ?? true)
         {
             txtMsg.ScrollToEnd();
@@ -61,6 +88,7 @@ public partial class MsgView : ReactiveUserControl<MsgViewModel>
 
     public void ClearMsg()
     {
+        _recentLog.Clear();
         txtMsg.Clear();
         txtMsg.AppendText($"----- {L.LogCleared} -----\n");
     }

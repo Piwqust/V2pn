@@ -85,6 +85,13 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
     {
         InitializeComponent();
         btnCloseDialog.Click += (_, _) => DesktopDialog.Close(this);
+        btnRestorePoints.Content = MainWindow.Txt("Версии библиотек и откат настроек","Library versions and restore points");
+        btnRestorePoints.Click += (_,_) =>
+        {
+            if (DesktopDialog.MainWindow is not MainWindow main) return;
+            DesktopDialog.Close(this);
+            Dispatcher.UIThread.Post(()=>_ = main.OpenActivityAsync(4));
+        };
 
         cardApp.IsVisible = _updater.Supported;
         togAutoUpdate.IsChecked = AppUpdates.Auto(_config);
@@ -313,6 +320,11 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
 
     private async Task OnAppActionAsync()
     {
+        if (V2pnWorkGuard.Active)
+        {
+            NoticeManager.Instance.SendMessageAndEnqueue(V2pnWorkGuard.Warning);
+            return;
+        }
         switch (_updater.State)
         {
             case EV2pnUpdateState.Ready:

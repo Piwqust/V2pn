@@ -24,7 +24,7 @@ public sealed class V2pnControlMcp(Func<string, JsonObject, Task<V2pnControlAnsw
     public const string Instructions =
         "V2pn is the VPN client on this computer, and these tools read and change its connection. " +
         "Disconnecting, or switching the server, the mode or the route, may cut off your own network, this conversation included. " +
-        "Every change reverts by itself after 60 seconds unless v2pn_confirm is called: after a change, check that you can still reach " +
+        "Every connection change reverts by itself after 60 seconds unless v2pn_confirm is called: after a change, check that you can still reach " +
         "the network, then call v2pn_confirm. If you cannot reach it, do nothing and the connection comes back. " +
         "Server addresses, subscription links and keys are never shown.";
 
@@ -94,6 +94,10 @@ public sealed class V2pnControlMcp(Func<string, JsonObject, Task<V2pnControlAnsw
             "Disconnects V2pn. This may cut off your own network. Reverts after 60 seconds unless v2pn_confirm is called.",
             Schema(("confirm", new JsonObject { ["type"] = "boolean", ["description"] = "Set to true to release the block when the Kill Switch is enabled." })),
             ReadOnly: false, Destructive: true, Idempotent: true),
+        new("v2pn_protect_work", "Protect a running V2pn session",
+            "Postpones planned interruptions for 1 to 60 minutes. Requires Control. Never disconnects or shortens protection. Expires automatically, no confirmation needed.",
+            Schema(("minutes", new JsonObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = 60 })),
+            ReadOnly: false, Destructive: false, Idempotent: false),
         new("v2pn_confirm", "Keep the last change",
             "Keeps the last change made by these tools, so V2pn does not put it back. Call it once you have checked that the network still works.",
             Schema(), ReadOnly: false, Destructive: false, Idempotent: true),
@@ -241,6 +245,14 @@ public sealed class V2pnControlMcp(Func<string, JsonObject, Task<V2pnControlAnsw
                 }
                 return (V2pnControlProtocol.Disconnect, guarded);
 
+            case "v2pn_protect_work":
+                if (V2pnControlJson.Long(arguments["minutes"]) is not (>= 1 and <= 60))
+                {
+                    error = "Specify 1 to 60 minutes.";
+                    return null;
+                }
+                args["minutes"] = arguments["minutes"]!.DeepClone();
+                return (V2pnControlProtocol.Protect, args);
             case "v2pn_confirm":
                 return (V2pnControlProtocol.Confirm, args);
 

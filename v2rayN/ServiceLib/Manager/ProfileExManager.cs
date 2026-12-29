@@ -164,7 +164,7 @@ public class ProfileExManager
         }
     }
 
-    public void SetTestDelay(string indexId, int delay)
+    public void SetTestDelay(string indexId, int delay, bool sample = true)
     {
         var profileEx = GetProfileExItem(indexId);
 
@@ -173,6 +173,7 @@ public class ProfileExManager
         ServerUsageManager.Instance.RecordTest(indexId, delay);
         // V2pn: the last few results per server, for a partner's "most stable server" button.
         V2pnDelayHistory.Instance.Record(indexId, delay);
+        if (sample) V2pnHistory.Sample(indexId,delay);
     }
 
     public void SetTestSpeed(string indexId, decimal speed)
@@ -180,6 +181,7 @@ public class ProfileExManager
         var profileEx = GetProfileExItem(indexId);
 
         profileEx.Speed = speed;
+        if (speed > 0) V2pnHistory.Sample(indexId, (int)Math.Clamp(speed * 1000,1,int.MaxValue), speed: true);
         IndexIdEnqueue(indexId);
     }
 

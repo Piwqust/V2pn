@@ -13,7 +13,7 @@ public sealed class DiagnosticsView : UserControl, IPopupView
 {
     public string PopupTitle => L.DiagTitle;
 
-    public DiagnosticsView(string report)
+    public DiagnosticsView(string report, Func<IpInfoView>? ipView = null, bool startWithIp = false)
     {
         Width = 640;
 
@@ -50,7 +50,7 @@ public sealed class DiagnosticsView : UserControl, IPopupView
         };
         AutomationProperties.SetName(text, L.DiagTitle);
 
-        Content = new StackPanel
+        var summary = new StackPanel
         {
             Margin = new Thickness(28, 18, 28, 22),
             Spacing = 12,
@@ -67,5 +67,24 @@ public sealed class DiagnosticsView : UserControl, IPopupView
                 },
             },
         };
+        Content = summary;
+        if (ipView == null) return;
+        var body = new ContentControl();
+        var reportTab = new Button { Content=L.DiagTitle, Classes={ "small" } };
+        var ipTab = new Button { Content=L.IpTitle, Classes={ "small" } };
+        foreach (var b in new[] { reportTab, ipTab }) b.Bind(ThemeProperty,b.GetResourceObservable("V2Button"));
+        void Show(bool ip)
+        {
+            reportTab.Classes.Set("accent",!ip);
+            ipTab.Classes.Set("accent",ip);
+            if (ip && body.Content is not IpInfoView) body.Content=ipView();
+            if (!ip) body.Content=summary;
+        }
+        reportTab.Click += (_,_)=>Show(false);
+        ipTab.Click += (_,_)=>Show(true);
+        Content = new StackPanel { Children = {
+            new StackPanel { Orientation=Orientation.Horizontal, Spacing=8, Margin=new Thickness(26,12,26,0), Children={ reportTab,ipTab } },body
+        }};
+        Show(startWithIp);
     }
 }

@@ -299,7 +299,8 @@ public class V2pnControlChannelTests
         var tools = (JsonArray)list["result"]!["tools"]!;
         JsonObject Tool(string name) => tools.OfType<JsonObject>().First(t => V2pnControlJson.String(t["name"]) == name);
 
-        await tools.Count.Should().BeEqualTo(11);
+        await tools.Count.Should().BeEqualTo(12);
+        await V2pnControlJson.Bool(Tool("v2pn_protect_work")["annotations"]?["readOnlyHint"]).Should().BeEqualTo(false);
         await V2pnControlJson.Bool(Tool("v2pn_status")["annotations"]?["readOnlyHint"]).Should().BeEqualTo(true);
         await V2pnControlJson.Bool(Tool("v2pn_disconnect")["annotations"]?["destructiveHint"]).Should().BeEqualTo(true);
         await V2pnControlJson.String(Tool("v2pn_disconnect")["inputSchema"]?["properties"]?["confirm"]?["type"]).Should().BeEqualTo("boolean");

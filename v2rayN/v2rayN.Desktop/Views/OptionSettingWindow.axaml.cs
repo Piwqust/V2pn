@@ -20,6 +20,20 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         togAdvanced.IsCheckedChanged += (_, _) => SetAdvanced(togAdvanced.IsChecked == true);
         lstNav.SelectionChanged += (_, _) => ShowPage(lstNav.SelectedIndex);
         txtSearch.TextChanged += (_, _) => ApplySearch();
+        AddHandler(KeyDownEvent, (_,e) =>
+        {
+            if (e.Key == Key.F && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
+            {
+                e.Handled = true;
+                txtSearch.Focus();
+                txtSearch.SelectAll();
+            }
+            else if (e.Key == Key.Escape && txtSearch.Text.IsNotEmpty())
+            {
+                txtSearch.Text = "";
+                e.Handled = true;
+            }
+        }, RoutingStrategies.Tunnel);
 
         Loaded += Window_Loaded;
         btnCancel.Click += (s, e) => Close();

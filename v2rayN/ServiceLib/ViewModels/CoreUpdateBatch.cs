@@ -4,6 +4,15 @@ namespace ServiceLib.ViewModels;
 internal sealed class CoreUpdateBatch
 {
     private readonly Dictionary<ECoreType, string> _archives = [];
+    public async Task ValidateAsync(Func<ECoreType,string,Task<bool>> check)
+    {
+        foreach (var (type,path) in _archives.ToArray())
+        {
+            if (!File.Exists(path) || !await check(type, path))
+                _archives.Remove(type);
+        }
+    }
+
     public bool GeoChanged { get; set; }
     public string? GuiArchive { get; set; }
 

@@ -81,8 +81,9 @@ public partial class MainWindow
     }
 
     /// <summary>How Proxy mode sets the system proxy, as Settings → General has it; a Proxy-mode connection follows at once.</summary>
-    internal void TraySetMethod(ESysProxyType method)
+    internal async void TraySetMethod(ESysProxyType method)
     {
+        if (!await ConfirmWorkChangeAsync()) { NotifyTray(); return; }
         V2pnConnectionService.Instance.SetProxyMethod(method);
         _ = ConfigTextHandler.SaveConfig();
         NotifyTray();

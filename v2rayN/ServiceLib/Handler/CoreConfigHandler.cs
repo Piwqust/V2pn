@@ -38,6 +38,14 @@ public static class CoreConfigHandler
             await File.WriteAllTextAsync(fileName, result.Data.ToString());
         }
 
+        if (context.AppConfig?.UiItem?.V2pnTrustedLan != null && fileName.IsNotEmpty() &&
+            !V2pnLan.LoopbackOnly(await File.ReadAllTextAsync(fileName), context.RunCoreType))
+        {
+            result.Success = false;
+            result.Msg = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru"
+                ? "Ограничение LAN требует локальных слушателей ядра. Проверьте конфигурацию сервера."
+                : "Restricted LAN requires loopback core listeners. Check the server configuration.";
+        }
         return result;
     }
 

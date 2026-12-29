@@ -209,6 +209,11 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
         await _gate.WaitAsync();
         try
         {
+            if (V2pnWorkGuard.Active)
+            {
+                NoticeManager.Instance.SendMessageAndEnqueue(V2pnWorkGuard.Warning);
+                return false;
+            }
             var pending = ByWinGet ? null : FindPending();
             if (pending == null)
             {

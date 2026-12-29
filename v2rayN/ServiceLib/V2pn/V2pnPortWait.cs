@@ -46,11 +46,15 @@ public static class V2pnPortWait
         var holder = find(port);
         if (holder?.IsFrom(ownFolder) == true)
         {
-            log?.Invoke($"V2pn: local port {port} is still held by V2pn's own core {holder.Describe()}; stopping it");
-            if (kill(holder.Pid) && !await StillBusyAsync())
+            log?.Invoke($"V2pn: local port {port} is still held by V2pn's own core {holder.Describe()}; checking the process");
+            // A stop timeout isn't proof the listener is still there. Always probe again and refresh
+            // ownership: the old core may exit late or a different client may take the port.
+            var stopped = kill(holder.Pid);
+            if (!await StillBusyAsync())
             {
-                return new(true, holder, true);
+                return new(true, holder, stopped);
             }
+            holder = find(port);
         }
         return new(false, holder, false);
     }

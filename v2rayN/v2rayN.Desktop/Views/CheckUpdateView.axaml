@@ -205,6 +205,8 @@
                     </StackPanel>
                 </Border>
 
+                <Button x:Name="btnRestorePoints" Margin="0,10,0,0" Classes="small" Theme="{StaticResource V2Button}" />
+
                 <!--  Settings a person sets once, if ever: folded away until asked for.  -->
                 <Button
                     x:Name="btnMore"

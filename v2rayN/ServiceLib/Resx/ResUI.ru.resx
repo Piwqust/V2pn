@@ -1905,6 +1905,18 @@
   <data name="menuAddMasqueServer" xml:space="preserve">
     <value>Добавить сервер [MASQUE]</value>
   </data>
+  <data name="MsgV2pnOwnPortBusy" xml:space="preserve">
+    <value>Порт {0} всё ещё занят ядром из папки V2pn. Дождитесь его завершения и подключитесь снова. Порт для локальной сети останется прежним.</value>
+  </data>
+  <data name="MsgV2pnPreflightFailed" xml:space="preserve">
+    <value>Ядро {0} отклонило новую конфигурацию или не успело её проверить.</value>
+  </data>
+  <data name="MsgV2pnPreviousServer" xml:space="preserve">
+    <value>Выбранный сервер не прошёл проверку. V2pn оставил прежнее подключение и снова выбрал работающий сервер.</value>
+  </data>
+  <data name="MsgV2pnFallback" xml:space="preserve">
+    <value>Новая конфигурация не запустилась. V2pn использует последнюю проверенную конфигурацию этого сервера.</value>
+  </data>
   <data name="MsgV2pnLocalPortBusy" xml:space="preserve">
     <value>Порт {0} уже занят другой программой, скорее всего другим VPN-клиентом. Закройте её или смените локальный порт в настройках, иначе V2pn не подключится.</value>
   </data>

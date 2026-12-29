@@ -6,7 +6,7 @@ public partial class CoreConfigV2rayService
     {
         try
         {
-            var listen = "0.0.0.0";
+            var listen = V2pnLan.Listener(_config.UiItem);
             var listenPort = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
             _coreConfig.inbounds = [];
             var inboundConf = _config.Inbound.First();

@@ -20,11 +20,11 @@ public sealed class SiteRulesView : UserControl, IPopupView
     private readonly CheckBox _subdomains;
     private readonly TextBlock _problem;
 
-    public SiteRulesView(Config config, Func<Task> applied)
+    public SiteRulesView(Config config, Func<Task> applied, bool embedded = false)
     {
         _config = config;
         _applied = applied;
-        Width = 600;
+        if (!embedded) Width = 600;
 
         _input = new TextBox { PlaceholderText = L.SitesInputHint, MinWidth = 260 };
         AutomationProperties.SetName(_input, L.SitesInputHint);
@@ -50,7 +50,7 @@ public sealed class SiteRulesView : UserControl, IPopupView
 
         Content = new StackPanel
         {
-            Margin = new Thickness(28, 18, 28, 22),
+            Margin = embedded ? default : new Thickness(28, 18, 28, 22),
             Spacing = 12,
             Children =
             {
@@ -65,7 +65,7 @@ public sealed class SiteRulesView : UserControl, IPopupView
                 _problem,
                 new Border { Classes = { "hairline" } },
                 new ScrollViewer { MaxHeight = 300, Content = _list },
-                new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { close } },
+                new StackPanel { IsVisible = !embedded, Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { close } },
             },
         };
         Refresh();
@@ -90,14 +90,16 @@ public sealed class SiteRulesView : UserControl, IPopupView
         {
             return;
         }
-        _config.UiItem.V2pnSiteRules = V2pnPresetRules.With(_config.UiItem.V2pnSiteRules,
-            new V2pnSiteRule { Domain = domain, Direct = direct, Subdomains = _subdomains.IsChecked == true });
+        if (!await MainWindow.ConfirmRouteEditAsync(_config)) return;
+        if (!V2pnRoutePlan.Set(_config.UiItem, domain, false, direct, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 0)) return;
+        _config.UiItem.V2pnSiteRules![^1].Subdomains = _subdomains.IsChecked == true;
         _input.Text = string.Empty;
         await SaveAsync();
     }
 
     private async Task RemoveAsync(V2pnSiteRule site)
     {
+        if (!await MainWindow.ConfirmRouteEditAsync(_config)) return;
         _config.UiItem.V2pnSiteRules = (_config.UiItem.V2pnSiteRules ?? []).Where(s => s.Domain != site.Domain).ToList();
         await SaveAsync();
     }

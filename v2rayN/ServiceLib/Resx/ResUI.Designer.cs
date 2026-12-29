@@ -5583,6 +5583,11 @@ namespace ServiceLib.Resx {
         /// <summary>
         ///   V2pn: Port {0} is already taken by another program.
         /// </summary>
+        public static string MsgV2pnOwnPortBusy => ResourceManager.GetString("MsgV2pnOwnPortBusy", resourceCulture);
+        public static string MsgV2pnPreflightFailed => ResourceManager.GetString("MsgV2pnPreflightFailed", resourceCulture);
+        public static string MsgV2pnPreviousServer => ResourceManager.GetString("MsgV2pnPreviousServer", resourceCulture);
+        public static string MsgV2pnFallback => ResourceManager.GetString("MsgV2pnFallback", resourceCulture);
+
         public static string MsgV2pnLocalPortBusy {
             get {
                 return ResourceManager.GetString("MsgV2pnLocalPortBusy", resourceCulture);

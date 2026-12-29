@@ -1923,6 +1923,18 @@ The "Get Certificate" action may fail if a self-signed certificate is used or if
   <data name="LvPreResolve" xml:space="preserve">
     <value>Pre-resolve server domains</value>
   </data>
+  <data name="MsgV2pnOwnPortBusy" xml:space="preserve">
+    <value>A core from the V2pn folder still holds port {0}. Wait for it to exit, then reconnect. Your LAN port stays the same.</value>
+  </data>
+  <data name="MsgV2pnPreflightFailed" xml:space="preserve">
+    <value>{0} could not validate the new configuration in time or rejected it.</value>
+  </data>
+  <data name="MsgV2pnPreviousServer" xml:space="preserve">
+    <value>The selected server failed validation. V2pn kept the previous server connected and selected it again.</value>
+  </data>
+  <data name="MsgV2pnFallback" xml:space="preserve">
+    <value>The new configuration did not start. V2pn is using the last verified configuration for this server.</value>
+  </data>
   <data name="MsgV2pnLocalPortBusy" xml:space="preserve">
     <value>Port {0} is already taken by another program, probably another VPN client. Close it or change the local port in Settings, otherwise V2pn cannot connect.</value>
   </data>

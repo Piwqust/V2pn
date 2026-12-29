@@ -90,7 +90,7 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
             //fileContent.Remove("secret");
             fileContent.Children[new YamlScalarNode("secret")] = new YamlScalarNode(V2pnLocalApi.Secret);
             var inbound = config.Inbound.First();
-            var shared = inbound.AllowLANConn && !inbound.NewPort4LAN;
+            var shared = inbound.AllowLANConn && !inbound.NewPort4LAN && config.UiItem?.V2pnTrustedLan == null;
             fileContent.Children["allow-lan"] = new YamlScalarNode(shared ? "true" : "false");
             if (shared)
             {
@@ -133,7 +133,12 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
             // A separate LAN port must never expose the default, unauthenticated mixed port as well.
             if (inbound.AllowLANConn && inbound.NewPort4LAN)
             {
-                AddLanListener(fileContent, inbound);
+                AddLanListener(fileContent, inbound, V2pnLan.Listener(config.UiItem));
+            }
+            if (config.UiItem?.V2pnTrustedLan != null)
+            {
+                fileContent.Children["allow-lan"] = new YamlScalarNode("false");
+                fileContent.Children["bind-address"] = new YamlScalarNode(Global.Loopback);
             }
 
             //// Mihomo parses plain values such as 815458e4 as floats, so quote REALITY short IDs.
@@ -182,7 +187,7 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
         }
     }
 
-    internal static void AddLanListener(YamlMappingNode yaml, InItem inbound)
+    internal static void AddLanListener(YamlMappingNode yaml, InItem inbound, string listen = "0.0.0.0")
     {
         var port = inbound.LocalPort + (int)EInboundProtocol.socks3;
         if (inbound.LocalPort <= 0 || port >= Global.MaxPort ||
@@ -206,7 +211,7 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
         yaml.Children["bind-address"] = new YamlScalarNode(Global.Loopback);
         var lan = new YamlMappingNode
         {
-            { "name", "v2pn-lan" }, { "type", "mixed" }, { "listen", "0.0.0.0" },
+            { "name", "v2pn-lan" }, { "type", "mixed" }, { "listen", listen },
             { "port", port.ToString(System.Globalization.CultureInfo.InvariantCulture) },
             { "udp", inbound.UdpEnabled ? "true" : "false" }
         };

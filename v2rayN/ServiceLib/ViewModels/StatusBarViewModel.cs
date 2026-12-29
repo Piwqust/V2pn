@@ -376,7 +376,7 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     /// <param name="quiet">
     /// V2pn: a check of a connection that works (V2pnAutoSwitch.Recheck): no "checking" on screen, and a result that
-    /// still works changes nothing there; only a failure shows.
+    /// still works updates the measured delay and address without a notification.
     /// </param>
     public async Task<AvailabilityCheckResult?> TestServerAvailability(bool quiet = false)
     {
@@ -400,23 +400,32 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     private void PublishAvailability(AvailabilityCheckResult result, string id, bool quiet)
     {
-        AvailabilityCheckedAt = DateTime.Now;
-        if (quiet && result.IsAvailable && Availability.IsAvailable)
+        if (!result.IsAvailable && !result.IsFailure)
         {
             return;
         }
-
+        // The timestamp and the displayed measurement must refer to the same probe, including silent ones.
+        var silent = quiet && result.IsAvailable && Availability.IsAvailable;
+        AvailabilityCheckedAt = DateTime.Now;
         Availability = result;
+        V2pnHistory.Check(id, result.IsAvailable, result.Time);
         var message = string.Format(ResUI.TestMeOutput, result.IsAvailable ? result.Time : -1, result.Ip ?? Global.None);
         RunningInfoDisplay = message;
-        NoticeManager.Instance.SendMessageEx(message);
+        if (!silent)
+        {
+            NoticeManager.Instance.SendMessageEx(message);
+        }
         if (result.IsAvailable)
         {
+            if (_runningProbe?.Endpoint is { } verified)
+            {
+                CoreManager.Instance.Verified(verified);
+            }
             if (result.Ip.IsNotEmpty())
             {
                 ProfileExManager.Instance.SetTestIpInfo(id, result.Ip);
             }
-            ProfileExManager.Instance.SetTestDelay(id, result.Time);
+            ProfileExManager.Instance.SetTestDelay(id, result.Time, sample: false);
         }
     }
 

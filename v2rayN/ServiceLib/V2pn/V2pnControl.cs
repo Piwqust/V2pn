@@ -198,8 +198,15 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
             within = (int)seconds;
         }
 
+        if (V2pnWorkGuard.Active && V2pnControlProtocol.RevertibleCommands.Contains(r.Command))
+            return V2pnControlAnswer.Failure(r.Id, V2pnControlProtocol.ErrForbidden, V2pnWorkGuard.Warning);
         switch (r.Command)
         {
+            case V2pnControlProtocol.Protect:
+                if (V2pnControlJson.Long(r.Args["minutes"]) is not { } minutes || minutes is < 1 or > 60 || _pending != null)
+                    return BadRequest(r, t.T("Use 1–60 minutes after confirming any pending change.", "Укажите 1–60 минут после подтверждения изменений."));
+                var until = V2pnWorkGuard.Lease((int)minutes);
+                return V2pnControlAnswer.Success(r.Id, new JsonObject { ["protectedUntil"] = until.ToString("O") });
             case V2pnControlProtocol.Status:
                 return V2pnControlAnswer.Success(r.Id, await StatusAsync());
 
@@ -408,6 +415,7 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
     private async Task<JsonObject> StatusAsync()
     {
         var status = await app.StatusAsync();
+        if (V2pnWorkGuard.Active) status["protectedUntil"] = V2pnWorkGuard.Until.ToString("O");
         if (_pending is { } waiting)
         {
             var left = Math.Max(0, (int)Math.Ceiling((waiting.Deadline - utcNow()).TotalSeconds));

@@ -25,6 +25,7 @@ public sealed class V2pnNetworkWatch : IDisposable
     private string _reason = string.Empty;
     private Timer? _timer;
     private DateTime _lastTick;
+    private DateTime _lastSignal;
     private bool _subscribed;
     private bool _disposed;
 
@@ -71,12 +72,22 @@ public sealed class V2pnNetworkWatch : IDisposable
             }
             gap = now - _lastTick;
             _lastTick = now;
+            // Windows can deliver the adapter event before the first timer tick after sleep. That event
+            // already started a check for this wake (possibly still waiting for the route). Don't queue
+            // another, but keep listening for later adapter changes and never suppress a wake on its own.
+            if (WakeAlreadySignalled(now, gap, _lastSignal))
+            {
+                return;
+            }
         }
         if (gap > WakeGap)
         {
             Signal($"woke after {gap.TotalMinutes:0} min");
         }
     }
+
+    internal static bool WakeAlreadySignalled(DateTime now, TimeSpan gap, DateTime signal) =>
+        gap > WakeGap && signal > now - gap + WakeGap && signal <= now && now - signal <= TimeSpan.FromSeconds(20);
 
     /// <summary>Starts or restarts the quiet period; the check runs when no new event came during it.</summary>
     public void Signal(string reason) => _ = SignalAsync(reason);
@@ -93,6 +104,7 @@ public sealed class V2pnNetworkWatch : IDisposable
                 return Task.CompletedTask;
             }
             previous = _pending;
+            _lastSignal = DateTime.UtcNow;
             if (previous == null)
             {
                 _reason = reason;

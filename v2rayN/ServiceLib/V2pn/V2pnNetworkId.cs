@@ -160,12 +160,13 @@ public static class V2pnNetworkId
 
     // SendARP answers from the system's cache for the gateway, which is always there while it routes; no window, no process.
     [SupportedOSPlatform("windows")]
-    private static string? WindowsArp(IPAddress gateway)
+    internal static string? WindowsArp(IPAddress gateway, IPAddress? source = null)
     {
         var mac = new byte[6];
         uint length = 6;
         var dest = BitConverter.ToUInt32(gateway.GetAddressBytes(), 0);
-        return SendARP(dest, 0, mac, ref length) == 0 && length == 6
+        var src = source == null ? 0u : BitConverter.ToUInt32(source.GetAddressBytes(), 0);
+        return SendARP(dest, src, mac, ref length) == 0 && length == 6
             ? string.Join(':', mac.Select(b => b.ToString("x2")))
             : null;
     }

@@ -59,6 +59,45 @@ public static class V2pnKillSwitch
         return config.TunModeItem.EnableTun ? V2pnFirewall.IsActive : cause != EV2pnFailureCause.PortBusy;
     }
 
+    internal enum FailureAction { Off, Holding, PortBusy, Superseded }
+
+    // Failed preflight can happen before a single core was started, and before the normal
+    // activation path would have put up the firewall or checked who owns the local port.
+    internal static async Task<FailureAction> StopFailedAsync(Config config, EV2pnFailureCause cause,
+        Func<bool> current, Func<bool> syncFirewall, Func<Task> stop, Func<Task<bool>> portFree, Func<Task<bool>> applyProxy)
+    {
+        if (!current()) return FailureAction.Superseded;
+        var enabled = On(config) && !V2pnConnection.IsOff(config);
+        var tun = config.TunModeItem.EnableTun;
+        var blocked = enabled && tun && syncFirewall();
+        if (!current()) return FailureAction.Superseded;
+        await stop();
+        if (!current()) return FailureAction.Superseded;
+        if (!enabled || !On(config) || V2pnConnection.IsOff(config)) return FailureAction.Off;
+        if (tun) return blocked ? FailureAction.Holding : FailureAction.Off;
+        if (cause == EV2pnFailureCause.PortBusy) return FailureAction.PortBusy;
+        // A custom proxy string can name an entirely different destination. PAC can
+        // return DIRECT or have its own occupied server port. Neither guarantees a hold.
+        if (config.SystemProxyItem.SysProxyType != ESysProxyType.ForcedChange ||
+            config.SystemProxyItem.SystemProxyAdvancedProtocol.IsNotEmpty()) return FailureAction.Off;
+        if (!await portFree()) return FailureAction.PortBusy;
+        if (!current()) return FailureAction.Superseded;
+        return await applyProxy() ? FailureAction.Holding : FailureAction.Off;
+    }
+
+    // No listener or bind. Both the TCP test and the OS listener table must be clear after
+    // the old process has stopped. A timeout is not evidence that the port is available.
+    internal static async Task<bool> IsProxyPortFreeAsync(int port)
+    {
+        if (port is <= 0 or > IPEndPoint.MaxPort) return false;
+        try
+        {
+            return await V2pnLoopback.KnockAsync(port, TimeSpan.FromMilliseconds(250)) == V2pnLoopback.Answer.Refused
+                && V2pnPortOwner.Find(port) == null;
+        }
+        catch (Exception) { return false; }
+    }
+
     /// <summary>The VPN-mode block is wanted: kill switch on, VPN mode on, V2pn connected or trying to be.</summary>
     public static bool WantsFirewall(Config config) =>
         OperatingSystem.IsWindows() && On(config) && config.TunModeItem.EnableTun && !V2pnConnection.IsOff(config) && Utils.IsAdministrator();

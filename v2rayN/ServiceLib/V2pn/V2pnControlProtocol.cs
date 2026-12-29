@@ -33,12 +33,13 @@ public static class V2pnControlProtocol
     public const string Mode = "mode";
     public const string Route = "route";
     public const string Confirm = "confirm";
+    public const string Protect = "protect";
 
     /// <summary>What "Read only" allows: nothing here changes how the computer reaches the internet.</summary>
     public static readonly string[] ReadCommands = [Status, Servers, Subs, Check, Diag, Open];
 
     /// <summary>What needs "Control".</summary>
-    public static readonly string[] ControlCommands = [Connect, Disconnect, Use, Mode, Route, Confirm];
+    public static readonly string[] ControlCommands = [Connect, Disconnect, Use, Mode, Route, Confirm, Protect];
 
     /// <summary>The changes <c>--confirm-within</c> can put back.</summary>
     public static readonly string[] RevertibleCommands = [Connect, Disconnect, Use, Mode, Route];

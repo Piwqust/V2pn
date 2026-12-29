@@ -8,9 +8,18 @@ public sealed record V2pnPortHolder(int Pid, string? FilePath)
         FilePath.IsNotEmpty() ? $"{System.IO.Path.GetFileName(FilePath)} (pid {Pid}, {FilePath})" : $"pid {Pid}";
 
     /// <summary>The program is a file inside <paramref name="folder"/>: for V2pn's bin folder, one of its own cores.</summary>
-    public bool IsFrom(string? folder) =>
-        FilePath.IsNotEmpty() && folder.IsNotEmpty()
-        && FilePath!.StartsWith(folder!, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    public bool IsFrom(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(FilePath) || string.IsNullOrWhiteSpace(folder))
+        {
+            return false;
+        }
+        var root = folder.Replace('\\', '/').TrimEnd('/') + "/";
+        var path = FilePath.Replace('\\', '/');
+        return root.Length > 1 && path.Length > root.Length
+            && path.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+            && !path[root.Length..].Split('/').Any(s => s is "." or ".." or "");
+    }
 }
 
 /// <summary>
@@ -45,12 +54,24 @@ public static class V2pnPortOwner
         return null;
     }
 
-    /// <summary>Stops the process <paramref name="pid"/> and waits for it; false when it did not go.</summary>
-    public static bool TryKill(int pid, int waitMs = 3000)
+    /// <summary>Only a core this instance launched. Verify PID, creation time, executable and current listener
+    /// while holding a process handle, so a new owner or a reused PID is never terminated.</summary>
+    internal static bool TryStopOwn(int pid, int port, string folder, DateTime? launched, int waitMs = 3000)
     {
+        if (!OperatingSystem.IsWindows() || launched == null)
+        {
+            return false;
+        }
         try
         {
             using var process = Process.GetProcessById(pid);
+            _ = process.Handle;
+            if (process.StartTime.ToUniversalTime() != launched ||
+                Find(port) is not { } holder || holder.Pid != pid || !holder.IsFrom(folder)
+                || !string.Equals(holder.FilePath, ImagePath(pid), StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
             process.Kill();
             return process.WaitForExit(waitMs);
         }

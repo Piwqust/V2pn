@@ -45,7 +45,7 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
         {
             if (TopLevel.GetTopLevel(this) is MainWindow window)
             {
-                _ = window.ShowPopupAsync(window.CreateIpInfoView());
+                _ = window.ShowDiagnosticsTabAsync(true);
             }
         };
         // The name is the visible label (WCAG 2.5.3), also when the compact card hides it; the tip explains.

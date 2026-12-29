@@ -15,6 +15,7 @@ public sealed class AppRulesView : UserControl, IPopupView
     public string PopupTitle => L.AppsTitle;
 
     private readonly Config _config;
+    private readonly bool _embedded;
     private readonly Func<Task> _applied;
     private readonly Func<bool> _vpnMode;
     private readonly Func<bool> _presetInUse;
@@ -28,13 +29,14 @@ public sealed class AppRulesView : UserControl, IPopupView
     private readonly TextBlock _runningState;
     private List<(V2pnRunningProgram Program, Bitmap? Icon)> _programs = [];
 
-    public AppRulesView(Config config, Func<Task> applied, Func<bool> vpnMode, Func<bool> presetInUse)
+    public AppRulesView(Config config, Func<Task> applied, Func<bool> vpnMode, Func<bool> presetInUse, bool embedded = false)
     {
         _config = config;
+        _embedded = embedded;
         _applied = applied;
         _vpnMode = vpnMode;
         _presetInUse = presetInUse;
-        Width = 600;
+        if (!embedded) Width = 600;
 
         _state = new TextBlock { Classes = { "srowhint" }, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DarkOrange, IsVisible = false };
         _problem = new TextBlock { Classes = { "srowhint" }, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.IndianRed, IsVisible = false };
@@ -49,7 +51,7 @@ public sealed class AppRulesView : UserControl, IPopupView
 
         _listPage = new StackPanel
         {
-            Margin = new Thickness(28, 18, 28, 22),
+            Margin = embedded ? default : new Thickness(28, 18, 28, 22),
             Spacing = 12,
             Children =
             {
@@ -59,7 +61,7 @@ public sealed class AppRulesView : UserControl, IPopupView
                 _problem,
                 new Border { Classes = { "hairline" } },
                 new ScrollViewer { MaxHeight = 300, Content = _list },
-                new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { close } },
+                new StackPanel { IsVisible = !embedded, Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { close } },
             },
         };
 
@@ -106,12 +108,14 @@ public sealed class AppRulesView : UserControl, IPopupView
 
     private async Task AddAsync(string process)
     {
-        _config.UiItem.V2pnDirectApps = V2pnPresetRules.With(_config.UiItem.V2pnDirectApps, new V2pnAppRule { Process = process });
+        if (!await MainWindow.ConfirmRouteEditAsync(_config)) return;
+        if (!V2pnRoutePlan.Set(_config.UiItem, process, true, true, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 0)) return;
         await SaveAsync();
     }
 
     private async Task RemoveAsync(V2pnAppRule app)
     {
+        if (!await MainWindow.ConfirmRouteEditAsync(_config)) return;
         var key = V2pnPresetRules.ProgramKey(app.Process);
         _config.UiItem.V2pnDirectApps = Apps.Where(a => V2pnPresetRules.ProgramKey(a.Process) != key).ToList();
         await SaveAsync();
@@ -190,7 +194,7 @@ public sealed class AppRulesView : UserControl, IPopupView
     private void ShowList()
     {
         Content = _listPage;
-        DesktopDialog.SetTitle(this, L.AppsTitle);
+        if (!_embedded) DesktopDialog.SetTitle(this, L.AppsTitle);
         Refresh();
     }
 
@@ -202,7 +206,7 @@ public sealed class AppRulesView : UserControl, IPopupView
         _runningState.Text = L.AppsRunningLoading;
         _runningState.IsVisible = true;
         Content = _runningPage;
-        DesktopDialog.SetTitle(this, L.AppsRunningTitle);
+        if (!_embedded) DesktopDialog.SetTitle(this, L.AppsRunningTitle);
         _programs = await Task.Run(() => V2pnRunningPrograms.Snapshot()
             .Select(p => (p, ProgramIcons.Load(p.Path)))
             .ToList());

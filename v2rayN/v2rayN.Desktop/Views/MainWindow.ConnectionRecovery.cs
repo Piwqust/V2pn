@@ -50,7 +50,9 @@ public partial class MainWindow
         if (faulted && V2pnCoreWatch.FailureCause == EV2pnFailureCause.PortBusy)
         {
             text = V2pnCoreWatch.FailureDetail;
-            primary = (L.FixChangePort, () => ViewModel?.OpenLocalPortSettingAsync() ?? Task.CompletedTask);
+            primary = V2pnCoreWatch.OwnPortBusy
+                ? (L.Connect, async () => { await V2pnConnectionService.Instance.ConnectAsync(); })
+                : (L.FixChangePort, () => ViewModel?.OpenLocalPortSettingAsync() ?? Task.CompletedTask);
             secondary = showLog;
         }
         else if (faulted && V2pnCoreWatch.CoreError is { } coreError)
@@ -158,7 +160,9 @@ public partial class MainWindow
         return null;
     }
 
-    private async Task ShowDiagnosticsAsync()
+    private Task ShowDiagnosticsAsync() => ShowDiagnosticsTabAsync(false);
+
+    internal async Task ShowDiagnosticsTabAsync(bool ip)
     {
         try
         {
@@ -166,7 +170,7 @@ public partial class MainWindow
             var routeId = status?.SelectedRouting?.Id;
             var route = RoutingPresets.KindOf(routeId) is { } kind ? RoutingPresets.Id(kind) : routeId.IsNullOrEmpty() ? "none" : "custom";
             var snapshot = await V2pnDiagnostics.CollectAsync(_config, status?.CurrentAvailability, status?.AvailabilityCheckedAt, route);
-            await ShowPopup(new DiagnosticsView(V2pnDiagnostics.Format(snapshot)));
+            await ShowPopup(new DiagnosticsView(V2pnDiagnostics.Format(snapshot), CreateIpInfoView, ip));
         }
         catch (Exception ex)
         {
@@ -406,9 +410,7 @@ public partial class MainWindow
     private readonly V2pnAutoSwitch _autoSwitch = new();
     private DispatcherTimer? _recheckTimer;
     private bool _autoSwitching;
-    // A check failed while a command waited for its confirmation: it is looked at again once nothing waits, or a
-    // server that was confirmed without answering would never be looked at again.
-    private bool _heldForCommand;
+    private int _consecutiveFailures;
 
     /// <summary>Checks a working connection again every few minutes, quietly, so a server that dies is noticed.</summary>
     private void StartConnectionRecheck()
@@ -420,10 +422,9 @@ public partial class MainWindow
         _recheckTimer = new DispatcherTimer { Interval = V2pnAutoSwitch.Recheck };
         _recheckTimer.Tick += async (_, _) =>
         {
-            if (ViewModel?.StatusBarViewModel is { } status && V2pnConnectionService.Instance.IsConnected
-                && (status.CurrentAvailability.IsAvailable || (_heldForCommand && !CommandWaiting)))
+            if (!_autoSwitching && ViewModel?.StatusBarViewModel is { } status &&
+                V2pnConnectionService.Instance.IsConnected && V2pnAutoSwitch.CanRecheck(status.CurrentAvailability))
             {
-                _heldForCommand = false;
                 await status.TestServerAvailability(quiet: true);
             }
         };
@@ -438,17 +439,27 @@ public partial class MainWindow
             return;
         }
         var check = status.CurrentAvailability;
+        if (check.State != AvailabilityState.Checking)
+        {
+            _consecutiveFailures = check.IsFailure ? Math.Min(4, _consecutiveFailures + 1) : 0;
+            if (_recheckTimer is { IsEnabled: true } timer)
+            {
+                timer.Stop();
+                timer.Interval = V2pnAutoSwitch.NextCheck(_consecutiveFailures);
+                timer.Start();
+            }
+        }
         if (check.State is AvailabilityState.Unchecked or AvailabilityState.Checking or AvailabilityState.Unsupported)
         {
             return;
         }
         var server = _config.IndexId;
-        _heldForCommand |= CommandWaiting && check.CanSearchForReplacement;
         var action = _autoSwitch.OnResult(V2pnAutoSwitch.MayAct(_config, CommandWaiting), V2pnConnectionService.Instance.IsConnected, server, check, DateTime.UtcNow);
         if (action == EV2pnAutoAction.RecheckSoon)
         {
             await Task.Delay(V2pnAutoSwitch.Confirm);
-            if (_config.IndexId == server && V2pnConnectionService.Instance.IsConnected)
+            if (_config.IndexId == server && V2pnConnectionService.Instance.IsConnected
+                && ReferenceEquals(status.CurrentAvailability, check) && !_autoSwitching)
             {
                 await status.TestServerAvailability();
             }
@@ -500,6 +511,10 @@ public partial class MainWindow
             }
             Logging.SaveLog($"V2pn: {CountryResolver.ServerName(current)} ({current.IndexId}) stopped answering ({latest.State}); switched to {CountryResolver.ServerName(best)} ({best.IndexId}) in the same country");
             await profiles.SetDefaultServer(best.IndexId);
+            if (_config.IndexId == best.IndexId)
+            {
+                V2pnHistory.Note("auto-switch");
+            }
             ShowToast(ToastKind.Info, string.Format(L.AutoSwitched, CountryResolver.ServerName(current), CountryResolver.ServerName(best)));
         }
         catch (OperationCanceledException)

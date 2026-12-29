@@ -295,6 +295,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
                 _connectionUiInitialized = true;
                 InitConnectionBar();
                 StartConnectionRecheck();
+                StartRouteMaintenance();
+                StartActivity();
                 _ = InitRoutingPresetsAsync();
             }
             vm.SubUpdateCmd.IsExecuting
@@ -986,6 +988,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         PaintVerdict(kind, state);
         _statusView?.SetState(state, label, kind, tip);
         RefreshTray(state, label);
+        if (btnActivity != null) RefreshActivity();
     }
     /// <summary>
     /// A setting carried over from v2rayN can leave the local port open to the whole network with no
@@ -1157,7 +1160,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         }
         else
         {
-            V2pnConnectionService.Instance.Disconnect();
+            if (await ConfirmWorkChangeAsync()) V2pnConnectionService.Instance.Disconnect();
         }
     }
 
@@ -1178,6 +1181,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         {
             return;
         }
+        if (indexId != _config.IndexId && !await ConfirmWorkChangeAsync()) return;
         await profiles.SetDefaultServer(indexId);
         if (CurrentState() == ProtectionState.Unprotected)
         {
@@ -1214,23 +1218,21 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         btnSiteRules.Click += async (_, _) =>
         {
             btnRoute.Flyout?.Hide();
-            await ShowPopup(new SiteRulesView(_config, () => ApplyPresetRulesAsync()));
+            await OpenRoutesHubAsync(1);
             RefreshSiteRulesCount();
         };
         RefreshAppRulesCount();
         btnAppRules.Click += async (_, _) =>
         {
             btnRoute.Flyout?.Hide();
-            await ShowPopup(new AppRulesView(_config, () => ApplyPresetRulesAsync(vpnOnly: true),
-                vpnMode: () => ViewModel?.StatusBarViewModel is { } s && (IsConnected(s) ? s.EnableTun : _config.UiItem.V2pnPreferTun),
-                presetInUse: () => RoutingPresets.IsPreset(ViewModel?.StatusBarViewModel?.SelectedRouting?.Id)));
+            await OpenRoutesHubAsync(2);
             RefreshAppRulesCount();
         };
         lstCustomRoutes.SelectionChanged += async (_, _) =>
         {
             if (!_routeSync && lstCustomRoutes.SelectedItem is RoutingItem item)
             {
-                await ActivateRoutingAsync(item.Id, sourcesChanged: false);
+                if (await ConfirmWorkChangeAsync()) await ActivateRoutingAsync(item.Id, sourcesChanged: false);
             }
         };
         SyncModeSelection();
@@ -1256,7 +1258,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         {
             return;
         }
-        if (!await V2pnConnectionService.Instance.SetModeAsync(lstMode.SelectedIndex == 1))
+        if (!await ConfirmWorkChangeAsync() || !await V2pnConnectionService.Instance.SetModeAsync(lstMode.SelectedIndex == 1))
         {
             SyncModeSelection();
         }
@@ -1479,7 +1481,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
     private async Task<bool> SelectPresetAsync(RoutingPresetKind kind)
     {
         var vm = ViewModel;
-        if (_routeBusy || vm == null)
+        if (_routeBusy || vm == null || !await ConfirmWorkChangeAsync() || _routeBusy)
         {
             return false;
         }
@@ -1551,6 +1553,12 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         {
             return;
         }
+        if (!await ConfirmWorkChangeAsync())
+        {
+            togBlockAds.IsChecked = _config.UiItem.V2pnBlockAds;
+            return;
+        }
+        V2pnBackups.Capture();
         _config.UiItem.V2pnBlockAds = on;
         await ConfigTextHandler.SaveConfig();
         await ApplyPresetRulesAsync();
@@ -1583,7 +1591,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
 
     private void RefreshAppRulesCount()
     {
-        var count = _config.UiItem.V2pnDirectApps?.Count ?? 0;
+        var count = (_config.UiItem.V2pnDirectApps?.Count ?? 0) + (_config.UiItem.V2pnProxyApps?.Count ?? 0);
         txtAppRulesCount.Text = count > 0 ? string.Format(L.AppsMenuCount, count) : string.Empty;
     }
 
@@ -2021,7 +2029,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             ShowToast(ToastKind.Warning, L.NoneResponding);
             return;
         }
-        await profiles.SetDefaultServer(best);
+        if (await ConfirmWorkChangeAsync()) await profiles.SetDefaultServer(best);
     }
 
     /// <summary>
@@ -2540,6 +2548,12 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
 
     private async void MainWindow_KeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Key == Key.K && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
+        {
+            e.Handled = true;
+            await OpenActivityAsync(0);
+            return;
+        }
         // A popup (Appearance, QR code, backup) is modal: should a key reach this window anyway, Esc closes
         // the popup and the window's shortcuts leave the page behind it alone.
         if (IsDialogOpen())
@@ -3030,6 +3044,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         diagGlyph.Bind(PathIcon.DataProperty, diagGlyph.GetResourceObservable("SemiIconCopy"));
         var diag = new MenuItem { Header = L.DiagMenu, Icon = diagGlyph };
         diag.Click += async (_, _) => await ShowDiagnosticsAsync();
+        AddActivityItems();
         menuHelp.Items.Add(diag);
         menuHelp.Items.Add(new Separator());
         menuHelp.Items.Add(HelpLink(L.HelpBasedOn, $"{Global.GithubUrl}/2dust/v2rayN", "SemiIconGithubLogo"));

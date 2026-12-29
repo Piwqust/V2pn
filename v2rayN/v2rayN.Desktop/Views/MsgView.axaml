@@ -14,6 +14,7 @@
     <!--  The log: a filter and two switches above the text, copy and clear as labelled buttons.  -->
     <DockPanel Margin="28,20,28,24">
 
+        <WrapPanel x:Name="quickFilters" DockPanel.Dock="Top" Margin="0,0,0,10" />
         <Grid DockPanel.Dock="Top">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition

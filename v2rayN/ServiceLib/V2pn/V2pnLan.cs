@@ -120,27 +120,64 @@ public sealed class V2pnLanRelay : IDisposable
 {
     private readonly object _gate = new();
     private readonly SemaphoreSlim _slots = new(96);
-    private CancellationTokenSource? _active;
-    private readonly ConcurrentDictionary<string, Counter> _clients = new();
+    private Session? _active;
     private (V2pnLanAdapter Adapter, int Port, int Pid)? _bound;
     private bool _disposed;
     private int _generation;
     private int _refreshing;
-    private long _lastCheck;
-
-    private sealed class Counter
+    internal sealed class Counter
     {
         public int Connections;
         public long Sent;
         public long Received;
     }
 
-    public List<V2pnLanClient> Clients() => _clients
-        .Select(p => new V2pnLanClient(p.Key, Volatile.Read(ref p.Value.Connections),
-            Interlocked.Read(ref p.Value.Sent), Interlocked.Read(ref p.Value.Received)))
-        .Where(c => c.Connections > 0).ToList();
+    // A stalled adapter check must also stop established streams. Each listener owns its counters
+    // so a late completion from the previous network can never modify the new session.
+    internal sealed class Session : IDisposable
+    {
+        private readonly CancellationTokenSource _life = new();
+        private readonly ConcurrentDictionary<string, Counter> _clients = new();
+        private int _disposed;
+        internal CancellationToken Token { get; }
+        internal Session(TimeSpan timeout)
+        {
+            Token = _life.Token;
+            Renew(timeout);
+        }
 
-    public string? Address { get { lock (_gate) return _bound?.Adapter.Address.ToString(); } }
+        internal bool Renew(TimeSpan timeout)
+        {
+            if (Token.IsCancellationRequested) return false;
+            _life.CancelAfter(timeout);
+            return !Token.IsCancellationRequested;
+        }
+
+        internal Counter? Enter(string remote)
+        {
+            if (Token.IsCancellationRequested) return null;
+            var counter = _clients.GetOrAdd(remote, static _ => new Counter());
+            Interlocked.Increment(ref counter.Connections);
+            return counter;
+        }
+
+        internal List<V2pnLanClient> Clients() => Token.IsCancellationRequested ? [] : _clients
+            .Select(p => new V2pnLanClient(p.Key, Volatile.Read(ref p.Value.Connections),
+                Interlocked.Read(ref p.Value.Sent), Interlocked.Read(ref p.Value.Received)))
+            .Where(c => c.Connections > 0).ToList();
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+            _life.Cancel();
+            _life.Dispose();
+        }
+    }
+
+    private static readonly TimeSpan VerificationLifetime = TimeSpan.FromSeconds(12);
+    public List<V2pnLanClient> Clients() { lock (_gate) return _active?.Clients() ?? []; }
+
+    public string? Address { get { lock (_gate) return _active?.Token.IsCancellationRequested == false ? _bound?.Adapter.Address.ToString() : null; } }
 
     public void Start() => NetworkChange.NetworkAddressChanged += OnChange;
 
@@ -151,11 +188,9 @@ public sealed class V2pnLanRelay : IDisposable
         lock (_gate)
         {
             _generation++;
-            _active?.Cancel();
             _active?.Dispose();
             _active = null;
             _bound = null;
-            _clients.Clear();
         }
     }
 
@@ -181,29 +216,37 @@ public sealed class V2pnLanRelay : IDisposable
                 V2pnConnection.IsOff(config) || !CoreManager.Instance.IsConnectionAlive ||
                 CoreManager.Instance.ActiveMainPid is not { } pid)
             {
-                if (Address != null) Close();
+                Close();
                 return;
             }
             var port = V2pnLan.Port(inbound);
             var adapter = await Task.Run(() =>
-                V2pnPortOwner.Find(port)?.Pid == pid ? V2pnLan.Adapters(true).FirstOrDefault(a => a.Key == key) : null);
+                V2pnPortOwner.FindLoopbackPid(port) == pid ? V2pnLan.Adapters(true).FirstOrDefault(a => a.Key == key) : null);
             lock (_gate)
             {
                 if (_disposed || generation != _generation) return;
                 if (adapter == null || config.UiItem.V2pnTrustedLan != key || !inbound.AllowLANConn ||
+                    config.Inbound.FirstOrDefault() != inbound || !CoreManager.Instance.IsConnectionAlive ||
                     CoreManager.Instance.ActiveMainPid != pid || V2pnLan.Port(inbound) != port || V2pnConnection.IsOff(config))
                 {
                     Close();
                     return;
                 }
-                Volatile.Write(ref _lastCheck, Environment.TickCount64);
-                if (_bound == (adapter, port, pid)) return;
+                if (_bound == (adapter, port, pid) && _active?.Renew(VerificationLifetime) == true) return;
                 Close();
                 var listener = new TcpListener(adapter.Address, port) { ExclusiveAddressUse = true };
-                listener.Start(32);
-                _active = new CancellationTokenSource();
-                _bound = (adapter, port, pid);
-                _ = ListenAsync(listener, adapter, key, port, pid, _active.Token);
+                try
+                {
+                    listener.Start(32);
+                    _active = new Session(VerificationLifetime);
+                    _bound = (adapter, port, pid);
+                    _ = ListenAsync(listener, adapter, key, port, pid, _active);
+                }
+                catch
+                {
+                    listener.Dispose();
+                    throw;
+                }
             }
         }
         catch (Exception)
@@ -216,8 +259,9 @@ public sealed class V2pnLanRelay : IDisposable
         }
     }
 
-    private async Task ListenAsync(TcpListener listener, V2pnLanAdapter adapter, string key, int port, int pid, CancellationToken token)
+    private async Task ListenAsync(TcpListener listener, V2pnLanAdapter adapter, string key, int port, int pid, Session session)
     {
+        var token = session.Token;
         using (listener)
         using (token.Register(listener.Stop))
         {
@@ -226,11 +270,11 @@ public sealed class V2pnLanRelay : IDisposable
                 while (!token.IsCancellationRequested)
                 {
                     var incoming = await listener.AcceptTcpClientAsync(token).ConfigureAwait(false);
-                    if (Environment.TickCount64 - Volatile.Read(ref _lastCheck) < 12000 &&
+                    if (!token.IsCancellationRequested &&
                         incoming.Client.RemoteEndPoint is IPEndPoint remote &&
                         V2pnLan.Allows(adapter, key, remote.Address) && _slots.Wait(0))
                     {
-                        _ = ServeAsync(incoming, remote.Address.ToString(), port, pid, token);
+                        _ = ServeAsync(incoming, remote.Address.ToString(), port, pid, session);
                     }
                     else incoming.Dispose();
                 }
@@ -246,22 +290,23 @@ public sealed class V2pnLanRelay : IDisposable
         }
     }
 
-    private async Task ServeAsync(TcpClient incoming, string remote, int port, int pid, CancellationToken token)
+    private async Task ServeAsync(TcpClient incoming, string remote, int port, int pid, Session session)
     {
+        var token = session.Token;
         Counter? counter = null;
         using (incoming)
-        using (var backend = new TcpClient(AddressFamily.InterNetwork))
-        using (var streamLife = CancellationTokenSource.CreateLinkedTokenSource(token))
         {
             try
             {
                 if (token.IsCancellationRequested || CoreManager.Instance.ActiveMainPid != pid) return;
+                using var backend = new TcpClient(AddressFamily.InterNetwork);
+                using var streamLife = CancellationTokenSource.CreateLinkedTokenSource(token);
                 await backend.ConnectAsync(IPAddress.Loopback, port, token).ConfigureAwait(false);
                 // No data is forwarded until the process that owns the backend is confirmed after connect.
                 if (token.IsCancellationRequested || CoreManager.Instance.ActiveMainPid != pid ||
-                    V2pnPortOwner.Find(port)?.Pid != pid) return;
-                counter = _clients.GetOrAdd(remote, _ => new Counter());
-                Interlocked.Increment(ref counter.Connections);
+                    V2pnPortOwner.FindLoopbackPid(port) != pid) return;
+                counter = session.Enter(remote);
+                if (counter == null) return;
                 var up = PumpAsync(incoming, backend, counter, true, streamLife.Token);
                 var down = PumpAsync(backend, incoming, counter, false, streamLife.Token);
                 var first = await Task.WhenAny(up, down).ConfigureAwait(false);

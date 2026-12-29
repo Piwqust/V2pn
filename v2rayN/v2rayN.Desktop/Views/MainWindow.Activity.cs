@@ -35,6 +35,10 @@ public partial class MainWindow
     private bool _wasProtected;
     private void StartActivity()
     {
+        if (V2pnBackups.LastRestoreSucceeded is bool success)
+            Dispatcher.UIThread.Post(() => ShowToast(success ? ToastKind.Success : ToastKind.Warning,
+                success ? Txt("Настройки восстановлены. Предыдущая копия доступна в разделе «Откат».","Settings restored. Previous settings are available under Restore.")
+                        : Txt("Откат не выполнен. Сохранены текущие настройки.","Restore failed. Current settings were kept.")));
         btnActivity.Click += async (_,_) => await OpenActivityAsync(V2pnWorkGuard.Active ? 3 : 1);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         timer.Tick += (_,_) => RefreshActivity();
@@ -182,6 +186,7 @@ public partial class MainWindow
                 (L.MenuLog, () => Leave(() => { _host.ShowPage(L.MenuLog,_host.MsgPage); return Task.CompletedTask; })),
                 (L.UpdCheckNow, () => Leave(() => { _host.MenuCheckUpdate_Click(null,new RoutedEventArgs()); return Task.CompletedTask; }))
             };
+            var commands = actions.Count;
             foreach (var profile in _host._sidebar?.ServersHere() ?? [])
             {
                 var id = profile.IndexId;
@@ -198,16 +203,40 @@ public partial class MainWindow
                     item.HorizontalContentAlignment = HorizontalAlignment.Left;
                     list.Children.Add(item);
                 }
-                if (list.Children.Count == 0) list.Children.Add(Label(Txt("Ничего не найдено","No matches"),true));
+                var query = search.Text?.Trim() ?? "";
+                if (query.Length > 0)
+                {
+                    var find = Act(Txt("Искать в настройках   ·   ","Search settings   ·   ") + Shorten(query, 45),
+                        () => Leave(() => _host.ViewModel?.SearchSettingsAsync(query) ?? Task.CompletedTask));
+                    find.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    find.HorizontalContentAlignment = HorizontalAlignment.Left;
+                    var firstServer = actions.Take(commands).Count(a =>
+                        a.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+                    list.Children.Insert(firstServer, find);
+                }
             }
             search.TextChanged += (_,_) => Fill();
             search.KeyDown += (_,e) =>
             {
+                if (e.Key == Key.Down && list.Children.FirstOrDefault() is Button first)
+                {
+                    e.Handled = true;
+                    first.Focus();
+                    return;
+                }
                 if (e.Key==Key.Enter && list.Children.FirstOrDefault() is Button b)
                 {
                     e.Handled=true;
                     b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 }
+            };
+            list.KeyDown += (_, e) =>
+            {
+                if (e.Key is not (Key.Down or Key.Up) || e.Source is not Button button) return;
+                var i = list.Children.IndexOf(button) + (e.Key == Key.Down ? 1 : -1);
+                if (i < 0) search.Focus();
+                else if (i < list.Children.Count) list.Children[i].Focus();
+                e.Handled = true;
             };
             Fill();
             Dispatcher.UIThread.Post(()=>search.Focus(),DispatcherPriority.Loaded);
@@ -269,27 +298,40 @@ public partial class MainWindow
 
         private void Timeline()
         {
-            var events = V2pnHistory.Read();
-            var checks = events.Where(x=>x.Code is "ok" or "miss").ToList();
-            var total = events.Where(x=>x.Code == "traffic").Sum(e=>e.Value);
+            var days = V2pnDay.Week(V2pnHistory.Read(), DateTime.Today);
+            var week = new V2pnDay(DateTime.Today, days.SelectMany(d => d.Items).ToArray());
             Heading(Txt("За последние 7 дней","Last 7 days"));
-            var ratio = checks.Count == 0 ? "—" : $"{checks.Count(e=>e.Code=="ok")}/{checks.Count}";
-            var count = events.Count(e=>e.Code=="auto-switch");
-            var volume = total == 0 ? "—" : $"≈ {total / 1024.0:0.0} MB";
-            _page.Children.Add(Label(Txt($"Успешных проверок  {ratio}      Автосмен  {count}      Трафик  {volume}",
-                $"Checks passed  {ratio}      Server switches  {count}      Traffic  {volume}")));
-            _page.Children.Add(Label(Txt("Только локальные события. Трафик учитывается при включённом сборе статистики. Интервалы между проверками не равны длительности обрыва.",
-                "Local events only. Traffic needs statistics enabled. Check intervals are not outage duration."),true));
+            var summary = Label("");
+            var interval = Label("", true);
+            var controls = Row();
+            var selected = -1;
+            var page = 0;
+            var buttons = new List<Button>();
+            var all = Act(Txt("Вся неделя","Full week"), () => {}, true);
+            _page.Children.Add(summary);
+            _page.Children.Add(controls);
+            _page.Children.Add(interval);
             var area = new StackPanel { Spacing=9 };
             var filter = new ComboBox { ItemsSource = new[] { Txt("Важные события","Highlights"), Txt("Ошибки","Errors"), Txt("Проверки","Checks"), Txt("Обновления","Updates"), Txt("Все события","All events") }, SelectedIndex=0, MinWidth=162 };
-            var day = new ComboBox { ItemsSource = new[] { Txt("Вся неделя","Full week") }.Concat(Enumerable.Range(0,7).Select(i=>DateTime.Today.AddDays(-i).ToString("ddd, dd MMM"))).ToArray(), SelectedIndex=0, MinWidth=145 };
-            var page=0;
             void Fill()
             {
                 area.Children.Clear();
-                var start = DateTime.Today.AddDays(1-day.SelectedIndex);
-                var rows = events.Reverse().Where(e => e.Code!="traffic" && (day.SelectedIndex < 1 ||
-                    DateTimeOffset.FromUnixTimeSeconds(e.At).LocalDateTime.Date == start)
+                var scope = selected < 0 ? week : days[selected];
+                all.Classes.Set("accent", selected < 0);
+                for (var i = 0; i < buttons.Count; i++) buttons[i].Classes.Set("accent", i == selected);
+                var checks = scope.Passed + scope.Missed;
+                var ratio = checks == 0 ? "—" : $"{scope.Passed}/{checks}";
+                var volume = scope.Traffic == 0 ? "—" : $"≈ {scope.Traffic / 1024.0:0.0} MB";
+                var title = selected < 0 ? Txt("Неделя","Week") : scope.Date.ToString("dd MMM", CultureInfo.CurrentUICulture);
+                summary.Text = title + Txt($"    ·    Проверки  {ratio}    ·    Автосмены  {scope.Switches}    ·    Трафик  {volume}",
+                    $"    ·    Checks  {ratio}    ·    Switches  {scope.Switches}    ·    Traffic  {volume}");
+                interval.Text = !V2pnHistory.Enabled ? Txt("Сбор истории выключен.","Recording is off.")
+                    : scope.LastRecovery is long ms
+                    ? Txt($"Последняя успешная проверка после сбоя прошла через {ms / 1000.0:0.#} с. Это интервал между проверками.",
+                        $"Last recovery check after {ms / 1000.0:0.#} s. This measures the interval between checks.")
+                    : Txt("Под датой — доля успешных проверок. Трафик виден при включённой статистике.",
+                        "Each date shows the share of checks passed. Traffic needs statistics enabled.");
+                var rows = scope.Items.Reverse().Where(e => e.Code!="traffic"
                     && (filter.SelectedIndex switch
                     {
                         0 => e.Code is not ("ok" or "unchanged"),
@@ -314,9 +356,41 @@ public partial class MainWindow
                 if (rows.Count>(page+1)*30) actions.Children.Add(Act(Txt("Раньше","Older"),()=>{page++;Fill();_scroll.Offset=default;}));
                 area.Children.Add(actions);
             }
+            all.Click += (_,_) => { selected = -1; page = 0; Fill(); };
+            foreach (var day in days)
+            {
+                var index = buttons.Count;
+                var total = day.Passed + day.Missed;
+                var percent = total == 0 ? "—" : day.Missed == 0 ? "100%" : $"{Math.Min(99, (100L * day.Passed + total / 2) / total)}%";
+                var button = Act("", () => { selected = index; page = 0; Fill(); });
+                var caption = Label(day.Date.ToString("dd.MM"));
+                var value = Label(percent);
+                value.HorizontalAlignment = HorizontalAlignment.Center;
+                if (day.Missed > 0) value.FontWeight = FontWeight.Bold;
+                button.Name = "HistoryDay" + index;
+                button.Height = 57;
+                button.Width = 78;
+                button.Padding = new Thickness(5, 2);
+                button.Content = new StackPanel { Spacing = 2, Children = { caption, value } };
+                var tip = day.Date.ToString("ddd, dd MMM", CultureInfo.CurrentUICulture) + Txt($" · Успешно {day.Passed}, ошибок {day.Missed}",
+                    $" · {day.Passed} passed, {day.Missed} failed");
+                ToolTip.SetTip(button, tip);
+                Avalonia.Automation.AutomationProperties.SetName(button, tip);
+                controls.Children.Add(button);
+                buttons.Add(button);
+            }
             filter.SelectionChanged += (_,_)=>{page=0;Fill();};
-            day.SelectionChanged += (_,_)=>{page=0;Fill();};
-            _page.Children.Add(Row(day,filter,Act(Txt("Обновить","Refresh"),()=>Select(1))));
+            var actions = Row(all, filter, Act(Txt("Обновить","Refresh"),()=>Select(1)));
+            var lastMiss = Array.FindLastIndex(days,d => d.Missed > 0);
+            if (lastMiss >= 0)
+                actions.Children.Add(Act(Txt("Последний сбой","Last failure"), () =>
+                {
+                    selected = lastMiss;
+                    page = 0;
+                    filter.SelectedIndex = 1;
+                    Fill();
+                }));
+            _page.Children.Add(actions);
             _page.Children.Add(area);
             Fill();
             _page.Children.Add(new Border { Classes = { "hairline" } });
@@ -414,19 +488,74 @@ public partial class MainWindow
             Heading(Txt("Точки восстановления","Restore points"));
             _page.Children.Add(Label(Txt("Возврат настроек при следующем запуске. Активный сервер, режим подключения, доступ по LAN и права управления сохраняются. Подписки и база серверов в копию не входят.",
                 "Restore settings on next launch. Keeps the server, connection mode, LAN and control permissions. Does not include subscriptions or the server database."),true));
+            var saved = Label("", true);
+            var pending = V2pnBackups.ScheduledName();
             if (V2pnBackups.Waiting)
+            {
+                if (pending != null) _page.Children.Add(Label(Txt("При следующем запуске   ","Next launch   ") + PointTime(pending)));
                 _page.Children.Add(Act(Txt("Отменить запланированный откат","Cancel pending restore"),()=>{V2pnBackups.Schedule(null);Select(4);},true));
-            _page.Children.Add(Act(Txt("Сохранить текущие настройки","Save current settings"),()=>
-            {
-                if (V2pnBackups.Capture()) Select(4); else ShowError(ResUI.OperationFailed);
-            }));
-            foreach (var name in V2pnBackups.List())
-            {
-                var t=File.GetLastWriteTime(Path.Combine(V2pnBackups.Folder,name)).ToString("dd MMM yyyy   HH:mm:ss");
-                _page.Children.Add(Act(t+"     ·     "+Txt("Восстановить","Restore"),
-                    ()=>Confirm(Txt("Восстановить при следующем запуске? Перед откатом сохраним ещё одну копию. ","Restore on next launch? Another backup will be made first. ")+t,
-                        ()=>{V2pnBackups.Schedule(name);Select(4);})));
             }
+            var create = Act(Txt("Сохранить текущие настройки","Save current settings"),()=>{});
+            create.Name = "SaveRestorePoint";
+            create.Click += async (_,_) =>
+            {
+                create.IsEnabled = false;
+                try
+                {
+                    if (await ConfigTextHandler.SaveConfig() == 0 && await Task.Run(() => V2pnBackups.Capture()))
+                    {
+                        if (!_page.Children.Contains(create)) return;
+                        Select(4);
+                        _host.ShowToast(ToastKind.Success, Txt("Точка восстановления проверена и сохранена.","Restore point verified and saved."));
+                    }
+                    else ShowError(ResUI.OperationFailed);
+                }
+                catch (Exception ex) { Logging.SaveLog("Restore",ex); ShowError(ResUI.OperationFailed); }
+                finally { create.IsEnabled = true; }
+            };
+            _page.Children.Add(create);
+            _page.Children.Add(saved);
+            _ = LoadPoints(saved, pending);
+        }
+
+        private static string PointTime(string name) =>
+            DateTime.TryParseExact(name[..18], "yyyyMMdd-HHmmssfff", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal, out var date) ? date.ToString("dd MMM yyyy   HH:mm:ss", CultureInfo.CurrentUICulture) : "—";
+
+        private async Task LoadPoints(TextBlock status, string? pending)
+        {
+            try
+            {
+                var points = await Task.Run(V2pnBackups.List);
+                if (!_page.Children.Contains(status)) return;
+                status.Text = points.Length == 0 ? Txt("Проверенных копий пока нет.","No verified backups yet.")
+                    : Txt($"Проверенные копии   {points.Length}","Verified backups   " + points.Length);
+                foreach (var name in points)
+                {
+                    var t = PointTime(name);
+                    var item = Act(t + "     ·     " + (name == pending ? Txt("Запланировано","Scheduled") : Txt("Сравнить и вернуть","Compare and restore")), () =>
+                    {
+                        var groups = V2pnBackups.Preview(name, _config).Select(key => key.ToLowerInvariant() switch
+                        {
+                            "uiitem" or "guiitem" or "msguiitem" => Txt("Интерфейс и поведение","Interface and behavior"),
+                            "simplednsitem" => "DNS",
+                            "routingbasicitem" or "v2pnbypassitem" => Txt("Маршрутизация","Routing"),
+                            "checkupdateitem" => Txt("Обновления","Updates"),
+                            "globalhotkeys" => Txt("Горячие клавиши","Hotkeys"),
+                            "speedtestitem" => Txt("Проверки скорости","Speed tests"),
+                            _ => Txt("Параметры подключения и ядра","Connection and core options")
+                        }).Distinct().ToArray();
+                        var detail = groups.Length == 0 ? Txt("Настройки совпадают.","Settings match.") : string.Join("  ·  ", groups);
+                        Confirm(t + "\n\n" + detail + "\n\n" + Txt("Вернуть настройки при следующем запуске? Перед откатом сохраним текущие. Сервер, режим подключения, LAN и права управления сохранятся.",
+                            "Restore at the next launch? Current settings will be saved first. The server, mode, LAN and control permissions will stay in place."),
+                            ()=>{ V2pnBackups.Schedule(name); Select(4); });
+                    });
+                    if (name == points[0]) item.Name = "CompareLatestPoint";
+                    item.IsEnabled = name != pending;
+                    _page.Children.Add(item);
+                }
+            }
+            catch (Exception ex) { Logging.SaveLog("Restore",ex); ShowError(ResUI.OperationFailed); }
         }
 
         private static async Task ReadVersions(TextBlock label)

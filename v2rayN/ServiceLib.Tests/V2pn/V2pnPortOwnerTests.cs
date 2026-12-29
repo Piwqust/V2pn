@@ -46,6 +46,23 @@ public class V2pnPortOwnerTests
     }
 
     [Test]
+    public async Task RestrictedLanChecksOnlyTheExactLoopbackBackendAndRejectsAmbiguousOwners()
+    {
+        const int port = 10808;
+        var table = Table4(("192.168.1.9", port, 1), ("127.0.0.2", port, 2), ("127.0.0.1", port, 3));
+        await V2pnPortOwner.FindPid(table, false, port, exactLoopback: true).Should().BeEqualTo(3);
+        foreach (var invalid in new[]
+        {
+            Table4(("127.0.0.2", port, 3)), Table4(("0.0.0.0", port, 3)),
+            Table4(("127.0.0.1", port, 3), ("0.0.0.0", port, 4)),
+            Table4(("127.0.0.1", port, 3), ("127.0.0.1", port, 4)),
+            table[..^1]
+        })
+            await V2pnPortOwner.FindPid(invalid, false, port, exactLoopback: true).Should().BeNull();
+        await V2pnPortOwner.FindPid(Table6(("::1", port, 3)), true, port, exactLoopback: true).Should().BeNull();
+    }
+
+    [Test]
     public async Task AListenerOnOtherAddresses_IsNotWhatLocalTrafficReaches()
     {
         // A socket bound to the LAN address only does not answer on 127.0.0.1.

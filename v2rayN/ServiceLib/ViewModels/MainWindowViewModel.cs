@@ -224,6 +224,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         });
         RebootAsAdminCmd = ReactiveCommand.CreateFromTask(async () =>
         {
+            if (V2pnWorkGuard.WarnIfActive()) return;
             await AppManager.Instance.RebootAsAdmin();
         });
         ClearServerStatisticsCmd = ReactiveCommand.CreateFromTask(async () =>
@@ -237,6 +238,8 @@ public partial class MainWindowViewModel : MyReactiveObject
 
         ReloadCmd = ReactiveCommand.CreateFromTask(async () =>
         {
+            // F5 and the menu are planned restarts. Reload() itself also serves emergency recovery.
+            if (CoreManager.Instance.IsConnectionAlive && V2pnWorkGuard.WarnIfActive()) return;
             await Reload();
         });
 
@@ -461,6 +464,9 @@ public partial class MainWindowViewModel : MyReactiveObject
             // V2pn: after a subscription update, restart the core only when the server in use changed.
             if (msg == ResUI.MsgUpdateSubscriptionEnd && await RunningConnectionUnchangedAsync())
             {
+                // A later refresh can undo a key rotation that never reached the running core.
+                // Do not keep offering a disruptive reconnect for settings already in use.
+                V2pnWorkGuard.MarkPending(false);
                 V2pnHistory.Note("unchanged");
                 Logging.SaveLog("V2pn: subscription updated, the server in use is unchanged; core left running");
             }
@@ -704,9 +710,11 @@ public partial class MainWindowViewModel : MyReactiveObject
     /// <summary>V2pn: Settings on the local proxy page, from "Change port" when the port is taken.</summary>
     public Task OpenLocalPortSettingAsync() => OptionSettingAsync(startPage: 1);
 
-    private async Task OptionSettingAsync(int startPage = 0)
+    public Task SearchSettingsAsync(string query) => OptionSettingAsync(search: query);
+
+    private async Task OptionSettingAsync(int startPage = 0, string? search = null)
     {
-        var settingViewModel = new OptionSettingViewModel { StartPage = startPage };
+        var settingViewModel = new OptionSettingViewModel { StartPage = startPage, SearchText = search };
         var ret = await AppManager.Instance.WindowDialog.ShowDialogAsync(settingViewModel);
         if (ret == true)
         {
@@ -1238,6 +1246,7 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     public async Task ApplyRegionalPreset(EPresetType type)
     {
+        if (CoreManager.Instance.IsConnectionAlive && V2pnWorkGuard.WarnIfActive()) return;
         await ConfigDbHandler.ApplyRegionalPreset(type);
         await ConfigDbHandler.InitRouting();
         RxSchedulers.MainThreadScheduler.Schedule(async () =>

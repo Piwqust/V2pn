@@ -2,6 +2,15 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## 1.10.3
+
+- Select a day in connection history to review its checks, traffic and automatic server changes. Jump to the latest failed check. The median now uses both middle samples. Ctrl+K accepts arrow keys and can carry a query into Settings.
+- Work protection also covers F5, the proxy hotkey, installer launches and full profile restores. Trusted LAN checks the exact local listener and closes sessions when verification expires. Inactive temporary exceptions no longer trigger a redundant reconnection.
+- Compare settings before scheduling a restore. V2pn checks the saved copy, makes a verified undo point and reports what happened at startup. Corrupt copies are skipped. The portable version picker supports 1.10.0 through 1.10.3.
+- Full backups use a consistent SQLite snapshot. Local history and WebDAV credentials stay on the device. Validate a profile before exiting, confirm the restart and roll back failed file replacements. WebDAV uses the settings visible in the form for each operation.
+- Keep TLS and Reality fields in sync and import a custom configuration only after saving the form. Fix validation in subscription editors.
+- Verify downloaded core archives again before stopping the core. Windows keeps verified archives read-only during installation. Identical executables and companion libraries can skip installation.
+
 ## 1.10.2
 
 - Check the main core and tunnel helper before replacing a connection. Recover a previously verified configuration only while its network policy still matches. Identify a previous V2pn process holding the local port separately from another application. Recheck a failed connection even when the search found no alternative.

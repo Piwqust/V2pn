@@ -370,7 +370,7 @@ public partial class MainWindow
                     var size = new PixelSize((int)(window.Bounds.Width * scale), (int)(window.Bounds.Height * scale));
                     using var bitmap = new RenderTargetBitmap(size, new Vector(96 * scale, 96 * scale));
                     bitmap.Render(window);
-                    bitmap.Save(Path.Combine(folder, $"window-{++n}-{window.GetType().Name}.png"));
+                    bitmap.Save(Path.Combine(folder, $"window-{++n}-{window.GetType().Name}.png"), PngBitmapEncoderOptions.Default);
                 }
                 if (OperatingSystem.IsMacOS())
                 {
@@ -381,7 +381,7 @@ public partial class MainWindow
                     for (var index = 1; index <= 3; index++)
                     {
                         using var picture = MacStatusIcons.Render(index);
-                        picture.Save(Path.Combine(folder, $"status-{index}.png"));
+                        picture.Save(Path.Combine(folder, $"status-{index}.png"), PngBitmapEncoderOptions.Default);
                     }
                 }
             }
@@ -567,7 +567,7 @@ public partial class MainWindow
                 return;
             }
             presenter.ItemsSource = MacStatusMenuPreview().Items;
-            TrayMenuPlacement.KeepMenuOnce = true;
+            if (OperatingSystem.IsWindows()) TrayMenuPlacement.KeepMenuOnce = true;
             window.Content = presenter;
         }
         else

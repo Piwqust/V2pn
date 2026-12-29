@@ -22,8 +22,8 @@ public sealed class DebugWindow : Window
     private readonly TextBox _testName = new() { Text = "Тест-провайдер", Width = 170 };
     private readonly TextBox _testAccent = new() { Text = "#3B82F6", Width = 100 };
     // A folder with a partner.json (brand, theme) and its pictures; V2PN_DEBUG_THEME fills it for scripted checks.
-    private readonly TextBox _themeFolder = new() { Text = Environment.GetEnvironmentVariable("V2PN_DEBUG_THEME") ?? string.Empty, Watermark = "папка с partner.json и картинками", MinWidth = 300 };
-    private readonly TextBox _link = new() { Watermark = "v2pn://add?url=…", MinWidth = 360 };
+    private readonly TextBox _themeFolder = new() { Text = Environment.GetEnvironmentVariable("V2PN_DEBUG_THEME") ?? string.Empty, PlaceholderText = "папка с partner.json и картинками", MinWidth = 300 };
+    private readonly TextBox _link = new() { PlaceholderText = "v2pn://add?url=…", MinWidth = 360 };
     private readonly DispatcherTimer _timer;
     private string _partnersKey = string.Empty;
     // The partner the list selects at its next refresh (the test partner, once added).

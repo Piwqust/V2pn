@@ -209,11 +209,7 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
         await _gate.WaitAsync();
         try
         {
-            if (V2pnWorkGuard.Active)
-            {
-                NoticeManager.Instance.SendMessageAndEnqueue(V2pnWorkGuard.Warning);
-                return false;
-            }
+            if (V2pnWorkGuard.WarnIfActive()) return false;
             var pending = ByWinGet ? null : FindPending();
             if (pending == null)
             {
@@ -291,6 +287,12 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
     /// </summary>
     public static async Task<bool> StartInstallerAsync(string file, string version, Action<string, bool> fail)
     {
+        // Developer builds use this entry directly. Protection may have started during a long build.
+        if (V2pnWorkGuard.Active)
+        {
+            fail(V2pnWorkGuard.Warning, false);
+            return false;
+        }
         (string Program, string? Root)? updater;
         try
         {
@@ -328,6 +330,11 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
             {
                 start.ArgumentList.Add("--root");
                 start.ArgumentList.Add(run.Root);
+            }
+            if (V2pnWorkGuard.Active)
+            {
+                fail(V2pnWorkGuard.Warning, false);
+                return false;
             }
             using var process = Process.Start(start);
             if (process == null)

@@ -4,34 +4,51 @@ namespace ServiceLib;
 // A short agent lease can only extend protection, never shorten a manual hold.
 public static class V2pnWorkGuard
 {
+    internal static V2pnWorkGuardState Shared { get; } = new(() => DateTimeOffset.UtcNow, V2pnHistory.Note);
+    public static DateTimeOffset Until => Shared.Until;
+    public static bool Active => Shared.Active;
+    public static void Set(DateTimeOffset until) => Shared.Set(until);
+    public static DateTimeOffset Lease(int minutes) => Shared.Lease(minutes);
     private static readonly object Gate = new();
-    private static DateTimeOffset _until, _lease;
     private static bool _pending;
-    public static DateTimeOffset Until { get { lock (Gate) return _until > _lease ? _until : _lease; } }
-    public static bool Active => Until > DateTimeOffset.UtcNow;
     public static bool Pending { get { lock (Gate) return _pending; } }
     public static void MarkPending(bool value = true) { lock (Gate) _pending = value; }
-    public static void Set(DateTimeOffset until)
+    internal const string WarningRu = "Включено «Не прерывать работу». Завершите этот режим перед изменением подключения.";
+    internal const string WarningEn = "Work protection is on. End it before changing the connection.";
+    public static string Warning => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? WarningRu : WarningEn;
+
+    public static bool WarnIfActive()
     {
-        lock (Gate)
+        if (!Active) return false;
+        NoticeManager.Instance.SendMessageAndEnqueue(Warning);
+        return true;
+    }
+}
+
+internal sealed class V2pnWorkGuardState(Func<DateTimeOffset> utcNow, Action<string, int>? note = null)
+{
+    private readonly object _gate = new();
+    private DateTimeOffset _until, _lease;
+    public DateTimeOffset Until { get { lock (_gate) return _until > _lease ? _until : _lease; } }
+    public bool Active => Until > utcNow();
+    public void Set(DateTimeOffset until)
+    {
+        lock (_gate)
         {
             _until = until;
-            if (until <= DateTimeOffset.UtcNow) _lease = default;
+            if (until <= utcNow()) _lease = default;
         }
-        V2pnHistory.Note(Active ? "guard" : "resume");
+        note?.Invoke(Active ? "guard" : "resume", 0);
     }
-    public static DateTimeOffset Lease(int minutes)
+    public DateTimeOffset Lease(int minutes)
     {
         if (minutes is < 1 or > 60) throw new ArgumentOutOfRangeException(nameof(minutes));
-        lock (Gate)
+        lock (_gate)
         {
-            var end = DateTimeOffset.UtcNow.AddMinutes(minutes);
+            var end = utcNow().AddMinutes(minutes);
             if (end > _lease) _lease = end;
         }
-        V2pnHistory.Note("lease", minutes);
+        note?.Invoke("lease", minutes);
         return Until;
     }
-    public static string Warning => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru"
-        ? "Включено «Не прерывать работу». Завершите этот режим перед изменением подключения."
-        : "Work protection is on. End it before changing the connection.";
 }

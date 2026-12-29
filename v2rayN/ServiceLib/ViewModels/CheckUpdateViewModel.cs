@@ -179,7 +179,7 @@ public partial class CheckUpdateViewModel : MyReactiveObject
             NoticeManager.Instance.SendMessageAndEnqueue(V2pnWorkGuard.Warning);
             return;
         }
-        var batch = new CoreUpdateBatch();
+        var batch = new CoreUpdateBatch { Rejected = RejectDownload };
         foreach (var item in selected)
         {
             await UpdateView(item.CoreType, "...");
@@ -217,7 +217,17 @@ public partial class CheckUpdateViewModel : MyReactiveObject
             NoticeManager.Instance.SendMessageAndEnqueue(V2pnWorkGuard.Warning);
             return;
         }
-        await batch.ApplyAsync(CoreManager.Instance.CoreStop, UpgradeCore, () => ReloadRequested.Publish());
+        var installed = new List<string>();
+        await batch.ApplyAsync(CoreManager.Instance.CoreStop, async (type, path) =>
+        {
+            if (await UpgradeCore(type, path)) installed.Add(path);
+        }, () => ReloadRequested.Publish(), V2pnWorkGuard.WarnIfActive);
+        // The batch holds the downloads read-only through installation, including the asynchronous stop.
+        foreach (var path in installed)
+        {
+            try { File.Delete(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Logging.SaveLog(_tag, ex); }
+        }
         if (batch.GuiArchive is { } fileName)
         {
             await UpgradeN(fileName);
@@ -256,11 +266,11 @@ public partial class CheckUpdateViewModel : MyReactiveObject
     {
         Task UpdateUi(bool success, string msg)
         {
-            batch.OnCoreDownload(type, success, msg);
             return UpdateView(type, success ? ResUI.MsgDownloadV2rayCoreSuccessfully : msg);
         }
         using var downloadService = await DownloadService.CreateDownloadServiceWithCheck(EnableUpdateViaProxy);
-        await new UpdateService(downloadService, _config, UpdateUi).CheckUpdateCore(type, preRelease);
+        await new UpdateService(downloadService, _config, UpdateUi).CheckUpdateCore(type, preRelease,
+            verifiedArchive: (path, digest) => batch.OnCoreDownload(type, true, path, digest));
     }
 
     private async Task UpgradeN(string fileName)
@@ -275,6 +285,8 @@ public partial class CheckUpdateViewModel : MyReactiveObject
                 return;
             }
 
+            // Applying the core batch may have taken a while. Check again before exiting the app.
+            if (V2pnWorkGuard.WarnIfActive()) return;
             var id = ProcUtils.ProcessStart(upgradeFileName, fileName, Utils.StartupPath());
             if (id > 0)
             {
@@ -296,19 +308,30 @@ public partial class CheckUpdateViewModel : MyReactiveObject
             var names = CoreInfoManager.Instance.GetCoreInfo(type)?.CoreExes?.Select(Utils.GetExeName).ToArray() ?? [];
             await Task.Run(() => V2pnCoreInstaller.Install(type,archive,folder.FullName,names));
             var exe = names.Select(n => Path.Combine(folder.FullName,n)).First(File.Exists);
-            if (await V2pnCorePreflight.CheckVersionAsync(type,exe)) return true;
+            if (await V2pnCorePreflight.CheckVersionAsync(type, exe))
+            {
+                if (!await Task.Run(() => CoreUpdateBatch.AlreadyInstalled(folder.FullName, Utils.GetBinPath("", type.ToString()), names)))
+                    return true;
+                await UpdateView(type, string.Format(ResUI.IsLatestCore, type, string.Empty).Replace("  ", " "));
+                return false;
+            }
         }
         catch (Exception ex) { Logging.SaveLog(_tag,ex); }
         finally
         {
             try { folder.Delete(true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
-        V2pnHistory.Note("rejected");
-        await UpdateView(type, ResUI.OperationFailed);
+        await RejectDownload(type);
         return false;
     }
 
-    private async Task UpgradeCore(ECoreType type, string fileName)
+    private Task RejectDownload(ECoreType type)
+    {
+        V2pnHistory.Note("rejected");
+        return UpdateView(type, ResUI.OperationFailed);
+    }
+
+    private async Task<bool> UpgradeCore(ECoreType type, string fileName)
     {
         try
         {
@@ -316,15 +339,13 @@ public partial class CheckUpdateViewModel : MyReactiveObject
             V2pnCoreInstaller.Install(type, fileName, Utils.GetBinPath("", type.ToString()), names);
             await UpdateView(type, ResUI.MsgUpdateV2rayCoreSuccessfully);
 
-            if (File.Exists(fileName))
-            {
-                File.Delete(fileName);
-            }
+            return true;
         }
         catch (Exception ex)
         {
             Logging.SaveLog(_tag, ex);
             await UpdateView(type, ex.Message);
+            return false;
         }
     }
 

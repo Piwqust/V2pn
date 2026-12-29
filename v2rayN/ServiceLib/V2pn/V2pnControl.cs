@@ -123,6 +123,7 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
     // One change at a time: from the terminal, an assistant, and the revert itself.
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile Pending? _pending;
+    internal V2pnWorkGuardState Guard { get; init; } = V2pnWorkGuard.Shared;
 
     /// <summary>How long a change waits for the connection to settle (the core up, the check done) before answering.</summary>
     public TimeSpan SettleTimeout { get; init; } = TimeSpan.FromSeconds(20);
@@ -198,15 +199,27 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
             within = (int)seconds;
         }
 
-        if (V2pnWorkGuard.Active && V2pnControlProtocol.RevertibleCommands.Contains(r.Command))
-            return V2pnControlAnswer.Failure(r.Id, V2pnControlProtocol.ErrForbidden, V2pnWorkGuard.Warning);
+        if (Guard.Active && V2pnControlProtocol.RevertibleCommands.Contains(r.Command))
+            return Protected(r);
         switch (r.Command)
         {
             case V2pnControlProtocol.Protect:
-                if (V2pnControlJson.Long(r.Args["minutes"]) is not { } minutes || minutes is < 1 or > 60 || _pending != null)
-                    return BadRequest(r, t.T("Use 1–60 minutes after confirming any pending change.", "Укажите 1–60 минут после подтверждения изменений."));
-                var until = V2pnWorkGuard.Lease((int)minutes);
-                return V2pnControlAnswer.Success(r.Id, new JsonObject { ["protectedUntil"] = until.ToString("O") });
+                // A concurrent change can be between taking its snapshot and registering a rollback.
+                // Wait for that decision before promising uninterrupted work to another client.
+                await _gate.WaitAsync();
+                try
+                {
+                    if (app.Level != EV2pnControlLevel.Control)
+                        return V2pnControlAnswer.Failure(r.Id, V2pnControlProtocol.ErrForbidden, ReadOnlyMessage(t));
+                    if (V2pnControlJson.Long(r.Args["minutes"]) is not { } minutes || minutes is < 1 or > 60 || _pending != null)
+                        return BadRequest(r, t.T("Use 1–60 minutes after confirming any pending change.", "Укажите 1–60 минут после подтверждения изменений."));
+                    var until = Guard.Lease((int)minutes);
+                    return V2pnControlAnswer.Success(r.Id, new JsonObject { ["protectedUntil"] = until.ToString("O") });
+                }
+                finally
+                {
+                    _gate.Release();
+                }
             case V2pnControlProtocol.Status:
                 return V2pnControlAnswer.Success(r.Id, await StatusAsync());
 
@@ -282,6 +295,9 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
     private static V2pnControlAnswer BadRequest(V2pnControlRequest r, string message) =>
         V2pnControlAnswer.Failure(r.Id, V2pnControlProtocol.ErrBadRequest, message);
 
+    private static V2pnControlAnswer Protected(V2pnControlRequest r) =>
+        V2pnControlAnswer.Failure(r.Id, V2pnControlProtocol.ErrForbidden, V2pnControlApp.ProtectedMessage(r.Text));
+
     private async Task<V2pnControlAnswer> ChangeAsync(V2pnControlRequest r, int? within, Func<Task<V2pnControlResult>> change,
         EV2pnControlNotice notice, bool settle)
     {
@@ -293,6 +309,10 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
         {
             // Changes waiting together are put back together, to what was there before the first of them.
             var before = within.HasValue ? _pending?.Before ?? await app.CaptureAsync() : null;
+            // Both the gate and the snapshot can yield to a protection request or a Settings change.
+            if (Guard.Active) return Protected(r);
+            if (app.Level != EV2pnControlLevel.Control)
+                return V2pnControlAnswer.Failure(r.Id, V2pnControlProtocol.ErrForbidden, ReadOnlyMessage(r.Text));
             result = await change();
             if (!result.Ok)
             {
@@ -415,7 +435,7 @@ public sealed class V2pnControlHandler(IV2pnControlApp app, Func<DateTime> utcNo
     private async Task<JsonObject> StatusAsync()
     {
         var status = await app.StatusAsync();
-        if (V2pnWorkGuard.Active) status["protectedUntil"] = V2pnWorkGuard.Until.ToString("O");
+        if (Guard.Active) status["protectedUntil"] = Guard.Until.ToString("O");
         if (_pending is { } waiting)
         {
             var left = Math.Max(0, (int)Math.Ceiling((waiting.Deadline - utcNow()).TotalSeconds));

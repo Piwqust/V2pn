@@ -44,11 +44,15 @@ public partial class AddServerWindow
             configTypeBindings.DisposeWith(disposables);
 
             this.Bind(ViewModel, vm => vm.CoreType, v => v.cmbCoreType.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Remarks, v => v.txtRemarks.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Address, v => v.txtAddress.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Port, v => v.txtPort.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Remarks, v => v.txtRemarks.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Address, v => v.txtAddress.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Port, v => v.txtPort.Text,
+                port => port == 0 ? string.Empty : port.ToString(CultureInfo.InvariantCulture),
+                text => int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var port) ? port : 0).DisposeWith(disposables);
 
-            this.WhenAnyValue(v => v.ViewModel.SelectedSource.ConfigType)
+            this.WhenAnyValue(v => v.ViewModel.SelectedSource)
+                .KeepNotNull()
+                .Select(profile => profile.ConfigType)
                 .Subscribe(configType =>
                 {
                     var currentTypeDisposables = new MultipleDisposable();
@@ -57,50 +61,50 @@ public partial class AddServerWindow
                     switch (configType)
                     {
                         case EConfigType.VMess:
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtId.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Password, v => v.txtId.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.AlterId, v => v.txtAlterId.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.VmessSecurity, v => v.cmbSecurity.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.MuxEnabled, v => v.togmuxEnabled.IsChecked).DisposeWith(currentTypeDisposables);
                             break;
 
                         case EConfigType.Shadowsocks:
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtId3.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Password, v => v.txtId3.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.SsMethod, v => v.cmbSecurity3.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.Uot, v => v.togUotEnabled3.IsChecked).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.MuxEnabled, v => v.togmuxEnabled3.IsChecked).DisposeWith(currentTypeDisposables);
                             break;
 
                         case EConfigType.SOCKS:
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtId4.Text)
+                            this.Bind(ViewModel, vm => vm.Password, v => v.txtId4.Text)
                                 .DisposeWith(disposables);
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Username, v => v.txtSecurity4.Text)
+                            this.Bind(ViewModel, vm => vm.Username, v => v.txtSecurity4.Text)
                                 .DisposeWith(disposables);
                             break;
 
                         case EConfigType.HTTP:
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtId4.Text)
+                            this.Bind(ViewModel, vm => vm.Password, v => v.txtId4.Text)
                                 .DisposeWith(disposables);
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Username, v => v.txtSecurity4.Text)
+                            this.Bind(ViewModel, vm => vm.Username, v => v.txtSecurity4.Text)
                                 .DisposeWith(disposables);
                             this.Bind(ViewModel, vm => vm.HttpHeadersJson, v => v.txtHttpHeadersJson.Text)
                                 .DisposeWith(disposables);
                             break;
 
                         case EConfigType.VLESS:
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtId5.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Password, v => v.txtId5.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.Flow, v => v.cmbFlow5.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.VlessEncryption, v => v.txtSecurity5.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.MuxEnabled, v => v.togmuxEnabled5.IsChecked).DisposeWith(currentTypeDisposables);
                             break;
 
                         case EConfigType.Trojan:
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtId6.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Password, v => v.txtId6.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.Flow, v => v.cmbFlow6.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.MuxEnabled, v => v.togmuxEnabled6.IsChecked).DisposeWith(currentTypeDisposables);
                             break;
 
                         case EConfigType.Hysteria2:
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtId7.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Password, v => v.txtId7.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.SalamanderPass, v => v.txtPath7.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.Ports, v => v.txtPorts7.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.HopInterval, v => v.txtHopInt7.Text).DisposeWith(currentTypeDisposables);
@@ -112,13 +116,13 @@ public partial class AddServerWindow
                             break;
 
                         case EConfigType.TUIC:
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Username, v => v.txtId8.Text).DisposeWith(currentTypeDisposables);
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtSecurity8.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Username, v => v.txtId8.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Password, v => v.txtSecurity8.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.CongestionControl, v => v.cmbCongestionControl8.Text).DisposeWith(currentTypeDisposables);
                             break;
 
                         case EConfigType.WireGuard:
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtId9.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Password, v => v.txtId9.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.WgPublicKey, v => v.txtPublicKey9.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.WgPresharedKey, v => v.txtPreSharedKey9.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.WgReserved, v => v.txtPath9.Text).DisposeWith(currentTypeDisposables);
@@ -128,12 +132,12 @@ public partial class AddServerWindow
                             break;
 
                         case EConfigType.Anytls:
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtId11.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Password, v => v.txtId11.Text).DisposeWith(currentTypeDisposables);
                             break;
 
                         case EConfigType.Naive:
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Username, v => v.txtId12.Text).DisposeWith(currentTypeDisposables);
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtSecurity12.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Username, v => v.txtId12.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Password, v => v.txtSecurity12.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.NaiveQuic, v => v.togNaiveQuic12.IsChecked).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.CongestionControl, v => v.cmbCongestionControl12.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.InsecureConcurrency, v => v.txtInsecureConcurrency12.Text).DisposeWith(currentTypeDisposables);
@@ -141,8 +145,8 @@ public partial class AddServerWindow
                             break;
 
                         case EConfigType.MASQUE:
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Username, v => v.txtId14.Text).DisposeWith(currentTypeDisposables);
-                            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtSecurity14.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Username, v => v.txtId14.Text).DisposeWith(currentTypeDisposables);
+                            this.Bind(ViewModel, vm => vm.Password, v => v.txtSecurity14.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.MasquePath, v => v.txtPath14.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.MasqueHeaders, v => v.txtHeaders14.Text).DisposeWith(currentTypeDisposables);
                             this.Bind(ViewModel, vm => vm.WarpPublicKey, v => v.txtWarpPublicKey.Text).DisposeWith(currentTypeDisposables);
@@ -177,27 +181,26 @@ public partial class AddServerWindow
             this.Bind(ViewModel, vm => vm.GrpcAuthority, v => v.txtRequestHostGrpc.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.GrpcServiceName, v => v.txtPathGrpc.Text).DisposeWith(disposables);
 
-            this.Bind(ViewModel, vm => vm.SelectedSource.StreamSecurity, v => v.cmbStreamSecurity.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Sni, v => v.txtSNI.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.StreamSecurity, v => v.cmbStreamSecurity.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Sni, v => v.txtSNI.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.AllowInsecure, v => v.togAllowInsecure.IsChecked).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Fingerprint, v => v.cmbFingerprint.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Alpn, v => v.cmbAlpn.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Fingerprint, v => v.cmbFingerprint.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Alpn, v => v.cmbAlpn.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.CertSha, v => v.txtCertSha256Pinning.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.CertTip, v => v.labCertPinning.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.Cert, v => v.txtCert.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.Cert, v => v.txtCert.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.EchConfigList, v => v.txtEchConfigList.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.VerifyPeerCertByName, v => v.txtVerifyPeerCertByName.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.EchConfigList, v => v.txtEchConfigList.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.VerifyPeerCertByName, v => v.txtVerifyPeerCertByName.Text).DisposeWith(disposables);
 
             //reality
-            this.Bind(ViewModel, vm => vm.SelectedSource.Sni, v => v.txtSNI2.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Fingerprint, v => v.cmbFingerprint2.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.PublicKey, v => v.txtPublicKey.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.ShortId, v => v.txtShortId.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.SpiderX, v => v.txtSpiderX.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Mldsa65Verify, v => v.txtMldsa65Verify.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Sni, v => v.txtSNI2.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Fingerprint, v => v.cmbFingerprint2.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.PublicKey, v => v.txtPublicKey.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.ShortId, v => v.txtShortId.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.SpiderX, v => v.txtSpiderX.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Mldsa65Verify, v => v.txtMldsa65Verify.Text).DisposeWith(disposables);
 
-            this.Bind(ViewModel, vm => vm.SelectedSource.Finalmask, v => v.txtFinalmask.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Finalmask, v => v.txtFinalmask.Text).DisposeWith(disposables);
 
             this.BindCommand(ViewModel, vm => vm.FetchCertCmd, v => v.btnFetchCert).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.FetchCertChainCmd, v => v.btnFetchCertChain).DisposeWith(disposables);

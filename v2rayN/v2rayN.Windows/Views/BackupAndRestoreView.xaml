@@ -179,13 +179,14 @@
                                         Style="{StaticResource ToolbarTextBlock}"
                                         Text="{x:Static resx:ResUI.LvWebDavPassword}" />
 
-                                    <TextBox
+                                    <PasswordBox
                                         x:Name="txtWebDavPassword"
                                         Grid.Row="2"
                                         Grid.Column="1"
                                         Margin="{StaticResource Margin8}"
                                         VerticalAlignment="Center"
-                                        Style="{StaticResource DefTextBox}" />
+                                        AutomationProperties.Name="{x:Static resx:ResUI.LvWebDavPassword}"
+                                        PasswordChanged="WebDavPasswordChanged" />
 
                                     <TextBlock
                                         Grid.Row="3"

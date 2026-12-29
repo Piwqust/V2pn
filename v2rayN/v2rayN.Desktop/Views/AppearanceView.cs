@@ -22,7 +22,7 @@ public sealed class AppearanceView : UserControl, IPopupView
     private readonly ThemeSettingViewModel _theme;
     private readonly WrapPanel _palettes = new() { Orientation = Orientation.Horizontal };
     private readonly WrapPanel _accents = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBox _customAccent = new() { Width = 120, Watermark = "#RRGGBB", MaxLength = 7 };
+    private readonly TextBox _customAccent = new() { Width = 120, PlaceholderText = "#RRGGBB", MaxLength = 7 };
     private readonly TextBlock _accentNote = new() { Classes = { "srowhint" }, MaxWidth = 420, IsVisible = false, Text = L.ApAccentNearStatus };
     private readonly List<(ListBox Box, Func<AppearanceSettings, int> Read)> _segments = [];
     private readonly List<(ToggleSwitch Switch, Func<AppearanceSettings, bool> Read)> _switches = [];

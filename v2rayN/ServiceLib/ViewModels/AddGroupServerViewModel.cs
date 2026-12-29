@@ -7,6 +7,17 @@ public partial class AddGroupServerViewModel : MyReactiveObject, ICloseable
     [Reactive]
     public partial ProfileItem SelectedSource { get; set; }
 
+    public string GroupName
+    {
+        get => SelectedSource.Remarks;
+        set
+        {
+            if (value == SelectedSource.Remarks) return;
+            SelectedSource.Remarks = value;
+            this.RaisePropertyChanged(nameof(GroupName));
+        }
+    }
+
     [Reactive]
     public partial ProfileItem SelectedChild { get; set; }
 

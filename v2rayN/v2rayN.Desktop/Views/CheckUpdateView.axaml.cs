@@ -320,11 +320,6 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
 
     private async Task OnAppActionAsync()
     {
-        if (V2pnWorkGuard.Active)
-        {
-            NoticeManager.Instance.SendMessageAndEnqueue(V2pnWorkGuard.Warning);
-            return;
-        }
         switch (_updater.State)
         {
             case EV2pnUpdateState.Ready:
@@ -332,6 +327,7 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
                 break;
 
             case EV2pnUpdateState.Available when _updater.ByWinGet:
+                if (V2pnWorkGuard.WarnIfActive()) return;
                 if (DesktopDialog.MainWindow is MainWindow main && V2pnWinGet.StartUpgrade())
                 {
                     await main.RequestQuitAsync();
@@ -339,6 +335,7 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
                 break;
 
             case EV2pnUpdateState.Available:
+                if (V2pnWorkGuard.WarnIfActive()) return;
                 // The person asked for it, so it installs as soon as it is downloaded and checked.
                 await _updater.CheckAsync(download: true);
                 if (_updater.State == EV2pnUpdateState.Ready)
@@ -451,6 +448,7 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
             _dev.Cancel();
             return;
         }
+        if (V2pnWorkGuard.WarnIfActive()) return;
         _backError = null;
         // The build goes on, and installs, after this window is closed.
         await _dev.BuildAndInstallAsync(_config.UiItem.V2pnDevSource ?? string.Empty);
@@ -467,6 +465,7 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
 
     private async Task OnBackToReleaseAsync()
     {
+        if (V2pnWorkGuard.WarnIfActive()) return;
         _backError = null;
         btnDevRelease.IsEnabled = false;
         if (!await _updater.ReturnToReleaseAsync())

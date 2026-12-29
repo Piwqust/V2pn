@@ -2,7 +2,7 @@
 # Local, offline extraction only. Neither executable nor installer is run.
 [CmdletBinding()]
 param(
-    [ValidateSet('1.10.0','1.10.1','1.10.2')][string]$Version,
+    [ValidateSet('1.10.0','1.10.1','1.10.2','1.10.3')][string]$Version,
     [string]$SourceFolder,
     [switch]$Clean,
     [string]$DestinationRoot = (Join-Path $env:LOCALAPPDATA 'V2pn-Portable')
@@ -56,9 +56,9 @@ function Assert-CompatibleSettings([string]$Folder) {
     try { $cfg = [IO.File]::ReadAllText($json) | ConvertFrom-Json -ErrorAction Stop }
     catch { throw 'Не удалось прочитать настройки V2pn. Содержимое файла скрыто.' }
     if ($null -eq $cfg.UiItem -or !$cfg.Inbound) { throw 'Формат настроек V2pn не распознан.' }
-    if ($Version -ne '1.10.2' -and ($null -ne $cfg.UiItem.V2pnTrustedLan -or
+    if ($Version -in '1.10.0','1.10.1' -and ($null -ne $cfg.UiItem.V2pnTrustedLan -or
         $cfg.UiItem.V2pnTemporaryRoutes -or $cfg.UiItem.V2pnProxyApps)) {
-        throw 'Старая версия игнорирует ограничения LAN, временные маршруты или правила приложений через VPN. Для переноса выберите 1.10.2.'
+        throw 'Старая версия игнорирует ограничения LAN, временные маршруты или правила приложений через VPN. Для переноса выберите 1.10.2 или новее.'
     }
     if ($Version -eq '1.10.0') {
         foreach ($listener in $cfg.Inbound) {
@@ -159,12 +159,13 @@ function Expand-V2pnPackage([string]$Relative, [string]$To) {
 
 if (!$Version) {
     Write-Host 'Подготовка отдельной копии V2pn. Работающий клиент останется на месте.'
-    $Version = Read-Host 'Укажите версию 1.10.2, 1.10.1 или 1.10.0'
+    $Version = Read-Host 'Укажите версию 1.10.3, 1.10.2, 1.10.1 или 1.10.0'
 }
-if ($Version -notin '1.10.0','1.10.1','1.10.2') { throw 'Неизвестная версия.' }
+if ($Version -notin '1.10.0','1.10.1','1.10.2','1.10.3') { throw 'Неизвестная версия.' }
 if ($Clean -and $SourceFolder) { throw 'Выберите чистую копию или перенос настроек.' }
 if (!$Clean -and !$SourceFolder) {
-    $SourceFolder = Read-Host 'Папка исходного V2pn с V2pn.exe. Для чистой копии без настроек нажмите Enter'
+    $SourceFolder = Read-Host 'Введите 1 для переноса из установленного V2pn после выхода, путь к другой копии или Enter для чистой сборки'
+    if ($SourceFolder -eq '1') { $SourceFolder = Join-Path $env:LOCALAPPDATA 'Programs\V2pn' }
     if ([string]::IsNullOrWhiteSpace($SourceFolder)) { $Clean = $true }
 }
 

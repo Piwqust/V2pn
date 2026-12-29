@@ -2,12 +2,12 @@ using WebDav;
 
 namespace ServiceLib.Manager;
 
-public sealed class WebDavManager
+public sealed class WebDavManager : IDisposable
 {
     private static readonly Lazy<WebDavManager> _instance = new(() => new());
     public static WebDavManager Instance => _instance.Value;
 
-    private readonly Config? _config;
+    private readonly WebDavItem? _settings;
     private WebDavClient? _client;
     private string? _lastDescription;
     private string _webDir = Global.AppName + "_backup";
@@ -16,16 +16,26 @@ public sealed class WebDavManager
 
     public WebDavManager()
     {
-        _config = ConfigTextHandler.Config;
+    }
+
+    // The desktop editor owns a separate session per operation. The Web API's singleton
+    // continues to resolve its configured account when an operation begins.
+    internal WebDavManager(WebDavItem settings) => _settings = settings;
+
+    public void Dispose()
+    {
+        _client?.Dispose();
+        _client = null;
     }
 
     private async Task<bool> GetClient()
     {
         try
         {
-            if (_config.WebDavItem.Url.IsNullOrEmpty()
-            || _config.WebDavItem.UserName.IsNullOrEmpty()
-            || _config.WebDavItem.Password.IsNullOrEmpty())
+            var settings = _settings ?? ConfigTextHandler.Config.WebDavItem;
+            if (settings.Url.IsNullOrEmpty()
+            || settings.UserName.IsNullOrEmpty()
+            || settings.Password.IsNullOrEmpty())
             {
                 throw new ArgumentException("webdav parameter error or null");
             }
@@ -34,22 +44,22 @@ public sealed class WebDavManager
                 _client?.Dispose();
                 _client = null;
             }
-            if (_config.WebDavItem.DirName.IsNullOrEmpty())
+            if (settings.DirName.IsNullOrEmpty())
             {
                 _webDir = Global.AppName + "_backup";
             }
             else
             {
-                _webDir = _config.WebDavItem.DirName.TrimEx();
+                _webDir = settings.DirName.TrimEx();
             }
 
             // Ensure BaseAddress URL ends with a trailing slash
-            var baseUrl = _config.WebDavItem.Url.Trim().TrimEnd('/') + "/";
+            var baseUrl = settings.Url.Trim().TrimEnd('/') + "/";
 
             var clientParams = new WebDavClientParams
             {
                 BaseAddress = new Uri(baseUrl),
-                Credentials = new NetworkCredential(_config.WebDavItem.UserName, _config.WebDavItem.Password)
+                Credentials = new NetworkCredential(settings.UserName, settings.Password)
             };
             _client = new WebDavClient(clientParams);
         }
@@ -105,8 +115,8 @@ public sealed class WebDavManager
 
         try
         {
-            var testName = "readme_test";
-            var myContent = new StringContent(testName);
+            var testName = $"v2pn-check-{Guid.NewGuid():N}";
+            using var myContent = new StringContent(testName);
             var result = await _client.PutFile($"{_webDir}/{testName}", myContent);
             if (result.IsSuccessful)
             {

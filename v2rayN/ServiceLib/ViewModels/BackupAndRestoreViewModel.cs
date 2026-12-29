@@ -2,22 +2,37 @@ namespace ServiceLib.ViewModels;
 
 public partial class BackupAndRestoreViewModel : MyReactiveObject
 {
-    private readonly string _guiConfigs = "guiConfigs";
-    private static string BackupFileName => $"backup_{DateTime.Now:yyyyMMddHHmmss}.zip";
+    private readonly Config _settings;
+    private readonly SemaphoreSlim _restoring = new(1, 1);
+    public Func<Task<bool>>? ConfirmRestore { get; set; }
+    private static string BackupFileName => $"backup_{DateTime.Now:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.zip";
 
     public ReactiveCommand<RxVoid, RxVoid> RemoteBackupCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> RemoteRestoreCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> WebDavCheckCmd { get; }
 
     [Reactive]
-    public partial WebDavItem SelectedSource { get; set; }
+    public partial string? Url { get; set; }
+
+    [Reactive]
+    public partial string? UserName { get; set; }
+
+    [Reactive]
+    public partial string? Password { get; set; }
+
+    [Reactive]
+    public partial string? DirName { get; set; }
 
     [Reactive]
     public partial string OperationMsg { get; set; } = string.Empty;
 
-    public BackupAndRestoreViewModel()
+    public BackupAndRestoreViewModel() : this(ConfigTextHandler.Config)
     {
-        _config = ConfigTextHandler.Config;
+    }
+
+    internal BackupAndRestoreViewModel(Config config)
+    {
+        _settings = config;
 
         WebDavCheckCmd = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -32,8 +47,16 @@ public partial class BackupAndRestoreViewModel : MyReactiveObject
             await RemoteRestore();
         });
 
-        SelectedSource = JsonUtils.DeepCopy(_config.WebDavItem);
+        Url = config.WebDavItem?.Url;
+        UserName = config.WebDavItem?.UserName;
+        Password = config.WebDavItem?.Password;
+        DirName = config.WebDavItem?.DirName;
     }
+
+    internal WebDavItem Snapshot() => new()
+    {
+        Url = Url?.Trim(), UserName = UserName, Password = Password, DirName = DirName?.Trim()
+    };
 
     private void DisplayOperationMsg(string msg = "")
     {
@@ -42,51 +65,60 @@ public partial class BackupAndRestoreViewModel : MyReactiveObject
 
     private async Task WebDavCheck()
     {
-        DisplayOperationMsg();
-        _config.WebDavItem = SelectedSource;
-        _ = await ConfigTextHandler.SaveConfig();
+        await VerifyAndSaveAsync(async settings =>
+        {
+            using var session = new WebDavManager(settings);
+            return await session.CheckConnection() ? null : session.GetLastError();
+        }, ConfigTextHandler.SaveConfig);
+    }
 
-        var result = await WebDavManager.Instance.CheckConnection();
-        if (result)
+    internal async Task VerifyAndSaveAsync(Func<WebDavItem, Task<string?>> verify, Func<Task<int>> save)
+    {
+        DisplayOperationMsg();
+        var snapshot = Snapshot();
+        if (await verify(snapshot) is { } error)
         {
-            DisplayOperationMsg(ResUI.OperationSuccess);
+            DisplayOperationMsg(error.IsNullOrEmpty() ? ResUI.OperationFailed : error);
+            return;
         }
-        else
+        var previous = _settings.WebDavItem;
+        _settings.WebDavItem = snapshot;
+        var saved = false;
+        try
         {
-            DisplayOperationMsg(WebDavManager.Instance.GetLastError());
+            saved = await save() == 0;
+        }
+        finally
+        {
+            if (!saved && ReferenceEquals(_settings.WebDavItem, snapshot)) _settings.WebDavItem = previous;
+            DisplayOperationMsg(saved ? ResUI.OperationSuccess : ResUI.OperationFailed);
         }
     }
 
     private async Task RemoteBackup()
     {
         DisplayOperationMsg();
+        using var session = new WebDavManager(Snapshot());
         var fileName = Utils.GetBackupPath(BackupFileName);
-        var result = await CreateZipFileFromDirectory(fileName);
-        if (result)
+        if (!await CreateZipFileFromDirectory(fileName))
         {
-            var result2 = await WebDavManager.Instance.PutFile(fileName);
-            if (result2)
-            {
-                DisplayOperationMsg(ResUI.OperationSuccess);
-                return;
-            }
+            DisplayOperationMsg(ResUI.OperationFailed);
+            return;
         }
-
-        DisplayOperationMsg(WebDavManager.Instance.GetLastError());
+        DisplayOperationMsg(await session.PutFile(fileName) ? ResUI.OperationSuccess : session.GetLastError());
     }
 
     private async Task RemoteRestore()
     {
         DisplayOperationMsg();
         var fileName = Utils.GetTempPath(Utils.GetGuid());
-        var result = await WebDavManager.Instance.GetRawFile(fileName);
-        if (result)
+        using var session = new WebDavManager(Snapshot());
+        try
         {
-            await LocalRestore(fileName);
-            return;
+            if (await session.GetRawFile(fileName)) await LocalRestore(fileName);
+            else DisplayOperationMsg(session.GetLastError());
         }
-
-        DisplayOperationMsg(WebDavManager.Instance.GetLastError());
+        finally { Clean(() => File.Delete(fileName)); }
     }
 
     public async Task<bool> LocalBackup(string fileName)
@@ -99,87 +131,101 @@ public partial class BackupAndRestoreViewModel : MyReactiveObject
         }
         else
         {
-            DisplayOperationMsg(WebDavManager.Instance.GetLastError());
+            DisplayOperationMsg(ResUI.OperationFailed);
         }
 
         return result;
     }
 
+    private static void Clean(Action cleanup)
+    {
+        try { cleanup(); }
+        catch (Exception ex) { Logging.SaveLog("V2pn backup cleanup", ex); }
+    }
+
+    private bool CanRestore()
+    {
+        if (V2pnWorkGuard.Active) DisplayOperationMsg(V2pnWorkGuard.Warning);
+        else if (V2pnBackups.Waiting) DisplayOperationMsg(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru"
+            ? "Сначала отмените запланированный откат в разделе «Откат»." : "Cancel the scheduled settings restore first.");
+        else return true;
+        return false;
+    }
+
     public async Task LocalRestore(string fileName)
     {
-        DisplayOperationMsg();
-        if (fileName.IsNullOrEmpty())
+        if (string.IsNullOrWhiteSpace(fileName) || !await _restoring.WaitAsync(0)) return;
+        var target = Utils.GetConfigPath();
+        var stage = Path.Combine(target, ".profile-" + Guid.NewGuid().ToString("N"));
+        var keepFiles = false;
+        try
         {
-            return;
-        }
-        //exist
-        if (!File.Exists(fileName))
-        {
-            return;
-        }
-        //check
-        var lstFiles = FileUtils.GetFilesFromZip(fileName);
-        if (lstFiles is null || !lstFiles.Any(t => t.Contains(_guiConfigs)))
-        {
-            DisplayOperationMsg(ResUI.LocalRestoreInvalidZipTips);
-            return;
-        }
-
-        //backup first
-        var fileBackup = Utils.GetBackupPath(BackupFileName);
-        var result = await CreateZipFileFromDirectory(fileBackup);
-        if (result)
-        {
+            DisplayOperationMsg();
+            if (!CanRestore()) return;
+            Directory.CreateDirectory(stage);
+            await Task.Run(() => V2pnProfileArchive.Stage(fileName, stage, _settings));
+            if (ConfirmRestore != null && !await ConfirmRestore()) return;
+            if (!CanRestore()) return;
+            if (!await CreateZipFileFromDirectory(Utils.GetBackupPath(BackupFileName)))
+            {
+                DisplayOperationMsg(ResUI.OperationFailed);
+                return;
+            }
+            if (!CanRestore()) return;
             await AppManager.Instance.AppExitAsync(false);
             await SQLiteHelper.Instance.DisposeDbConnectionAsync();
-
-            var toPath = Utils.GetConfigPath();
-            FileUtils.ZipExtractToFile(fileName, toPath, "");
-
-            if (Utils.IsWindows())
+            try
             {
-                ProcUtils.RebootAsAdmin(false);
+                V2pnProfileArchive.Commit(stage, target);
             }
-            else
+            catch (Exception ex)
             {
-                if (Utils.UpgradeAppExists(out var upgradeFileName))
-                {
-                    _ = ProcUtils.ProcessStart(upgradeFileName, Global.RebootAs, Utils.StartupPath());
-                }
+                keepFiles = true;
+                Logging.SaveLog("V2pn profile restore", ex);
+                DisplayOperationMsg(ResUI.OperationFailed);
             }
+            if (Utils.IsWindows()) ProcUtils.RebootAsAdmin(false);
+            else if (Utils.UpgradeAppExists(out var upgradeFileName))
+                _ = ProcUtils.ProcessStart(upgradeFileName, Global.RebootAs, Utils.StartupPath());
             AppManager.Instance.Shutdown(true);
         }
-        else
+        catch (Exception ex)
         {
-            DisplayOperationMsg(WebDavManager.Instance.GetLastError());
+            Logging.SaveLog("V2pn profile archive", ex);
+            DisplayOperationMsg(ResUI.LocalRestoreInvalidZipTips);
+        }
+        finally
+        {
+            if (!keepFiles && Directory.Exists(stage)) Clean(() => Directory.Delete(stage, true));
+            _restoring.Release();
         }
     }
 
     private async Task<bool> CreateZipFileFromDirectory(string fileName)
     {
-        if (fileName.IsNullOrEmpty())
-        {
-            return false;
-        }
-
-        var configDir = Utils.GetConfigPath();
-        var configDirZipTemp = Utils.GetTempPath($"v2rayN_{DateTime.Now:yyyyMMddHHmmss}");
-        var configDirTemp = Path.Combine(configDirZipTemp, _guiConfigs);
-
-        FileUtils.CopyDirectory(configDir, configDirTemp, false, true, "");
-        // V2pn: servers whose settings a partner closed do not leave in a backup.
+        if (string.IsNullOrWhiteSpace(fileName)) return false;
+        DirectoryInfo? temp = null;
         try
         {
-            await V2pnLocks.Instance.StripFromBackupAsync(Path.Combine(configDirTemp, "guiNDB.db"));
+            var source = Utils.GetConfigPath();
+            var relative = Path.GetRelativePath(source, fileName);
+            if (!Path.IsPathRooted(relative) && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                return false;
+            if (await ConfigTextHandler.SaveConfig() != 0) return false;
+            temp = Directory.CreateTempSubdirectory("v2pn-save-");
+            var folder = Path.Combine(temp.FullName, "guiConfigs");
+            var dbPath = Path.Combine(folder, V2pnProfileArchive.Database);
+            await Task.Run(() => V2pnProfileArchive.CopyFiles(source, folder));
+            await SQLiteHelper.Instance.BackupToAsync(dbPath);
+            await V2pnLocks.Instance.StripFromBackupAsync(dbPath);
+            await Task.Run(() => V2pnProfileArchive.Publish(folder, fileName));
+            return true;
         }
         catch (Exception ex)
         {
             Logging.SaveLog("V2pn backup", ex);
-            Directory.Delete(configDirZipTemp, true);
             return false;
         }
-        var ret = FileUtils.CreateFromDirectory(configDirZipTemp, fileName);
-        Directory.Delete(configDirZipTemp, true);
-        return ret;
+        finally { if (temp != null) Clean(() => temp.Delete(true)); }
     }
 }

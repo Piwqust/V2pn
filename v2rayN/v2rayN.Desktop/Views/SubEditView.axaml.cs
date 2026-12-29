@@ -29,22 +29,22 @@ public partial class SubEditView : ReactiveUserControl<SubEditViewModel>
 
         this.WhenActivated(disposables =>
         {
-            this.Bind(ViewModel, vm => vm.SelectedSource.Remarks, v => v.txtRemarks.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Url, v => v.txtUrl.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.MoreUrl, v => v.txtMoreUrl.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Enabled, v => v.togEnable.IsChecked).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.AutoUpdateInterval, v => v.txtAutoUpdateInterval.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.UserAgent, v => v.txtUserAgent.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.RequestHeaders, v => v.txtRequestHeaders.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Sort, v => v.txtSort.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Filter, v => v.txtFilter.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.ConvertTarget, v => v.cmbConvertTarget.SelectedValue).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Remarks, v => v.txtRemarks.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Url, v => v.txtUrl.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.MoreUrl, v => v.txtMoreUrl.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Enabled, v => v.togEnable.IsChecked).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.AutoUpdateIntervalText, v => v.txtAutoUpdateInterval.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.UserAgent, v => v.txtUserAgent.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.RequestHeaders, v => v.txtRequestHeaders.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.SortText, v => v.txtSort.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Filter, v => v.txtFilter.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.ConvertTarget, v => v.cmbConvertTarget.SelectedValue).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.PrevProfile, v => v.txtPrevProfile.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.NextProfile, v => v.txtNextProfile.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.PreSocksPort, v => v.txtPreSocksPort.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Memo, v => v.txtMemo.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.PreSocksPortText, v => v.txtPreSocksPort.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Memo, v => v.txtMemo.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.CustomCoreType, v => v.cmbCustomCoreType.SelectedValue).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.PreResolver, v => v.cmbPreResolve.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.PreResolver, v => v.cmbPreResolve.Text).DisposeWith(disposables);
 
             this.BindCommand(ViewModel, vm => vm.SelectPrevProfileCmd, v => v.btnSelectPrevProfile).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.SelectNextProfileCmd, v => v.btnSelectNextProfile).DisposeWith(disposables);
@@ -67,7 +67,8 @@ public partial class SubEditView : ReactiveUserControl<SubEditViewModel>
     }
 
     /// <summary>These choices live outside SubItem, but editing them should also prompt before leaving.</summary>
-    internal string ProviderChoices => $"{cmbStartConnect.SelectedIndex}|{cmbOrder.SelectedIndex}|{togPartnerConn.IsChecked}|{togProviderRules.IsChecked}";
+    internal string ProviderChoices => $"{cmbStartConnect.SelectedIndex}|{cmbOrder.SelectedIndex}|{togPartnerConn.IsChecked}|{togProviderRules.IsChecked}" +
+        $"|{txtPreSocksPort.Text}|{txtSort.Text}|{txtAutoUpdateInterval.Text}";
 
     internal async Task<bool> SaveAsync()
     {

@@ -53,7 +53,8 @@ public partial class UpdateService(DownloadService downloadService, Config confi
         }
     }
 
-    public async Task CheckUpdateCore(ECoreType type, bool preRelease, CancellationToken cancellationToken = default)
+    public async Task CheckUpdateCore(ECoreType type, bool preRelease, CancellationToken cancellationToken = default,
+        Action<string, string>? verifiedArchive = null)
     {
         var url = string.Empty;
         var fileName = string.Empty;
@@ -82,6 +83,9 @@ public partial class UpdateService(DownloadService downloadService, Config confi
 
                 try
                 {
+                    // Pass the trusted release digest along with the path. Do not derive it again
+                    // from a temporary file that could have changed since the download check.
+                    verifiedArchive?.Invoke(fileName, expectedDigest!);
                     _ = UpdateFunc(true, fileName);
                 }
                 catch (Exception ex)

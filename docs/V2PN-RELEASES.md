@@ -7,7 +7,7 @@
 - With "Update V2pn automatically" on (the default), the package downloads in the background to `guiTemps/V2pnUpdate`, and "Restart and update" appears in the header. It installs on that button or at the next start, so an update never cuts a working connection.
 - On Windows the download is the package without cores (`V2pn-windows-x64-update.zip`, about 60 MB instead of 140): an update does not replace the cores already installed.
 - The Xray, sing-box and mihomo cores and the site lists update as in v2rayN: the Updates window, "Cores and lists".
-- A build from source (`dotnet build`) shows version `1.0.0-dev` and does not update itself. Only packages built by `tools/release.ps1` and `tools/package-macos.sh` update.
+- A build from source (`dotnet build`) shows the version from `Directory.Build.targets` with a `-dev` suffix and does not update itself. Only packages built by `tools/release.ps1` and `tools/package-macos.sh` update.
 
 ### Sources
 

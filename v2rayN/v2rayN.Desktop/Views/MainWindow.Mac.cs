@@ -205,6 +205,7 @@ public partial class MainWindow
             await SelectPresetFromTrayAsync(kind);
             return;
         }
+        if (!await ConfirmWorkChangeAsync()) return;
         await ActivateRoutingAsync(id, sourcesChanged: false);
         RefreshRouteUi();
     }
@@ -240,7 +241,7 @@ public partial class MainWindow
         }
         items.Add(MacMenus.Item(L.MenuRestartConnection, async () =>
         {
-            if (ViewModel is { } vm)
+            if (ViewModel is { BlReloadEnabled: true } vm && await ConfirmWorkChangeAsync())
             {
                 await vm.Reload();
             }

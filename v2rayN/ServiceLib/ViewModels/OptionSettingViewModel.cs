@@ -6,6 +6,7 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
 
     /// <summary>V2pn: the page the window opens on (1: local proxy, with the port field focused).</summary>
     public int StartPage { get; init; }
+    public string? SearchText { get; init; }
 
     #region Core
 

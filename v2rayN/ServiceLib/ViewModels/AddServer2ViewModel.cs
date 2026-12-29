@@ -10,6 +10,21 @@ public partial class AddServer2ViewModel : MyReactiveObject, ICloseable
     public partial ProfileItem SelectedSource { get; set; }
 
     [Reactive]
+    public partial string Remarks { get; set; }
+
+    [Reactive]
+    public partial string Address { get; private set; }
+
+    [Reactive]
+    public partial bool DisplayLog { get; set; }
+
+    [Reactive]
+    public partial string? PreSocksPortText { get; set; }
+
+    [Reactive]
+    private partial string? PendingFile { get; set; }
+
+    [Reactive]
     public partial string? CoreType { get; set; }
 
     [Reactive]
@@ -31,18 +46,23 @@ public partial class AddServer2ViewModel : MyReactiveObject, ICloseable
             {
                 return;
             }
-            await BrowseServer(fileName);
+            BrowseServer(fileName);
         });
         EditServerCmd = ReactiveCommand.CreateFromTask(async () =>
         {
             await EditServer();
-        });
+        }, this.WhenAnyValue(vm => vm.PendingFile, vm => vm.Address,
+            (pending, address) => pending == null && address.IsNotEmpty()));
         SaveServerCmd = ReactiveCommand.CreateFromTask(async () =>
         {
             await SaveServerAsync();
         });
 
-        SelectedSource = profileItem.IndexId.IsNullOrEmpty() ? profileItem : JsonUtils.DeepCopy(profileItem);
+        SelectedSource = JsonUtils.DeepCopy(profileItem);
+        Remarks = SelectedSource.Remarks;
+        Address = SelectedSource.Address;
+        DisplayLog = SelectedSource.DisplayLog;
+        PreSocksPortText = SelectedSource.PreSocksPort?.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var coreStr = SelectedSource?.CoreType?.ToString();
         coreStr = coreStr.IsNullOrEmpty() ? Global.CoreTypes.FirstOrDefault() : coreStr;
         CoreType = coreStr;
@@ -51,59 +71,63 @@ public partial class AddServer2ViewModel : MyReactiveObject, ICloseable
 
     private async Task SaveServerAsync()
     {
-        var remarks = SelectedSource.Remarks;
-        if (remarks.IsNullOrEmpty())
-        {
-            NoticeManager.Instance.Enqueue(ResUI.PleaseFillRemarks);
-            return;
-        }
-
-        if (SelectedSource.Address.IsNullOrEmpty())
-        {
-            NoticeManager.Instance.Enqueue(ResUI.FillServerAddressCustom);
-            return;
-        }
-        SelectedSource.CoreType = CoreType.IsNullOrEmpty() ? null : Enum.Parse<ECoreType>(CoreType);
-        SelectedSource.SetProtocolExtra(SelectedSource?.GetProtocolExtra() with
-        {
-            IsSingboxEndpoint = IsSingboxEndpoint ? true : null,
-        });
-
-        if (await ConfigDbHandler.EditCustomServer(SelectedSource) == 0)
+        if (await TrySaveAsync(static (item, import) => !import
+                ? ConfigDbHandler.EditCustomServer(item)
+                : item.ConfigType == EConfigType.Outbound
+                    ? ConfigDbHandler.AddCustomOutboundServer(item, false)
+                    : ConfigDbHandler.AddCustomServer(item, false)))
         {
             NoticeManager.Instance.Enqueue(ResUI.OperationSuccess);
             RequestClose?.Invoke(this, EventArgs.Empty);
         }
-        else
-        {
-            NoticeManager.Instance.Enqueue(ResUI.OperationFailed);
-        }
     }
 
-    public async Task BrowseServer(string fileName)
+    internal async Task<bool> TrySaveAsync(Func<ProfileItem, bool, Task<int>> write)
     {
-        if (fileName.IsNullOrEmpty())
+        if (string.IsNullOrWhiteSpace(Remarks))
         {
-            return;
+            NoticeManager.Instance.Enqueue(ResUI.PleaseFillRemarks);
+            return false;
         }
 
-        var item = await ConfigDbQuery.GetProfileItem(SelectedSource.IndexId);
-        item ??= SelectedSource;
-        item.Address = fileName;
-        var result = item.ConfigType == EConfigType.Outbound ? await ConfigDbHandler.AddCustomOutboundServer(item, false) : await ConfigDbHandler.AddCustomServer(item, false);
-        if (result == 0)
+        if (Address.IsNullOrEmpty())
         {
-            NoticeManager.Instance.Enqueue(ResUI.SuccessfullyImportedCustomServer);
-            if (item.IndexId.IsNotEmpty())
-            {
-                SelectedSource = JsonUtils.DeepCopy(item);
-            }
-            IsModified = true;
+            NoticeManager.Instance.Enqueue(ResUI.FillServerAddressCustom);
+            return false;
         }
-        else
+        if (!EditorNumbers.TryPort(PreSocksPortText, out var port))
         {
-            NoticeManager.Instance.Enqueue(ResUI.FailedImportedCustomServer);
+            NoticeManager.Instance.Enqueue(ResUI.FillCorrectServerPort);
+            return false;
         }
+        // The import routines rewrite Address and assign an id. A failed operation must leave
+        // the draft intact, including the original path so the user can retry.
+        var item = JsonUtils.DeepCopy(SelectedSource);
+        item.Remarks = Remarks;
+        item.Address = PendingFile ?? Address;
+        item.DisplayLog = DisplayLog;
+        item.PreSocksPort = port;
+        item.CoreType = CoreType.IsNullOrEmpty() ? null : Enum.Parse<ECoreType>(CoreType);
+        item.SetProtocolExtra(item.GetProtocolExtra() with
+        {
+            IsSingboxEndpoint = IsSingboxEndpoint ? true : null,
+        });
+
+        if (await write(item, PendingFile != null) != 0)
+        {
+            NoticeManager.Instance.Enqueue(ResUI.OperationFailed);
+            return false;
+        }
+        IsModified = true;
+        return true;
+    }
+
+    internal void BrowseServer(string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName)) return;
+        PendingFile = fileName;
+        Address = Path.GetFileName(fileName);
+        if (string.IsNullOrWhiteSpace(Remarks)) Remarks = Path.GetFileNameWithoutExtension(fileName);
     }
 
     private async Task EditServer()

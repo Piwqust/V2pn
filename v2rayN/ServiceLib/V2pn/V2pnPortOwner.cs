@@ -54,6 +54,22 @@ public static class V2pnPortOwner
         return null;
     }
 
+    // The restricted relay only connects to 127.0.0.1. A listener on ::1, 127.0.0.2 or
+    // every interface is not proof of ownership of this particular loopback socket.
+    internal static int? FindLoopbackPid(int port)
+    {
+        if (!OperatingSystem.IsWindows() || port is <= 0 or > ushort.MaxValue) return null;
+        try
+        {
+            return ReadListeners(AfInet) is { } table ? FindPid(table, false, port, exactLoopback: true) : null;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(FindLoopbackPid), ex);
+            return null;
+        }
+    }
+
     /// <summary>Only a core this instance launched. Verify PID, creation time, executable and current listener
     /// while holding a process handle, so a new owner or a reused PID is never terminated.</summary>
     internal static bool TryStopOwn(int pid, int port, string folder, DateTime? launched, int waitMs = 3000)
@@ -98,7 +114,7 @@ public static class V2pnPortOwner
     /// The process that listens on <paramref name="port"/> in a table from GetExtendedTcpTable (listeners with their
     /// owners). Only a listener that takes connections from this computer counts: on every address or on loopback.
     /// </summary>
-    internal static int? FindPid(byte[] table, bool v6, int port)
+    internal static int? FindPid(byte[] table, bool v6, int port, bool exactLoopback = false)
     {
         if (table.Length < 4)
         {
@@ -106,6 +122,8 @@ public static class V2pnPortOwner
         }
         var rowSize = v6 ? Row6 : Row4;
         var count = BitConverter.ToInt32(table, 0);
+        if (exactLoopback && (v6 || count > (table.Length - 4) / rowSize)) return null;
+        int? owner = null;
         for (var i = 0; i < count; i++)
         {
             var at = 4 + i * rowSize;
@@ -126,9 +144,14 @@ public static class V2pnPortOwner
             {
                 continue;
             }
-            return (int)BitConverter.ToUInt32(table, at + (v6 ? 52 : 20));
+            var pid = (int)BitConverter.ToUInt32(table, at + (v6 ? 52 : 20));
+            if (!exactLoopback) return pid;
+            if (address.Equals(IPAddress.Any)) return null;
+            if (!address.Equals(IPAddress.Loopback)) continue;
+            if (owner.HasValue && owner != pid) return null;
+            owner = pid;
         }
-        return null;
+        return owner;
     }
 
     // The port sits in the low 16 bits of a 32-bit field, in network byte order.

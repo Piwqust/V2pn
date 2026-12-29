@@ -14,12 +14,17 @@ public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestore
 
         this.WhenActivated(disposables =>
         {
+            if (ViewModel != null)
+                ViewModel.ConfirmRestore = async () => await UI.ShowYesNo(MainWindow.Txt(
+                    "Восстановить профиль из архива? V2pn сохранит резервную копию и перезапустится. Связь прервётся. Настройки LAN и WebDAV останутся текущими.",
+                    "Restore the profile from this archive? V2pn will back up the current profile and restart, interrupting connections. LAN and WebDAV settings will stay in place.")) == ButtonResult.Yes;
+
             this.Bind(ViewModel, vm => vm.OperationMsg, v => v.txtMsg.Text).DisposeWith(disposables);
 
-            this.Bind(ViewModel, vm => vm.SelectedSource.Url, v => v.txtWebDavUrl.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.UserName, v => v.txtWebDavUserName.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.Password, v => v.txtWebDavPassword.Text).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSource.DirName, v => v.txtWebDavDirName.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Url, v => v.txtWebDavUrl.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.UserName, v => v.txtWebDavUserName.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.Password, v => v.txtWebDavPassword.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.DirName, v => v.txtWebDavDirName.Text).DisposeWith(disposables);
 
             this.BindCommand(ViewModel, vm => vm.WebDavCheckCmd, v => v.menuWebDavCheck).DisposeWith(disposables);
 
@@ -36,7 +41,7 @@ public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestore
             return;
         }
 
-        ViewModel?.LocalBackup(fileName);
+        if (ViewModel != null) await ViewModel.LocalBackup(fileName);
     }
 
     private async void MenuLocalRestore_Click(object? sender, RoutedEventArgs e)
@@ -47,6 +52,6 @@ public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestore
             return;
         }
 
-        ViewModel?.LocalRestore(fileName);
+        if (ViewModel != null) await ViewModel.LocalRestore(fileName);
     }
 }

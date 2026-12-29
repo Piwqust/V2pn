@@ -54,18 +54,36 @@ public static class V2pnRoutePlan
         ui.V2pnProxyApps = CopyApps(profile.Proxy);
     }
 
-    public static bool Expire(UIItem ui, long now)
+    private static bool Valid(V2pnTemporaryRoute? rule) => rule is { Until: > 0 and <= 253402300799, Target.Length: > 0 }
+        && Normalize(rule.Target, rule.Program) == rule.Target;
+
+    public static bool Expire(UIItem ui, long now) => Expire(ui, now, out _);
+
+    public static bool Expire(UIItem ui, long now, out List<V2pnTemporaryRoute> expired)
     {
-        if (ui.V2pnTemporaryRoutes?.Any(t => t.Until <= now) != true) return false;
-        ui.V2pnTemporaryRoutes = ui.V2pnTemporaryRoutes.Where(t => t.Until > now).ToList();
+        expired = [];
+        if (ui.V2pnTemporaryRoutes is not { Count: > 0 } timers) return false;
+        var remaining = new List<V2pnTemporaryRoute>();
+        foreach (var t in timers)
+        {
+            if (!Valid(t)) continue;
+            (t.Until > now ? remaining : expired).Add(t);
+        }
+        if (remaining.Count == timers.Count) return false;
+        ui.V2pnTemporaryRoutes = remaining;
         return true;
     }
+
+    // Rules already expired at startup were never loaded. Neither were process rules in proxy
+    // mode nor site rules on an Xray connection using its subscription's routing.
+    public static bool NeedsReload(IEnumerable<V2pnTemporaryRoute> expired, long startedAt, bool tun, bool provider) =>
+        expired.Any(t => t.Until > startedAt && (t.Program ? tun : !provider));
 
     public static bool Set(UIItem ui, string target, bool program, bool direct, long now, int minutes)
     {
         if (Normalize(target, program) is not { } name || minutes is < 0 or > 1440) return false;
         var key = Key(name, program);
-        var temporary = (ui.V2pnTemporaryRoutes ?? []).Where(t => t.Until > now &&
+        var temporary = (ui.V2pnTemporaryRoutes ?? []).Where(t => Valid(t) && t.Until > now &&
             (t.Program != program || Key(t.Target, program) != key)).ToList();
         if (minutes > 0)
         {
@@ -90,8 +108,8 @@ public static class V2pnRoutePlan
         return true;
     }
 
-    private static IEnumerable<V2pnTemporaryRoute> Active(UIItem ui, long now) =>
-        (ui.V2pnTemporaryRoutes ?? []).Where(t => t.Until > now && Normalize(t.Target, t.Program) == t.Target).Reverse();
+    public static IEnumerable<V2pnTemporaryRoute> Active(UIItem ui, long now) =>
+        (ui.V2pnTemporaryRoutes ?? []).Where(t => Valid(t) && t.Until > now).Reverse();
 
     // Build an effective rule list from a copy, keeping the permanent rules in the existing SQLite item.
     public static RoutingItem? Effective(RoutingItem? original, UIItem ui, long now)
@@ -145,7 +163,7 @@ public static class V2pnRoutePlan
                 : d.StartsWith("full:", StringComparison.Ordinal) && Matches(domain, d[5..], false));
             if (processHits || siteHits) return new(EV2pnRouteSource.Pin, V2pnPins.Label(pin), null, pin.Id);
         }
-        if (!BuiltIn(preset)) return new(EV2pnRouteSource.Custom, "");
+        if (!BuiltIn(preset)) return new(provider ? EV2pnRouteSource.Provider : EV2pnRouteSource.Custom, "");
         var active = Active(ui, now).ToArray();
         if (active.FirstOrDefault(t => t.Program && Key(t.Target, true) == app) is { } timedApp)
             return new(EV2pnRouteSource.TemporaryProgram, timedApp.Target, timedApp.Direct);

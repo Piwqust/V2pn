@@ -11,6 +11,13 @@ public partial class MainWindow
     private DispatcherTimer? _routeClock;
     private bool _routeMaintenanceBusy;
     private static long RouteNow => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+    private readonly long _routeStartedAt = RouteNow;
+
+    // Only the Xray generator replaces the routing table with the subscription's rules.
+    private static bool ProviderOverridesSites(ProfileItem? profile) =>
+        profile != null && profile.ConfigType != EConfigType.Custom &&
+        AppManager.Instance.GetCoreType(profile, profile.ConfigType) != ECoreType.sing_box &&
+        V2pnProviderRouting.For(profile) != null;
 
     private void StartRouteMaintenance()
     {
@@ -30,20 +37,36 @@ public partial class MainWindow
 
     private async Task MaintainRoutesAsync()
     {
-        if (_routeMaintenanceBusy || _config?.UiItem == null) return;
+        if (_config?.UiItem == null) return;
+        // The relay serializes its own checks. A slow adapter query must never block rule expiry.
+        if (_config.UiItem.V2pnTrustedLan != null || _lanRelay.Address != null)
+            _ = _lanRelay.RefreshAsync(_config);
+        if (_routeMaintenanceBusy) return;
         _routeMaintenanceBusy = true;
         try
         {
-            if (V2pnRoutePlan.Expire(_config.UiItem, RouteNow))
+            if (V2pnRoutePlan.Expire(_config.UiItem, RouteNow, out var expired))
             {
-                // Plain presets in SQLite never include these rules. On the next launch the builder
-                // also ignores expired overlays, even after a crash before this write.
-                await ConfigTextHandler.SaveConfig();
-                if (ViewModel?.StatusBarViewModel is { } status && IsConnected(status) &&
-                    RoutingPresets.IsPreset(status.SelectedRouting?.Id)) status.ReloadRequested.Publish();
+                var provider = false;
+                var server = _config.IndexId;
+                try
+                {
+                    await ConfigTextHandler.SaveConfig();
+                    if (expired.Any(t => !t.Program && t.Until > _routeStartedAt) && server.IsNotEmpty() &&
+                        !V2pnConnection.IsOff(_config))
+                        provider = ProviderOverridesSites(await ConfigDbQuery.GetProfileItem(server));
+                }
+                finally
+                {
+                    // Even a failed write must not leave the live core using an expired direct exception.
+                    // Legacy TUN can also run the same site rule in a separate sing-box process.
+                    if (ViewModel?.StatusBarViewModel is { } status && IsConnected(status) &&
+                        RoutingPresets.IsPreset(status.SelectedRouting?.Id) &&
+                        V2pnRoutePlan.NeedsReload(expired, _routeStartedAt, status.EnableTun,
+                            provider && server == _config.IndexId && !(status.EnableTun && _config.TunModeItem.EnableLegacyProtect)))
+                        status.ReloadRequested.Publish();
+                }
             }
-            if (_config.UiItem.V2pnTrustedLan != null || _lanRelay.Address != null)
-                await _lanRelay.RefreshAsync(_config);
         }
         catch (Exception ex) { Logging.SaveLog(nameof(MaintainRoutesAsync), ex); }
         finally { _routeMaintenanceBusy = false; }
@@ -239,6 +262,19 @@ public partial class MainWindow
                     Message(program ? T("Укажите имя программы.", "Enter an app name.") : L.SitesNotADomain);
                     return;
                 }
+                var profile = _config.IndexId.IsNotEmpty() ? await ConfigDbQuery.GetProfileItem(_config.IndexId) : null;
+                if (profile?.ConfigType == EConfigType.Custom && profile.PreSocksPort is not (> 0 and <= 65535))
+                {
+                    Message(T("Сервер использует собственную конфигурацию. Выберите сервер со стандартными правилами.",
+                        "This server uses a custom configuration. Choose a server with standard routing."));
+                    return;
+                }
+                if (!program && ProviderOverridesSites(profile))
+                {
+                    Message(T("Для этой подписки действуют правила провайдера. Сначала отключите их в настройках подписки.",
+                        "Provider rules override site rules. Turn them off in subscription settings first."));
+                    return;
+                }
                 if (!await ConfirmChangeAsync()) return;
                 var ui = _config.UiItem;
                 var before = V2pnRoutePlan.Snapshot(ui, Preset!, "");
@@ -254,12 +290,19 @@ public partial class MainWindow
                 Message(T("Правило сохранено. Закрепления программ имеют приоритет.", "Rule saved. Server pins take priority."));
             }
             _page.Children.Add(Row(ActionButton(L.SitesProxy, () => SetAsync(false), true), ActionButton(L.SitesDirect, () => SetAsync(true))));
-            foreach (var rule in (_config.UiItem.V2pnTemporaryRoutes ?? []).Where(t => t.Until > RouteNow).OrderBy(t => t.Until))
+            foreach (var rule in V2pnRoutePlan.Active(_config.UiItem, RouteNow).OrderBy(t => t.Until))
             {
                 var time = DateTimeOffset.FromUnixTimeSeconds(rule.Until).ToLocalTime().ToString("g");
                 _page.Children.Add(Row(ActionButton(T("Завершить", "End now"), async () =>
                 {
-                    if (!await ConfirmChangeAsync()) return;
+                    bool Finished()
+                    {
+                        if (rule.Until > RouteNow && _config.UiItem.V2pnTemporaryRoutes?.Contains(rule) == true) return false;
+                        Select(0);
+                        Message(T("Срок действия правила уже истёк.", "This rule has already expired."));
+                        return true;
+                    }
+                    if (Finished() || !await ConfirmChangeAsync() || Finished()) return;
                     var timers = _config.UiItem.V2pnTemporaryRoutes;
                     _config.UiItem.V2pnTemporaryRoutes = (timers ?? []).Where(t => t != rule).ToList();
                     await PersistRulesAsync(V2pnRoutePlan.Snapshot(_config.UiItem, Preset ?? "", ""), timers);
@@ -285,7 +328,7 @@ public partial class MainWindow
                 pins.Add(pin);
                 destinations[pin.Id] = CountryResolver.ServerName(target);
             }
-            var hint = V2pnRoutePlan.Explain(_config.UiItem, Preset, Tun, V2pnProviderRouting.For(profile) != null,
+            var hint = V2pnRoutePlan.Explain(_config.UiItem, Preset, Tun, ProviderOverridesSites(profile),
                 site, process, pins, RouteNow);
             var route = hint.Direct == true ? L.SitesDirect : L.SitesProxy;
             var server = profile == null ? "" : CountryResolver.ServerName(profile);

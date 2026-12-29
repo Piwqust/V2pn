@@ -56,7 +56,7 @@ try {
     $basic = '{"UiItem":{},"Inbound":[{"AllowLANConn":true,"LocalPort":10808}]}'
     [IO.File]::WriteAllText($settings,$basic)
     $arguments = @{ SourceFolder=$source; DestinationRoot=$output }
-    foreach ($v in '1.10.0','1.10.1','1.10.2') {
+    foreach ($v in '1.10.0','1.10.1','1.10.2','1.10.3') {
         New-FixtureArchive $v
         $separate = & $fixture -Version $v -Clean -DestinationRoot $output
         if (![IO.File]::Exists((Join-Path $separate 'V2pn.exe')) -or [IO.Directory]::Exists((Join-Path $separate 'guiConfigs'))) {
@@ -69,11 +69,20 @@ try {
         if ([IO.File]::ReadAllText($settings) -cne $basic) { throw 'Source changed.' }
     }
     $env:V2PN_FIXTURE_RUNNING = 'yes'
-    Assert-Rejected { & $fixture -Version 1.10.2 @arguments } 'V2pn работает'
+    Assert-Rejected { & $fixture -Version 1.10.3 @arguments } 'V2pn работает'
     $env:V2PN_FIXTURE_RUNNING = 'no'
     $busy = [IO.File]::Open($db,'Open','Read','None')
-    try { Assert-Rejected { & $fixture -Version 1.10.2 @arguments } 'файлы свободны' }
+    try { Assert-Rejected { & $fixture -Version 1.10.3 @arguments } 'файлы свободны' }
     finally { $busy.Dispose() }
+    foreach ($v in '1.10.2','1.10.3') {
+        New-FixtureArchive $v
+        $limited = $basic.Replace('{}','{"V2pnTrustedLan":"demo-network"}')
+        [IO.File]::WriteAllText($settings,$limited)
+        $trusted = & $fixture -Version $v @arguments
+        if ([IO.File]::ReadAllText((Join-Path $trusted 'guiConfigs/guiNConfig.json')) -cne $limited) {
+            throw 'Lost trusted LAN configuration.'
+        }
+    }
     New-FixtureArchive '1.10.1'
     foreach ($field in '"V2pnTrustedLan":"home"','"V2pnTemporaryRoutes":[{}]','"V2pnProxyApps":[{}]') {
         [IO.File]::WriteAllText($settings,$basic.Replace('{}','{' + $field + '}'))
@@ -92,8 +101,8 @@ try {
         Assert-Rejected { & $fixture -Version 1.10.2 @arguments } 'Недопустимый'
     }
     Assert-Rejected { & $fixture -Version 1.10.2 -Clean -DestinationRoot $source } 'внутри существующего'
-    if (([IO.Directory]::GetDirectories($output)).Length -ne 6) { throw 'Partial output left behind.' }
-    Write-Output 'PASS: 6 isolated extractions, 14 rejected cases. No application was run.'
+    if (([IO.Directory]::GetDirectories($output)).Length -ne 10) { throw 'Partial output left behind.' }
+    Write-Output 'PASS: 10 isolated extractions, 14 rejected cases. No application was run.'
 } finally {
     $env:V2PN_FIXTURE_RUNNING = $previous
     $resolved = (Resolve-Path -LiteralPath $root).ProviderPath

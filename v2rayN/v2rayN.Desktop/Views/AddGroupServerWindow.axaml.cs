@@ -70,7 +70,7 @@ public partial class AddGroupServerWindow : WindowBase<AddGroupServerViewModel>
                 .Subscribe(InitializeData)
                 .DisposeWith(disposables);
 
-            this.Bind(ViewModel, v => v.SelectedSource.Remarks, v => v.txtRemarks.Text).DisposeWith(disposables);
+            this.Bind(ViewModel, v => v.GroupName, v => v.txtRemarks.Text).DisposeWith(disposables);
             this.Bind(ViewModel, v => v.CoreType, v => v.cmbCoreType.SelectedValue).DisposeWith(disposables);
             this.Bind(ViewModel, v => v.PolicyGroupType, v => v.cmbPolicyGroupType.SelectedValue).DisposeWith(disposables);
             this.Bind(ViewModel, v => v.SelectedSubItem, v => v.cmbSubChildItems.SelectedItem).DisposeWith(disposables);

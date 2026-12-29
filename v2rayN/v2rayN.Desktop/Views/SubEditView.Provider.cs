@@ -296,7 +296,7 @@ public partial class SubEditView
             return;
         }
         // The panel's name or the link's host; either counts as the panel's, so the next update renames it.
-        source.Remarks = SubInfoManager.Instance.SuggestName(source) ?? string.Empty;
+        ViewModel!.Remarks = SubInfoManager.Instance.SuggestName(source) ?? string.Empty;
     }
 
     private void AnnounceIfAdded()

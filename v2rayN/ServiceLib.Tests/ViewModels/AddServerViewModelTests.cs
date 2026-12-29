@@ -13,6 +13,85 @@ public class AddServerViewModelTests
     }
 
     [Test]
+    public async Task ProviderSelectionUpdatesSharedTlsAndRealityFieldsWithoutTouchingOriginalProfile()
+    {
+        var original = new ProfileItem { IndexId = "existing", ConfigType = EConfigType.VLESS, Network = nameof(ETransport.xdrive) };
+        var vm = new AddServerViewModel(original);
+        var changed = new HashSet<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        vm.XdriveProvider = "Google Drive";
+        await vm.Address.Should().BeEqualTo("www.google.com");
+        await vm.Port.Should().BeEqualTo(443);
+        await vm.Sni.Should().BeEqualTo("www.google.com");
+        await vm.Alpn.Should().BeEqualTo("h2");
+        await vm.StreamSecurity.Should().BeEqualTo(Global.StreamSecurity);
+        vm.Sni = "edited.invalid";
+        vm.Fingerprint = "chrome";
+        vm.StreamSecurity = Global.StreamSecurityReality;
+        await vm.SelectedSource.Sni.Should().BeEqualTo("edited.invalid");
+        await vm.SelectedSource.Fingerprint.Should().BeEqualTo("chrome");
+        foreach (var field in new[] { "Address", "Port", "Sni", "Fingerprint", "Alpn", "StreamSecurity" })
+            await changed.Contains(field).Should().BeTrue();
+        await original.Address.Should().BeEqualTo(string.Empty);
+        await original.Port.Should().BeEqualTo(0);
+    }
+
+    [Test]
+    public async Task OpeningAnExistingXdriveServerDoesNotReapplyDefaults()
+    {
+        var original = new ProfileItem
+        {
+            IndexId = "existing", ConfigType = EConfigType.VLESS, Network = nameof(ETransport.xdrive),
+            StreamSecurity = Global.StreamSecurityReality, Alpn = "", Sni = ""
+        };
+        original.SetTransportExtra(new TransportExtraItem { XdriveService = "google-drive" });
+        var vm = new AddServerViewModel(original);
+        await vm.XdriveProvider.Should().BeEqualTo("Google Drive");
+        await vm.StreamSecurity.Should().BeEqualTo(Global.StreamSecurityReality);
+        await vm.Sni.Should().BeEqualTo("");
+        await vm.Alpn.Should().BeEqualTo("");
+        original.SetTransportExtra(new TransportExtraItem { XdriveService = "local" });
+        await new AddServerViewModel(original).XdriveService.Should().BeEqualTo("local");
+    }
+
+    [Test]
+    public async Task ChoosingAReplacementFileIsOnlyADraftAndFailedImportCanBeRetried()
+    {
+        var original = new ProfileItem
+        {
+            IndexId = "profile", ConfigType = EConfigType.Custom, Remarks = "old", Address = "old.json",
+            PreSocksPort = 10808, DisplayLog = true
+        };
+        var vm = new AddServer2ViewModel(original) { Remarks = "draft", DisplayLog = false, PreSocksPortText = "10810" };
+        vm.BrowseServer("sample/replacement.json");
+        await vm.Address.Should().BeEqualTo("replacement.json");
+        await vm.SelectedSource.Address.Should().BeEqualTo("old.json");
+        await vm.IsModified.Should().BeFalse();
+        await original.Remarks.Should().BeEqualTo("old");
+        await original.Address.Should().BeEqualTo("old.json");
+        var first = await vm.TrySaveAsync((item, _) =>
+        {
+            item.Address = "rewritten.json";
+            item.IndexId = "unexpected";
+            return Task.FromResult(-1);
+        });
+        await first.Should().BeFalse();
+        await vm.IsModified.Should().BeFalse();
+        var retry = await vm.TrySaveAsync(async (item, import) =>
+        {
+            await import.Should().BeTrue();
+            await item.IndexId.Should().BeEqualTo("profile");
+            await item.Address.Should().BeEqualTo("sample/replacement.json");
+            await item.Remarks.Should().BeEqualTo("draft");
+            await item.DisplayLog.Should().BeFalse();
+            await item.PreSocksPort.Should().BeEqualTo(10810);
+            return 0;
+        });
+        await retry.Should().BeTrue();
+        await vm.IsModified.Should().BeTrue();
+    }
+
+    [Test]
     public async Task XdriveServices_ShouldContainExpectedServices()
     {
         await Global.XdriveServices.Count.Should().BeEqualTo(3);

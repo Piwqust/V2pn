@@ -96,7 +96,7 @@
                                                 </StackPanel>
                                                 <StackPanel Spacing="4">
                                                     <TextBlock Classes="srowtitle" Text="{x:Static loc:L.TlDavPassword}" />
-                                                    <TextBox x:Name="txtWebDavPassword" />
+                                                    <TextBox x:Name="txtWebDavPassword" PasswordChar="●" AutomationProperties.Name="{x:Static loc:L.TlDavPassword}" />
                                                 </StackPanel>
                                                 <StackPanel Spacing="4">
                                                     <TextBlock Classes="srowtitle" Text="{x:Static loc:L.TlDavFolder}" />

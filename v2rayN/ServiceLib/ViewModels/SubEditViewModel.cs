@@ -1,4 +1,20 @@
+using System.Globalization;
+
 namespace ServiceLib.ViewModels;
+
+internal static class EditorNumbers
+{
+    // Both custom-server and subscription editors historically accept zero as "disabled".
+    internal static bool TryPort(string? text, out int? port)
+    {
+        port = null;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ||
+            value is < 0 or > 65535) return false;
+        port = value;
+        return true;
+    }
+}
 
 public partial class SubEditViewModel : MyReactiveObject, ICloseable
 {
@@ -8,6 +24,84 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
 
     [Reactive]
     public partial SubItem SelectedSource { get; set; }
+
+    // Keep the editable row current for the provider panel and the unsaved-changes prompt.
+    private void Edit<T>(T current, T next, Action<SubItem, T> assign,
+        [System.Runtime.CompilerServices.CallerMemberName] string property = "")
+    {
+        if (EqualityComparer<T>.Default.Equals(current, next)) return;
+        assign(SelectedSource, next);
+        this.RaisePropertyChanged(property);
+    }
+
+    public string Remarks
+    {
+        get => SelectedSource.Remarks;
+        set => Edit(Remarks, value, static (item, next) => item.Remarks = next);
+    }
+
+    public string Url
+    {
+        get => SelectedSource.Url;
+        set => Edit(Url, value, static (item, next) => item.Url = next);
+    }
+
+    public string MoreUrl
+    {
+        get => SelectedSource.MoreUrl;
+        set => Edit(MoreUrl, value, static (item, next) => item.MoreUrl = next);
+    }
+
+    public bool Enabled
+    {
+        get => SelectedSource.Enabled;
+        set => Edit(Enabled, value, static (item, next) => item.Enabled = next);
+    }
+
+    public string UserAgent
+    {
+        get => SelectedSource.UserAgent;
+        set => Edit(UserAgent, value, static (item, next) => item.UserAgent = next);
+    }
+
+    public string? RequestHeaders
+    {
+        get => SelectedSource.RequestHeaders;
+        set => Edit(RequestHeaders, value, static (item, next) => item.RequestHeaders = next);
+    }
+
+    public string? Filter
+    {
+        get => SelectedSource.Filter;
+        set => Edit(Filter, value, static (item, next) => item.Filter = next);
+    }
+
+    public string? ConvertTarget
+    {
+        get => SelectedSource.ConvertTarget;
+        set => Edit(ConvertTarget, value, static (item, next) => item.ConvertTarget = next);
+    }
+
+    public string? Memo
+    {
+        get => SelectedSource.Memo;
+        set => Edit(Memo, value, static (item, next) => item.Memo = next);
+    }
+
+    public string? PreResolver
+    {
+        get => SelectedSource.PreResolver;
+        set => Edit(PreResolver, value, static (item, next) => item.PreResolver = next);
+    }
+
+    [Reactive]
+    public partial string? SortText { get; set; }
+
+    [Reactive]
+    public partial string? PreSocksPortText { get; set; }
+
+    [Reactive]
+    public partial string? AutoUpdateIntervalText { get; set; }
 
     [Reactive]
     public partial string CustomCoreType { get; set; }
@@ -55,7 +149,10 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
             }
         });
 
-        SelectedSource = subItem.Id.IsNullOrEmpty() ? subItem : JsonUtils.DeepCopy(subItem);
+        SelectedSource = JsonUtils.DeepCopy(subItem);
+        SortText = SelectedSource.Sort.ToString(CultureInfo.InvariantCulture);
+        PreSocksPortText = SelectedSource.PreSocksPort?.ToString(CultureInfo.InvariantCulture);
+        AutoUpdateIntervalText = SelectedSource.AutoUpdateInterval.ToString(CultureInfo.InvariantCulture);
         CustomCoreType = SelectedSource.CustomCoreType?.ToString() ?? string.Empty;
         PrevProfile = SelectedSource.PrevProfile;
         NextProfile = SelectedSource.NextProfile;
@@ -95,6 +192,28 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
             return false;
         }
 
+        var ru = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru";
+        if (!EditorNumbers.TryPort(PreSocksPortText, out var port))
+        {
+            NoticeManager.Instance.Enqueue(ResUI.FillCorrectServerPort);
+            return false;
+        }
+        if (!int.TryParse(string.IsNullOrWhiteSpace(AutoUpdateIntervalText) ? "0" : AutoUpdateIntervalText,
+                NumberStyles.Integer, CultureInfo.InvariantCulture, out var interval) || interval < 0)
+        {
+            NoticeManager.Instance.Enqueue(ru ? "Интервал обновления укажите целым числом минут от 0."
+                : "Enter an update interval in whole minutes, zero or greater.");
+            return false;
+        }
+        if (!int.TryParse(string.IsNullOrWhiteSpace(SortText) ? "0" : SortText,
+                NumberStyles.Integer, CultureInfo.InvariantCulture, out var sort))
+        {
+            NoticeManager.Instance.Enqueue(ru ? "Укажите целое число для сортировки." : "Enter a whole number for sort order.");
+            return false;
+        }
+        SelectedSource.Sort = sort;
+        SelectedSource.AutoUpdateInterval = interval;
+        SelectedSource.PreSocksPort = port;
         SelectedSource.CustomCoreType = Enum.TryParse<ECoreType>(CustomCoreType, out var coreType) ? coreType : null;
         SelectedSource.PrevProfile = PrevProfile;
         SelectedSource.NextProfile = NextProfile;

@@ -33,7 +33,7 @@ public static class SysProxyHandler
             // V2pn: whether a proxy that is set is V2pn's reads the registry and connects to the local port (up to 0.2 s);
             // this method is called from the window's thread, so that is not done inside the switch below.
             var windowsProxyIsOurs = type == ESysProxyType.ForcedClear && Utils.IsWindows()
-                && await Task.Run(() => V2pnConnection.WindowsProxyIsOurs(port, AppManager.Instance.GetLocalPort(EInboundProtocol.pac)));
+                && await Task.Run(() => OperatingSystem.IsWindows() && V2pnConnection.WindowsProxyIsOurs(port, AppManager.Instance.GetLocalPort(EInboundProtocol.pac)));
             switch (type)
             {
                 case ESysProxyType.ForcedChange when Utils.IsWindows():

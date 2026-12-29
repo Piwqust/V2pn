@@ -58,7 +58,7 @@ public class V2pnActivityTests
         try
         {
             var batch=new CoreUpdateBatch();
-            batch.OnCoreDownload(ECoreType.Xray,true,file);
+            batch.OnCoreDownload(ECoreType.Xray,true,file,V2pnGeoMirror.Sha256(file));
             await batch.ValidateAsync((_,_)=>Task.FromResult(false));
             var changed=false;
             await batch.ApplyAsync(()=>Task.FromResult(changed=true),(_,_)=>Task.FromResult(changed=true),()=>changed=true);

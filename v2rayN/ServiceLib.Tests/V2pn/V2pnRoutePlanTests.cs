@@ -1,9 +1,16 @@
+using ServiceLib.Tests.CoreConfig;
 using YamlDotNet.RepresentationModel;
 
 namespace ServiceLib.Tests.V2pn;
 
 public class V2pnRoutePlanTests
 {
+    private sealed class RestoreConfig : IDisposable
+    {
+        private readonly Config _before = ConfigState.Instance.Current;
+        public void Dispose() => ConfigState.Instance.SetCurrent(_before);
+    }
+
     private static RoutingItem Preset(UIItem ui) => new()
     {
         Id = "v2pn-all",
@@ -29,6 +36,63 @@ public class V2pnRoutePlanTests
         await V2pnRoutePlan.Expire(reopened, 1810).Should().BeTrue();
         await V2pnRoutePlan.Expire(reopened, 1810).Should().BeFalse();
         await reopened.V2pnTemporaryRoutes!.Count.Should().BeEqualTo(0);
+    }
+
+    [Test]
+    public async Task ExpirationDoesNotReconnectForStartupDebrisOrIneffectiveRules()
+    {
+        var ui = new UIItem
+        {
+            V2pnTemporaryRoutes = [null!, new() { Target = null!, Until = 80 },
+                new() { Target = "broken.invalid", Until = long.MaxValue },
+                new() { Target = "old.invalid", Until = 90 },
+                new() { Target = "agent.exe", Program = true, Until = 110 },
+                new() { Target = "one.invalid", Until = 120 },
+                new() { Target = "two.invalid", Until = 140 }]
+        };
+        await V2pnRoutePlan.Active(ui, 110).Count().Should().BeEqualTo(2);
+        await V2pnRoutePlan.Expire(ui, 110, out var first).Should().BeTrue();
+        await V2pnRoutePlan.NeedsReload(first, 100, false, false).Should().BeFalse();
+        await V2pnRoutePlan.NeedsReload(first, 100, true, true).Should().BeTrue();
+        await V2pnRoutePlan.Expire(ui, 120, out var second).Should().BeTrue();
+        await V2pnRoutePlan.NeedsReload(second, 100, true, true).Should().BeFalse();
+        await V2pnRoutePlan.NeedsReload(second, 100, false, false).Should().BeTrue();
+        await ui.V2pnTemporaryRoutes!.Single().Target.Should().BeEqualTo("two.invalid");
+        await V2pnRoutePlan.Expire(ui, 120).Should().BeFalse();
+    }
+
+    [Test]
+    [NotInParallel]
+    public async Task GeneratedXrayProviderRulesOverrideSitesButKeepTimedTunProgramsUntilExpiry()
+    {
+        using var restore = new RestoreConfig();
+        var config = CoreConfigTestFactory.CreateConfig(ECoreType.Xray);
+        CoreConfigTestFactory.BindAppManagerConfig(config);
+        var node = CoreConfigTestFactory.CreateVmessNode(ECoreType.Xray);
+        var ui = config.UiItem;
+        V2pnRoutePlan.Set(ui, "ignored.invalid", false, true, 10, 1);
+        V2pnRoutePlan.Set(ui, "TimedApp.exe", true, true, 10, 1);
+        var provider = V2pnProviderRouting.Parse(
+            """{"rules":[{"domain":["domain:provider.invalid"],"outboundTag":"proxy"}]}""", (_, _) => true);
+        string Generate(bool tun, long now)
+        {
+            var context = CoreConfigTestFactory.CreateContext(config, node, ECoreType.Xray) with
+            {
+                RoutingItem = V2pnRoutePlan.Effective(Preset(ui), ui, now),
+                IsTunEnabled = tun,
+                V2pnProviderRouting = provider
+            };
+            var text = new CoreConfigV2rayService(context).GenerateClientConfigContent().Data!.ToString()!;
+            return JsonNode.Parse(text)!["routing"]!["rules"]!.ToJsonString();
+        }
+        var active = Generate(true, 69);
+        await active.Should().Contain("provider.invalid");
+        await active.Should().Contain("TimedApp.exe");
+        await active.Should().NotContain("ignored.invalid");
+        await Generate(false, 69).Should().NotContain("TimedApp.exe");
+        await Generate(true, 70).Should().NotContain("TimedApp.exe");
+        var preview = V2pnRoutePlan.Explain(ui, "custom", true, true, "ignored.invalid", null, [], 69);
+        await preview.Source.Should().BeEqualTo(EV2pnRouteSource.Provider);
     }
 
     [Test]
@@ -133,6 +197,41 @@ public class V2pnRoutePlanTests
     }
 
     [Test]
+    [NotInParallel]
+    public async Task BothGeneratedCoresKeepOrdinaryLanAndIsolateThePasswordProtectedPortWhenTrusted()
+    {
+        using var restore = new RestoreConfig();
+        foreach (var core in new[] { ECoreType.Xray, ECoreType.sing_box })
+        {
+            var config = CoreConfigTestFactory.CreateConfig(core);
+            CoreConfigTestFactory.BindAppManagerConfig(config);
+            var inbound = config.Inbound.Single();
+            inbound.AllowLANConn = true;
+            inbound.NewPort4LAN = true;
+            inbound.User = "test-lan";
+            inbound.Pass = "fake-password";
+            var node = CoreConfigTestFactory.CreateVmessNode(core);
+            foreach (var trust in new string?[] { null, "test-network" })
+            {
+                config.UiItem.V2pnTrustedLan = trust;
+                var context = CoreConfigTestFactory.CreateContext(config, node, core);
+                var text = (core == ECoreType.Xray
+                    ? new CoreConfigV2rayService(context).GenerateClientConfigContent()
+                    : new CoreConfigSingboxService(context).GenerateClientConfigContent()).Data!.ToString()!;
+                var listeners = JsonNode.Parse(text)!["inbounds"]!.AsArray();
+                var portKey = core == ECoreType.Xray ? "port" : "listen_port";
+                var local = listeners.Single(i => i![portKey]?.ToString() == "10808")!;
+                var shared = listeners.Single(i => i![portKey]?.ToString() == "10810")!;
+                await local["listen"]!.ToString().Should().BeEqualTo("127.0.0.1");
+                await local.ToJsonString().Should().NotContain("fake-password");
+                await shared["listen"]!.ToString().Should().BeEqualTo(trust == null ? "0.0.0.0" : "127.0.0.1");
+                await shared.ToJsonString().Should().Contain("fake-password");
+                await V2pnLan.LoopbackOnly(text, core).Should().BeEqualTo(trust != null);
+            }
+        }
+    }
+
+    [Test]
     public async Task TrustedNetworkRefusesWildcardMissingMalformedOrOverriddenListeners()
     {
         await V2pnLan.LoopbackOnly("""{"inbounds":[{"protocol":"mixed","listen":"127.0.0.1"},{"protocol":"tun"}]}""", ECoreType.Xray).Should().BeTrue();
@@ -150,6 +249,34 @@ public class V2pnRoutePlanTests
         await V2pnLan.LoopbackOnly(YamlUtils.ToYaml(yaml), ECoreType.mihomo).Should().BeTrue();
         ((YamlMappingNode)yaml["listeners"][0]).Children["listen"] = new YamlScalarNode("*");
         await V2pnLan.LoopbackOnly(YamlUtils.ToYaml(yaml), ECoreType.mihomo).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task TrustedNetworkExpiryCancelsExistingStreamsAndDiscardsOldClientCounters()
+    {
+        const string address = "192.168.10.44";
+        using var old = new V2pnLanRelay.Session(TimeSpan.FromMinutes(1));
+        using var stream = CancellationTokenSource.CreateLinkedTokenSource(old.Token);
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var watch = stream.Token.Register(() => closed.TrySetResult());
+        var previous = old.Enter(address)!;
+        previous.Sent = 1024;
+        old.Enter(address);
+        await old.Clients().Single().Connections.Should().BeEqualTo(2);
+        old.Renew(TimeSpan.Zero);
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await old.Clients().Count.Should().BeEqualTo(0);
+        await old.Renew(TimeSpan.FromMinutes(1)).Should().BeFalse();
+        await (old.Enter(address) == null).Should().BeTrue();
+
+        using var current = new V2pnLanRelay.Session(TimeSpan.FromMinutes(1));
+        current.Enter(address);
+        Interlocked.Decrement(ref previous.Connections);
+        await current.Clients().Single().Sent.Should().BeEqualTo(0L);
+        await current.Clients().Single().Connections.Should().BeEqualTo(1);
+        current.Dispose();
+        await current.Token.IsCancellationRequested.Should().BeTrue();
+        await current.Clients().Count.Should().BeEqualTo(0);
     }
 
     [Test]

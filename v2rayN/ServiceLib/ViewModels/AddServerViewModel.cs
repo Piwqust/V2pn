@@ -7,6 +7,112 @@ public partial class AddServerViewModel : MyReactiveObject, ICloseable
     [Reactive]
     public partial ProfileItem SelectedSource { get; set; }
 
+    // The database row does not notify. Keep the editor's fields on the view model so that
+    // TLS and Reality share their live values and provider presets also refresh the controls.
+    private void Edit<T>(T current, T next, Action<ProfileItem, T> assign,
+        [System.Runtime.CompilerServices.CallerMemberName] string property = "")
+    {
+        if (EqualityComparer<T>.Default.Equals(current, next)) return;
+        assign(SelectedSource, next);
+        this.RaisePropertyChanged(property);
+    }
+
+    public string Remarks
+    {
+        get => SelectedSource.Remarks;
+        set => Edit(Remarks, value, static (item, next) => item.Remarks = next);
+    }
+
+    public string Address
+    {
+        get => SelectedSource.Address;
+        set => Edit(Address, value, static (item, next) => item.Address = next);
+    }
+
+    public int Port
+    {
+        get => SelectedSource.Port;
+        set => Edit(Port, value, static (item, next) => item.Port = next);
+    }
+
+    public string Password
+    {
+        get => SelectedSource.Password;
+        set => Edit(Password, value, static (item, next) => item.Password = next);
+    }
+
+    public string Username
+    {
+        get => SelectedSource.Username;
+        set => Edit(Username, value, static (item, next) => item.Username = next);
+    }
+
+    public string StreamSecurity
+    {
+        get => SelectedSource.StreamSecurity;
+        set => Edit(StreamSecurity, value, static (item, next) => item.StreamSecurity = next);
+    }
+
+    public string Sni
+    {
+        get => SelectedSource.Sni;
+        set => Edit(Sni, value, static (item, next) => item.Sni = next);
+    }
+
+    public string Fingerprint
+    {
+        get => SelectedSource.Fingerprint;
+        set => Edit(Fingerprint, value, static (item, next) => item.Fingerprint = next);
+    }
+
+    public string Alpn
+    {
+        get => SelectedSource.Alpn;
+        set => Edit(Alpn, value, static (item, next) => item.Alpn = next);
+    }
+
+    public string EchConfigList
+    {
+        get => SelectedSource.EchConfigList;
+        set => Edit(EchConfigList, value, static (item, next) => item.EchConfigList = next);
+    }
+
+    public string VerifyPeerCertByName
+    {
+        get => SelectedSource.VerifyPeerCertByName;
+        set => Edit(VerifyPeerCertByName, value, static (item, next) => item.VerifyPeerCertByName = next);
+    }
+
+    public string PublicKey
+    {
+        get => SelectedSource.PublicKey;
+        set => Edit(PublicKey, value, static (item, next) => item.PublicKey = next);
+    }
+
+    public string ShortId
+    {
+        get => SelectedSource.ShortId;
+        set => Edit(ShortId, value, static (item, next) => item.ShortId = next);
+    }
+
+    public string SpiderX
+    {
+        get => SelectedSource.SpiderX;
+        set => Edit(SpiderX, value, static (item, next) => item.SpiderX = next);
+    }
+
+    public string Mldsa65Verify
+    {
+        get => SelectedSource.Mldsa65Verify;
+        set => Edit(Mldsa65Verify, value, static (item, next) => item.Mldsa65Verify = next);
+    }
+
+    public string Finalmask
+    {
+        get => SelectedSource.Finalmask;
+        set => Edit(Finalmask, value, static (item, next) => item.Finalmask = next);
+    }
+
     [Reactive]
     public partial string? CoreType { get; set; }
 
@@ -357,13 +463,6 @@ public partial class AddServerViewModel : MyReactiveObject, ICloseable
         this.WhenAnyValue(x => x.Cert)
             .Subscribe(_ => UpdateCertSha());
 
-        this.WhenAnyValue(x => x.XdriveProvider)
-            .Where(p => p.IsNotEmpty())
-            .Subscribe(provider =>
-            {
-                ApplyXdriveProviderPreset(provider);
-            });
-
         if (profileItem.IndexId.IsNullOrEmpty())
         {
             profileItem.Network = Global.DefaultNetwork;
@@ -466,6 +565,14 @@ public partial class AddServerViewModel : MyReactiveObject, ICloseable
         {
             XdriveProvider = "Cloudflare R2";
         }
+
+        // Inferring a label from existing settings must not apply a fresh preset on open.
+        if (transport.XdriveService.IsNullOrEmpty() && transport.XdriveS3Endpoint.IsNullOrEmpty())
+            ApplyXdriveProviderPreset(XdriveProvider);
+        this.WhenAnyValue(x => x.XdriveProvider)
+            .Skip(1)
+            .Where(p => p.IsNotEmpty())
+            .Subscribe(ApplyXdriveProviderPreset);
     }
 
     private async Task SaveServerAsync()
@@ -632,25 +739,25 @@ public partial class AddServerViewModel : MyReactiveObject, ICloseable
 
             case "Google Drive":
                 XdriveService = "google-drive";
-                SelectedSource.StreamSecurity = Global.StreamSecurity;
-                if (SelectedSource.Sni.IsNullOrEmpty())
+                StreamSecurity = Global.StreamSecurity;
+                if (Sni.IsNullOrEmpty())
                 {
-                    SelectedSource.Sni = "www.google.com";
+                    Sni = "www.google.com";
                 }
 
-                if (SelectedSource.Alpn.IsNullOrEmpty())
+                if (Alpn.IsNullOrEmpty())
                 {
-                    SelectedSource.Alpn = "h2";
+                    Alpn = "h2";
                 }
 
-                if (SelectedSource.Address.IsNullOrEmpty())
+                if (Address.IsNullOrEmpty())
                 {
-                    SelectedSource.Address = "www.google.com";
+                    Address = "www.google.com";
                 }
 
-                if (SelectedSource.Port <= 0)
+                if (Port <= 0)
                 {
-                    SelectedSource.Port = 443;
+                    Port = 443;
                 }
 
                 break;

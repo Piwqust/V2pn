@@ -56,6 +56,8 @@ public sealed class SQLiteHelper
     }
 
     /// <summary>V2pn: several writes as one transaction, so the disk is synced once instead of once per row.</summary>
+    internal Task BackupToAsync(string path) => _dbAsync.BackupAsync(path, "main");
+
     public async Task RunInTransactionAsync(Action<SQLiteConnection> action)
     {
         await _dbAsync.RunInTransactionAsync(action).ConfigureAwait(false);

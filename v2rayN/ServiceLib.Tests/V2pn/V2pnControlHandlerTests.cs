@@ -110,7 +110,13 @@ public class V2pnControlHandlerTests
             return Change(State with { Route = V2pnControlData.RouteId(preset) }, "Route.", V2pnControlData.RouteName(V2pnControlData.RouteId(preset)));
         }
 
-        public Task<V2pnControlState> CaptureAsync() => Task.FromResult(State);
+        public Task? CaptureBarrier { get; set; }
+
+        public async Task<V2pnControlState> CaptureAsync()
+        {
+            if (CaptureBarrier is { } barrier) await barrier;
+            return State;
+        }
 
         public Task RestoreAsync(V2pnControlState state)
         {

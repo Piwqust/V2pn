@@ -102,6 +102,13 @@ public sealed class V2pnControlApp(Config config, StatusBarViewModel status, V2p
         return Task.FromResult(true);
     });
 
+    internal static string ProtectedMessage(V2pnControlText t) => t.T(V2pnWorkGuard.WarningEn, V2pnWorkGuard.WarningRu);
+
+    // The UI can enable protection while a request waits for the dispatcher, database or latency checks.
+    // Do not put this in the connection service. Recovery and rollback must remain available.
+    private static V2pnControlResult Protected(V2pnControlText t) =>
+        V2pnControlResult.Fail(V2pnControlProtocol.ErrForbidden, ProtectedMessage(t));
+
     public Task<V2pnControlResult> ConnectAsync(V2pnControlText t) => ui.InvokeAsync(async () =>
     {
         if (connection.IsConnected)
@@ -112,6 +119,7 @@ public sealed class V2pnControlApp(Config config, StatusBarViewModel status, V2p
         {
             return V2pnControlResult.Fail(V2pnControlProtocol.ErrNoServer, V2pnControlMessages.NoServer(t));
         }
+        if (V2pnWorkGuard.Active) return Protected(t);
         if (config.UiItem.V2pnPreferTun && !status.AllowEnableTun())
         {
             ui.AskForTunRights(connect: true);
@@ -132,6 +140,7 @@ public sealed class V2pnControlApp(Config config, StatusBarViewModel status, V2p
         {
             return Task.FromResult(refusal);
         }
+        if (V2pnWorkGuard.Active) return Task.FromResult(Protected(t));
         connection.Disconnect();
         return Task.FromResult(V2pnControlResult.Done(V2pnControlMessages.Disconnected(t)));
     });
@@ -175,6 +184,7 @@ public sealed class V2pnControlApp(Config config, StatusBarViewModel status, V2p
         {
             return V2pnControlResult.Already(V2pnControlMessages.AlreadyInUse(name, t));
         }
+        if (V2pnWorkGuard.Active) return Protected(t);
         await ui.SelectServerAsync(id);
         if (config.IndexId != id)
         {
@@ -191,6 +201,7 @@ public sealed class V2pnControlApp(Config config, StatusBarViewModel status, V2p
         {
             return V2pnControlResult.Already(V2pnControlMessages.ModeAlready(tun, t));
         }
+        if (V2pnWorkGuard.Active) return Protected(t);
         if (tun && connected && !status.AllowEnableTun())
         {
             ui.AskForTunRights(connect: false);
@@ -211,6 +222,7 @@ public sealed class V2pnControlApp(Config config, StatusBarViewModel status, V2p
         {
             return V2pnControlResult.Already(V2pnControlMessages.RouteAlready(name, t));
         }
+        if (V2pnWorkGuard.Active) return Protected(t);
         if (!await ui.SelectPresetAsync(preset) || status.SelectedRouting?.Id != id)
         {
             return V2pnControlResult.Fail(V2pnControlProtocol.ErrFailed, V2pnControlMessages.RouteFailed(t));

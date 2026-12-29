@@ -14,6 +14,57 @@ public partial class RoutingRuleSettingViewModel : MyReactiveObject, ICloseable
     [Reactive]
     public partial RoutingItem SelectedRouting { get; set; }
 
+    // RoutingItem is a database row. The editor owns change notifications for the draft.
+    private void Edit<T>(T current, T next, Action<RoutingItem, T> assign,
+        [System.Runtime.CompilerServices.CallerMemberName] string property = "")
+    {
+        if (EqualityComparer<T>.Default.Equals(current, next)) return;
+        assign(SelectedRouting, next);
+        this.RaisePropertyChanged(property);
+    }
+
+    public string EditorRemarks
+    {
+        get => SelectedRouting.Remarks;
+        set => Edit(SelectedRouting.Remarks, value, static (item, v) => item.Remarks = v);
+    }
+
+    public string EditorDomainStrategy
+    {
+        get => SelectedRouting.DomainStrategy;
+        set => Edit(SelectedRouting.DomainStrategy, value, static (item, v) => item.DomainStrategy = v);
+    }
+
+    public string EditorDomainStrategy4Singbox
+    {
+        get => SelectedRouting.DomainStrategy4Singbox;
+        set => Edit(SelectedRouting.DomainStrategy4Singbox, value, static (item, v) => item.DomainStrategy4Singbox = v);
+    }
+
+    public string EditorUrl
+    {
+        get => SelectedRouting.Url;
+        set => Edit(SelectedRouting.Url, value, static (item, v) => item.Url = v);
+    }
+
+    public string EditorCustomIcon
+    {
+        get => SelectedRouting.CustomIcon;
+        set => Edit(SelectedRouting.CustomIcon, value, static (item, v) => item.CustomIcon = v);
+    }
+
+    public string EditorCustomRulesetPath4Singbox
+    {
+        get => SelectedRouting.CustomRulesetPath4Singbox;
+        set => Edit(SelectedRouting.CustomRulesetPath4Singbox, value, static (item, v) => item.CustomRulesetPath4Singbox = v);
+    }
+
+    public int EditorSort
+    {
+        get => SelectedRouting.Sort;
+        set => Edit(SelectedRouting.Sort, value, static (item, v) => item.Sort = v);
+    }
+
     public BulkObservableCollection<RulesItemModel> RulesItems { get; } = [];
 
     [Reactive]

@@ -350,7 +350,13 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         // Again once the list has realised its items: preparing them resets their visibility.
         SettingsKit.ApplyAdvanced(this, _advanced);
         btnCancel.Focus();
-        if (ViewModel?.StartPage is > 0 and var page)
+        if (ViewModel?.SearchText is { Length: > 0 } query)
+        {
+            txtSearch.Text = query;
+            txtSearch.Focus();
+            txtSearch.SelectAll();
+        }
+        else if (ViewModel?.StartPage is > 0 and var page)
         {
             lstNav.SelectedIndex = page;
             if (page == 1)

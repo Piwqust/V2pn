@@ -2530,13 +2530,14 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             case EGlobalHotkey.SystemProxySet:
             case EGlobalHotkey.SystemProxyUnchanged:
             case EGlobalHotkey.SystemProxyPac:
-                Dispatcher.UIThread.Post(() =>
+                Dispatcher.UIThread.Post(async () =>
                 {
                     if (CurrentState() == ProtectionState.Unprotected)
                     {
                         ToggleConnection(true);
                     }
-                    else if (ViewModel?.StatusBarViewModel.EnableTun != true)
+                    else if (ViewModel?.StatusBarViewModel.EnableTun != true && await ConfirmWorkChangeAsync()
+                        && CurrentState() != ProtectionState.Unprotected && ViewModel?.StatusBarViewModel.EnableTun != true)
                     {
                         // In proxy mode the key still picks how the system proxy is set.
                         AppEvents.SysProxyChangeRequested.Publish((ESysProxyType)((int)e - 1));
@@ -2635,7 +2636,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         else if (e.Key == Key.F5)
         {
             e.Handled = true;
-            ViewModel?.Reload();
+            if (ViewModel is { BlReloadEnabled: true } vm) vm.ReloadCmd.Execute().Subscribe();
         }
     }
 

@@ -45,7 +45,19 @@ public partial class MainWindow
                         : Txt("Откат не выполнен. Сохранены текущие настройки.","Restore failed. Current settings were kept.")));
         btnActivity.Click += async (_,_) => await OpenActivityAsync(V2pnWorkGuard.Active ? 3 : 1);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
-        timer.Tick += (_,_) => RefreshActivity();
+        timer.Tick += (_,_) =>
+        {
+            // Equal results from quiet checks can suppress a property-change notification.
+            if (_trayState is { } tray && (tray.Display.Check.IsAvailable || tray.Display.Check.IsFailure)
+                && tray.Display.CheckedAt != ViewModel?.StatusBarViewModel.AvailabilityCheckedAt)
+            {
+                RefreshStatePill();
+            }
+            else
+            {
+                RefreshActivity();
+            }
+        };
         Closed += (_,_) => { timer.Stop(); V2pnHistory.Flush(); };
         timer.Start();
         RefreshActivity();
@@ -56,21 +68,38 @@ public partial class MainWindow
         if (_wasProtected && !V2pnWorkGuard.Active && V2pnWorkGuard.Pending)
             ShowToast(ToastKind.Info,Txt("Срок защиты истёк. Изменения ждут переподключения.","Protection ended. Changes wait for the next connection."));
         _wasProtected = V2pnWorkGuard.Active;
-        var check = ViewModel?.StatusBarViewModel?.CurrentAvailability;
         var text = new List<string>();
-        if (_wasProtected) text.Add("◆ " + UntilText());
-        if (V2pnConnectionService.Instance.IsConnected)
+        var details = new List<string> { L.ConnectionLogTip };
+        if (_trayState is { } tray && tray.Display.Mode != EV2pnDisplayMode.Off)
         {
-            if (V2pnHistory.ConnectedSince is { } since)
+            if (CheckLine(tray.Display) is { Length: > 0 } check)
             {
-                var t = DateTimeOffset.Now - since;
-                text.Add($"{(int)t.TotalHours:D2}:{t.Minutes:D2}");
+                text.Add(check);
+                details.Add(check);
             }
-            if (check?.IsAvailable == true) text.Add(check.Time + Txt(" мс"," ms"));
-            if (txtRoute.Text is { Length: >0 } route) text.Add(Shorten(route, 26));
+            details.Add(string.Format(L.ObModeSummary, ModeName(tray.Display.Mode)));
+            if (SelectedRouteName() is { } route)
+            {
+                details.Add(string.Format(L.ObRouteSummary, route));
+            }
+            if (tray.Display.Check.IsAvailable && V2pnHistory.ConnectedSince is { } since)
+            {
+                var elapsed = DateTimeOffset.Now - since;
+                if (elapsed >= TimeSpan.Zero)
+                {
+                    details.Add(L.ConnectedFor((int)elapsed.TotalHours, elapsed.Minutes));
+                }
+            }
         }
-        btnActivity.Content = text.Count == 0 ? Txt("История соединения","Connection history") : string.Join("  ·  ",text);
-        ToolTip.SetTip(btnActivity,Txt("История и качество соединения   Ctrl+K","History and quality   Ctrl+K"));
+        if (_wasProtected)
+        {
+            text.Add("◆ " + UntilText());
+            details.Add(Txt("Не прерывать работу", "Work protection") + " · " + UntilText());
+        }
+        txtActivity.Text = text.Count == 0 ? L.ConnectionLog : string.Join("  ·  ", text);
+        var hint = string.Join("\n", details);
+        ToolTip.SetTip(btnActivity, hint);
+        Avalonia.Automation.AutomationProperties.SetName(btnActivity, hint);
         NotifyTray();
     }
 
@@ -115,8 +144,7 @@ public partial class MainWindow
             }
             _scroll = new ScrollViewer { MaxHeight = 440, Content = _page };
             _error.IsVisible = false;
-            Content = new StackPanel { Margin = new Thickness(24,16,24,24), Spacing = 15,
-                Children = { nav, new Border { Classes = { "hairline" } }, _scroll, _error } };
+            Content = PopupWindow.WithTabs(nav, _scroll, _error, new Thickness(24,16,24,16));
             _timer.Tick += (_,_) => RefreshProcesses();
             DetachedFromVisualTree += (_,_) => _timer.Stop();
             Select(tab);
@@ -202,6 +230,8 @@ public partial class MainWindow
                 foreach (var (name,action) in actions.Where(a => a.Name.Contains(search.Text?.Trim() ?? "",StringComparison.CurrentCultureIgnoreCase)).Take(50))
                 {
                     var item = Act(Shorten(name,80),action);
+                    ToolTip.SetTip(item, name);
+                    Avalonia.Automation.AutomationProperties.SetName(item, name);
                     item.Classes.Add("ghost");
                     item.HorizontalAlignment = HorizontalAlignment.Stretch;
                     item.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -212,6 +242,7 @@ public partial class MainWindow
                 {
                     var find = Act(Txt("Искать в настройках   ·   ","Search settings   ·   ") + Shorten(query, 45),
                         () => Leave(() => _host.ViewModel?.SearchSettingsAsync(query) ?? Task.CompletedTask));
+                    ToolTip.SetTip(find, query);
                     find.HorizontalAlignment = HorizontalAlignment.Stretch;
                     find.HorizontalContentAlignment = HorizontalAlignment.Left;
                     var firstServer = actions.Take(commands).Count(a =>

@@ -123,6 +123,20 @@ public partial class MessageBoxDialog : Window
             };
         }
 
+        foreach (var answer in new[] { btnYes, btnNo })
+        {
+            if (answer.Content is string label)
+            {
+                answer.Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, MaxWidth = 270 };
+                Avalonia.Automation.AutomationProperties.SetName(answer, label);
+            }
+        }
+        Opened += (_, _) =>
+        {
+            if ((Screens.ScreenFromWindow(Owner as Window ?? this) ?? Screens.Primary) is not { } screen) return;
+            var (scale, area) = OffscreenMode.WorkArea(screen);
+            MaxHeight = Math.Max(1, Math.Floor(area.Height / scale) - 32);
+        };
         btnYes.Click += BtnYes_Click;
         btnNo.Click += BtnNo_Click;
         // The header's close answers as Esc does: No to a plain question, neither to a choice.

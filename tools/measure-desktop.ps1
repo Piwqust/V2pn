@@ -6,7 +6,11 @@ param(
     [ValidateRange(1,86400)][int]$Seconds = 600,
     [ValidateRange(23000,48000)][int]$Port = 29420,
     [ValidateSet('ru','en')][string]$Language = 'ru',
-    [ValidateRange(0,60000)][int]$IntervalMs = 2500
+    [ValidateRange(0,60000)][int]$IntervalMs = 2500,
+    [ValidateSet('Light','Dark')][string]$Theme = 'Dark',
+    [ValidateSet(100,125,150,200)][int]$Scale = 100,
+    [switch]$Capture,
+    [int[]]$Panels = @(21,22,23,24,25,26,27,28,29,30,31,32,38,39,40,41,42,1,0,3,4,5,10,13,2,20,12,11,14,33,35,36,37,34)
 )
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'Windows only' }
@@ -56,7 +60,33 @@ function Invoke-PanelCommand([string]$Action, [string]$Pattern) {
     return ($clock.ElapsedMilliseconds - $then)
 }
 $settings = @{ V2PN_BACKGROUND='1'; V2PN_KEEP_SYSTEM_PROXY='1'; V2PN_DEBUG='1'
-    V2PN_PERF=$events; V2PN_PERF_TRACE='1'; V2PN_SHOTS=$events }
+    V2PN_NO_IMPORT_SCAN='1'; V2PN_PERF=$events; V2PN_PERF_TRACE='1'; V2PN_SHOTS=$events }
+if ($Capture) { $settings.V2PN_TEST_SCALE = "$Scale" }
+function Save-WindowPreview([string]$Name, [string]$Type) {
+    $request = Join-Path $events 'shoot'
+    Get-ChildItem -LiteralPath $events -Filter 'window-*.png' | Remove-Item
+    [IO.File]::WriteAllText($request, '')
+    $end = $clock.ElapsedMilliseconds + 12000
+    while ([IO.File]::Exists($request)) {
+        if ($app.HasExited -or $clock.ElapsedMilliseconds -gt $end) { throw "Shot failed for $Name" }
+        Start-Sleep -Milliseconds 40
+    }
+    $file = @(Get-ChildItem -LiteralPath $events -Filter "window-*-$Type.png" | Where-Object {
+        $Type -eq 'MainWindow' -or $_.Name -notlike '*-MainWindow.png'
+    })
+    if ($file.Count -ne 1) { throw "Expected one window for $Name, got $($file.Count)" }
+    $file = $file[0]
+    $kind = $file.BaseName.Split('-')[-1]
+    $target = Join-Path $Output "$Name-$kind.png"
+    Copy-Item -LiteralPath $file.FullName -Destination $target
+    $bytes = [IO.File]::ReadAllBytes($target)
+    $width = [Net.IPAddress]::NetworkToHostOrder([BitConverter]::ToInt32($bytes,16))
+    $height = [Net.IPAddress]::NetworkToHostOrder([BitConverter]::ToInt32($bytes,20))
+    [pscustomobject]@{language=$Language; theme=$Theme; scale=$Scale; panel=$Name; window=$kind
+        widthDip=$width; heightDip=$height; fits=($width*$Scale -le 192000 -and $height*$Scale -le 104000); startupMs=$startup
+    } | Export-Csv -LiteralPath "$Output/windows.csv" -Append
+    Write-Host "$Name $kind $width x $height"
+}
 $previous = @{}
 $app = $null
 try {
@@ -69,6 +99,8 @@ try {
     $cfg = Join-Path $stage 'guiConfigs/guiNConfig.json'
     $config = Get-Content -Raw -LiteralPath $cfg | ConvertFrom-Json -AsHashtable
     $config.UiItem.CurrentLanguage = $Language
+    $config.UiItem.CurrentTheme = $Theme
+    if ($Capture) { $config.UiItem.V2pnOnboarded = $true }
     $config.UiItem.V2pnAutoUpdate = $false
     $config.UiItem.V2pnControl = 0
     if ($config.Inbound[0].LocalPort -ne $Port -or $config.Inbound[0].AllowLANConn -or
@@ -81,6 +113,24 @@ try {
     Wait-Render 'painted DebugWindow' 0 50000
     $null = Invoke-PanelCommand 'back' 'closed DebugWindow'
     Write-Host "READY $($app.Id) first paint $startup ms"
+    if ($Capture) {
+        Start-Sleep -Milliseconds 450
+        Save-WindowPreview 'main' 'MainWindow'
+        foreach ($panel in $Panels) {
+            $inline = $panel -in 34,35,36,37
+            $pattern = if ($panel -eq 33 -or $inline) { "panel-$panel action" } else { 'painted (?!MainWindow)\w+(Window|Dialog)' }
+            $null = Invoke-PanelCommand "panel-$panel" $pattern
+            Start-Sleep -Milliseconds 380
+            Save-WindowPreview "$panel" $(if ($inline) { 'MainWindow' } else { '*' })
+            if ($panel -eq 33) { $null = Invoke-PanelCommand 'panel-33' 'panel-33 action' }
+            elseif (!$inline) { $null = Invoke-PanelCommand 'back' 'closed \w+(Window|Dialog)' }
+            Start-Sleep -Milliseconds 100
+        }
+        if (Import-Csv -LiteralPath "$Output/windows.csv" | Where-Object fits -eq 'False') {
+            throw 'One or more windows exceed the simulated working area.'
+        }
+        return
+    }
     $panes = @(1,0,3,4,5,10,13,2,20,12,11,14)
     $start = $clock.Elapsed.TotalSeconds
     $i=0

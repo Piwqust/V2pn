@@ -29,7 +29,7 @@
         </Style>
         <Style Selector="Border.dialogfooter.ask Button">
             <Setter Property="MinWidth" Value="96" />
-            <Setter Property="Height" Value="34" />
+            <Setter Property="MinHeight" Value="34" />
             <Setter Property="Padding" Value="16,0" />
             <Setter Property="CornerRadius" Value="10" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -63,7 +63,7 @@
 
     <DockPanel x:Name="root">
         <Border Classes="dialogfooter ask" DockPanel.Dock="Bottom">
-            <StackPanel Classes="footer">
+            <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8">
                 <Button
                     x:Name="btnYes"
                     Content="{x:Static loc:L.Ok}"
@@ -72,7 +72,7 @@
                     x:Name="btnNo"
                     Content="{x:Static loc:L.Cancel}"
                     IsCancel="True" />
-            </StackPanel>
+            </WrapPanel>
         </Border>
 
         <!--  A message without a question can be entirely in the header. Scroll that too, keeping the answers fixed.  -->

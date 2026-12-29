@@ -257,19 +257,22 @@ public partial class MainWindow
     private void FillMacStatusMenu()
     {
         if (_macStatusMenu == null || TrayViewNow() is not { } v
-            || !MacStampChanged(ref _macStatusStamp, $"{v.Kind}|{v.Delay}|{v.Method}|{v.HasServers}|{v.Title}|{v.Subtitle}"))
+            || !MacStampChanged(ref _macStatusStamp, $"{v.Kind}|{v.Detail}|{v.Method}|{v.HasServers}|{v.Title}|{v.Subtitle}"))
         {
             return;
         }
         var status = ViewModel?.StatusBarViewModel;
-        var state = v.Connected && v.Delay > 0 ? $"{v.StateLabel} · {v.Title} · {L.Ms(v.Delay)}"
-            : v.HasServers ? $"{v.StateLabel} · {v.Title}" : v.StateLabel;
+        var state = v.HasServers ? $"{v.StateLabel} · {v.Title}" : v.StateLabel;
         var items = new List<NativeMenuItemBase>
         {
             MacMenus.Label(Shorten(state, 60), MacMenuIcons.Dot(v.Kind)),
             MacMenus.Item(MacConnectText(), ToggleConnectionFromTray, icon: MacMenuIcons.Glyph("SemiIconPower")),
             MacMenus.Separator(),
         };
+        if (v.Detail.Length > 0)
+        {
+            items.Insert(1, MacMenus.Label(Shorten(v.Detail, 72)));
+        }
         if (!v.HasServers)
         {
             items.Add(MacMenus.Item(L.MacAddFromClipboard, () => MacInWindow(AddServerViaClipboardAsync), icon: MacMenuIcons.Glyph("SemiIconCopyAdd")));

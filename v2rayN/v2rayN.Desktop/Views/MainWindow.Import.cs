@@ -51,6 +51,9 @@ public partial class MainWindow
     /// <summary>The search runs once per start, in the background; the card and the menu share it.</summary>
     private Task<List<ImportSource>> SearchImportSourcesAsync(bool again = false)
     {
+        // Layout and performance runs must not enumerate the owner's installed profiles.
+        if (OffscreenMode.IsOn && Environment.GetEnvironmentVariable("V2PN_NO_IMPORT_SCAN") == "1")
+            return Task.FromResult(new List<ImportSource>());
         if (again || _importSearch == null || _importSearch.IsFaulted)
         {
             _importSearch = Task.Run(FindImportSources);

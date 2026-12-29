@@ -123,6 +123,7 @@ public partial class SubSettingWindow : WindowBase<SubSettingViewModel>
 
         var isNew = _shownId == null;
         txtTitle.Text = isNew ? L.NewSubscription : (SubNameOf(source));
+        ToolTip.SetTip(txtTitle, txtTitle.Text);
         btnSave.Content = isNew ? L.AddServer : L.Save;
         btnCancelNew.IsVisible = isNew && ViewModel?.SubItems.Count > 0;
         btnShare.IsVisible = !isNew && source.Url.IsNotEmpty();

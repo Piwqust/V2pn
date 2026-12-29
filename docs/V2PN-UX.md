@@ -71,10 +71,11 @@ The main window follows its width (`MainWindow.Adaptive.cs`), from 360 px up:
 
 ### The walkthrough
 
-A fresh install opens a two-step walkthrough over the window (`MainWindow.Onboarding.cs`). Skip stays available. Back and the main button stay in the footer while a long step scrolls.
+A fresh install opens **Add a connection** over the window (`MainWindow.Onboarding.cs`). The language switch and Skip stay in the header. Switching between English and Русский restarts V2pn on the import screen.
 
-1. **Welcome.** The language: English or Русский. Picking the other one restarts V2pn in it, back on this step.
-2. **Your servers.** Paste a link, add a subscription, scan a QR code on Windows, or move servers from another app. Partner builds can offer their provider's sign-in. The footer counts the imported servers. As soon as the list is ready, the same step shows the selected server, mode and route, with Connect in the footer.
+Use **Paste and import** to read the clipboard, or enter a subscription or server link in the masked field and press Enter. The card keeps the input intact while it looks for other apps. Subscription options, provider sign-in, QR scanning on Windows and migration from another app remain available on the same screen.
+
+The card shows errors next to the input. After the import finishes with usable servers, it shows the selected server, mode and route. Press **Connect** to start a connection.
 
 Choose **Change mode and route** to review the routing presets and pick Proxy or VPN before connecting. V2pn requests VPN permissions when you connect.
 
@@ -130,7 +131,8 @@ When the provider reports the selected server's subscription as expired or out o
 ## Connection state
 
 - Until a server is picked, V2pn says "Unprotected", whatever proxy mode is saved: the core is not running, and "Proxy on port N" would not be true.
-- The main window, mini window and tray use the result for the current connection. "Proxy connected" applies to apps that follow the system proxy. "Local proxy on port N" applies to apps pointed at `127.0.0.1:N`. The route is shown separately.
+- The main window, mini window and tray distinguish VPN, system proxy, PAC and a local proxy on port N. The local port serves apps configured to use `127.0.0.1:N`. The route appears separately.
+- `V2pnConnectionDisplay` gives all three views the same completed connection check and its local time. Only successful checks show latency. Switching off or restarting the core clears the old measurement from the display. Pings in the server list describe individual servers.
 - V2pn verifies the selected server with the running Xray or sing-box configuration through an authenticated loopback listener. The check follows the server outbound and leaves application routing rules intact. Full custom configurations show that verification is unavailable.
 - Bundled `generate_204` endpoints must return HTTP 204. Custom HTTP check URLs can return any successful 2xx response. HTTP errors, redirects and timeouts have separate results and can be retried.
 - A timeout or an unreachable check address also offers a search in the selected country. If none responds, other countries in the subscription can be checked. The app asks before switching and checks the new connection afterwards.

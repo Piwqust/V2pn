@@ -88,6 +88,8 @@ public partial class MainWindow
         private readonly MainWindow _host;
         private readonly StackPanel _page = new() { Spacing = 12 };
         private readonly TextBlock _message = Hint("");
+        private readonly ScrollViewer _scroll = new() { MaxHeight = 510 };
+        public bool ScrollsItself => true;
         private readonly List<Button> _tabs = [];
         private int _revision;
         private bool _busy;
@@ -114,12 +116,8 @@ public partial class MainWindow
                 _tabs.Add(button);
             }
             _message.IsVisible = false;
-            Content = new StackPanel
-            {
-                Margin = new Thickness(26, 18, 26, 22), Spacing = 14,
-                Children = { navigation, new Border { Classes = { "hairline" } },
-                    new ScrollViewer { MaxHeight = 510, Content = _page }, _message }
-            };
+            _scroll.Content = _page;
+            Content = PopupWindow.WithTabs(navigation, _scroll, _message, new Thickness(26,18,26,16));
             DetachedFromVisualTree += (_, _) => { _revision++; ClearQr(); };
             Select(Math.Clamp(tab, 0, labels.Length - 1));
         }
@@ -129,6 +127,7 @@ public partial class MainWindow
             _revision++;
             ClearQr();
             _page.Children.Clear();
+            _scroll.Offset = default;
             _message.IsVisible = false;
             for (var i = 0; i < _tabs.Count; i++)
             {

@@ -188,7 +188,7 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
                     .DisposeWith(disposables);
 
                 // Whether there is anything to update is the first question here, so the cores answer it on their own.
-                if (!_partsBusy && CanCheckCores && DateTime.UtcNow - _partsCheckedAt > PartsCheckEvery)
+                if (OffscreenMode.TestScale == null && !_partsBusy && CanCheckCores && DateTime.UtcNow - _partsCheckedAt > PartsCheckEvery)
                 {
                     _partsCheckedAt = DateTime.UtcNow;
                     vm.CheckOnlyCmd.Execute().Subscribe(_ => { }, _ => { });
@@ -210,7 +210,7 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
                 .DisposeWith(disposables);
 
             // Opening the window is a good moment to look, unless a look is already under way or done.
-            if (_updater.State is EV2pnUpdateState.Idle or EV2pnUpdateState.Failed)
+            if (OffscreenMode.TestScale == null && _updater.State is EV2pnUpdateState.Idle or EV2pnUpdateState.Failed)
             {
                 _ = AppUpdates.CheckAsync(_config);
             }

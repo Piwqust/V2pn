@@ -482,6 +482,13 @@ public static partial class L
     public static string StateChecking => T("Checking connection…", "Проверка соединения…");
     public static string StateUnchecked => T("Connection not checked", "Подключение ещё не проверено");
     public static string StateProxyConnected => T("Proxy connected", "Прокси подключён");
+    public static string StatePacConnected => T("PAC proxy connected", "Прокси PAC подключён");
+    public static string CheckedAt(DateTime time) => string.Format(T("Check at {0}", "Проверка в {0}"),
+        time.ToString(time.Date == DateTime.Today ? "HH:mm" : "d MMM HH:mm", CultureInfo.CurrentUICulture));
+    public static string ConnectedFor(int hours, int minutes) => string.Format(
+        T("Online for {0} h {1} min", "На связи {0} ч {1} мин"), hours, minutes);
+    public static string ConnectionLog => T("Connection history", "История соединения");
+    public static string ConnectionLogTip => T("History and connection quality", "История и качество соединения");
     public static string StateVpnConnected => T("VPN connected", "VPN подключён");
     public static string SystemProxyScope => T("For apps that use the system proxy", "Для программ, использующих системный прокси");
     public static string RetryConnectionCheck => T("Check again", "Повторить проверку");

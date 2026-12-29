@@ -207,6 +207,11 @@ public partial class MainWindow
         var min = !_placed ? MiniMinHeight
             : _tier == BodyTier.Stacked ? Math.Max(MiniMinHeight, _stackedMinHeight)
             : MacLook.Pick(_twoColumnMinHeight, 540d);
+        if ((Screens.ScreenFromWindow(this) ?? Screens.Primary) is { } screen)
+        {
+            var (scale, area) = OffscreenMode.WorkArea(screen);
+            min = Math.Min(min, Math.Max(MiniMinHeight, Math.Floor(area.Height / scale) - 32));
+        }
         if (MinHeight != min)
         {
             MinHeight = min;
@@ -306,8 +311,7 @@ public partial class MainWindow
             Height = size.Height;
             return;
         }
-        var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
-        var area = screen.WorkingArea;
+        var (scaling, area) = OffscreenMode.WorkArea(screen);
         var outer = FrameSize ?? ClientSize;
         var frame = outer - ClientSize;
         var width = Math.Min(size.Width, (area.Width / scaling) - frame.Width);

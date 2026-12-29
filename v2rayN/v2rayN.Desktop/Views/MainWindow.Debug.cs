@@ -116,6 +116,8 @@ public partial class MainWindow
                             if (pane is >= 0 and <= 5) _ = OpenActivityAsync(pane);
                             if (pane is >= 10 and <= 14) _ = OpenRoutesHubAsync(pane-10);
                             if (pane == 20) _ = ShowDiagnosticsAsync();
+                            if (pane >= 21) DebugPreview(pane);
+                            DebugTraceAction(name, asked);
                         }
                         break;
                     case "hide":
@@ -365,7 +367,8 @@ public partial class MainWindow
                 var n = 0;
                 foreach (var window in windows.Where(w => w.IsVisible && w.Bounds.Width > 0 && w.Bounds.Height > 0))
                 {
-                    // At the display's own scale the dialogs' shadows and blur are drawn out of place; one pixel a point is enough to check a layout.
+                    // Layout uses the requested working area. Keep one pixel per DIP here:
+                    // a scaled render target applies backdrop filters twice in Avalonia.
                     const double scale = 1;
                     var size = new PixelSize((int)(window.Bounds.Width * scale), (int)(window.Bounds.Height * scale));
                     using var bitmap = new RenderTargetBitmap(size, new Vector(96 * scale, 96 * scale));
@@ -414,9 +417,43 @@ public partial class MainWindow
         _debugWindow.Show(this);
     }
 
+    // Only from the parked developer session. These are unsaved forms on synthetic data.
+    private void DebugPreview(int pane)
+    {
+        if (OffscreenMode.TestScale == null) return;
+        var title = string.Concat(Enumerable.Repeat("Long name · Длинное название · ", 6));
+        Window? dialog = pane switch
+        {
+            21 => new OptionSettingWindow { ViewModel = new() },
+            22 => new SubSettingWindow { ViewModel = new() },
+            23 => new SubEditWindow { ViewModel = new(new SubItem { Remarks = title, Url = "https://example.invalid/profile" }) },
+            24 => new ProfilesSelectWindow { ViewModel = new() },
+            25 => new AddServerWindow { ViewModel = new(new ProfileItem { Remarks = title, ConfigType = EConfigType.VLESS }) },
+            26 => new AddServer2Window { ViewModel = new(new ProfileItem { Remarks = title, ConfigType = EConfigType.Custom }) },
+            27 => new AddGroupServerWindow { ViewModel = new(new ProfileItem { Remarks = title, ConfigType = EConfigType.PolicyGroup }) },
+            28 => new DNSSettingWindow { ViewModel = new() },
+            29 => new RoutingSettingWindow { ViewModel = new() },
+            30 => new GlobalHotkeySettingWindow { ViewModel = new() },
+            31 => new FullConfigTemplateWindow { ViewModel = new() },
+            32 => new PinEditWindow { ViewModel = new(new V2pnPin { Name = title, ServerName = title }) },
+            42 => new UpdatesWindow(ViewModel?.CheckUpdateViewModel),
+            38 => new MessageBoxDialog("V2pn", title + new string('W', 620), "Оставить текущие настройки подключения", no: "Вернуться к предыдущей версии программы"),
+            _ => null
+        };
+        if (pane == 39) DebugOpenAppearance();
+        if (pane == 40) MenuBackupAndRestore_Click(null, new RoutedEventArgs());
+        if (pane == 41) _ = ShowPopupAsync(new QrcodeView("https://example.invalid/profile"));
+        if (dialog != null) _ = dialog.ShowDialog<bool>(this);
+        if (pane == 33) DebugToggleTray();
+        if (pane == 34) DebugToast(ToastKind.Error, title + new string('W', 160));
+        if (pane == 35) DebugResize(390, 380);
+        if (pane == 36) DebugResize(1220, 790);
+        if (pane == 37) DebugStartOnboarding();
+    }
+
     internal void DebugToast(ToastKind kind, string text) => ShowToast(kind, text);
 
-    internal void DebugStartOnboarding() => ShowOnboarding((ObStep)0);
+    internal void DebugStartOnboarding() => ShowOnboarding(EV2pnFirstRunStep.Servers);
 
     internal void DebugOpenLink(string text)
     {

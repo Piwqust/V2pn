@@ -15,6 +15,51 @@ public partial class MainWindow
 
     private void NotifyTray() => TrayChanged?.Invoke();
 
+    private static string ModeName(EV2pnDisplayMode mode) => mode switch
+    {
+        EV2pnDisplayMode.Vpn => L.ModeVpn,
+        EV2pnDisplayMode.SystemProxy => L.ProxyMethodSystem,
+        EV2pnDisplayMode.LocalPort => L.LocalOnly,
+        EV2pnDisplayMode.Pac => L.ProxyModePac,
+        _ => string.Empty,
+    };
+
+    private string? SelectedRouteName()
+    {
+        if (ViewModel?.StatusBarViewModel.SelectedRouting is not { } route)
+        {
+            return null;
+        }
+        var title = RoutingPresets.KindOf(route.Id) is { } kind
+            ? RoutingPresets.Title(kind) : RoutingPresets.DisplayName(route.Remarks);
+        return string.IsNullOrWhiteSpace(title) ? null : Shorten(title, 256);
+    }
+
+    private static string CheckLine(V2pnConnectionDisplay display)
+    {
+        var parts = new List<string>(2);
+        if (display.CheckedAt is { } when)
+        {
+            parts.Add(L.CheckedAt(when));
+        }
+        if (display.Check.IsAvailable)
+        {
+            parts.Add(L.Ms(display.Check.Time));
+        }
+        return string.Join(" · ", parts);
+    }
+
+    private string ConnectionDetail(V2pnConnectionDisplay display)
+    {
+        if (display.Mode == EV2pnDisplayMode.Off)
+        {
+            return string.Empty;
+        }
+        var mode = display.Busy || display.Verdict is EV2pnVerdict.CheckProblem or EV2pnVerdict.Checking
+            ? ModeName(display.Mode) : null;
+        return string.Join(" · ", new[] { mode, CheckLine(display), SelectedRouteName() }.Where(t => !string.IsNullOrEmpty(t)));
+    }
+
     internal TrayView? TrayViewNow()
     {
         if (ViewModel?.StatusBarViewModel is not { } status)
@@ -31,18 +76,18 @@ public partial class MainWindow
             Kind: _pillKind ?? "unsafe",
             StateLabel: label,
             Connected: connected,
-            Busy: label == L.StateConnecting || label == L.StateReconnecting,
+            Busy: _trayState?.Display.Busy == true,
             HasServers: hasServers,
             Flag: borderHeaderFlag.IsVisible ? imgHeaderFlag.Source as Bitmap : null,
             Title: _hasServer ? txtHeaderTitle.Text ?? L.NoServer : L.NoServer,
             Subtitle: _hasServer ? txtHeaderSubtitle.Text : L.PickServer,
-            Delay: _mapDelay,
+            Detail: _trayState is { } tray ? ConnectionDetail(tray.Display) : string.Empty,
             Tun: lstMode.SelectedIndex == 1,
             NeedsAdmin: Utils.IsWindows() && !Utils.IsAdministrator(),
             Method: ConnectionPrefs.ProxyMethod(_config),
             PacAvailable: status.BlSystemProxyPacVisible,
             Route: route,
-            CustomRoute: route == null && active != null ? RoutingPresets.DisplayName(active.Remarks) : null,
+            CustomRoute: route == null ? SelectedRouteName() : null,
             Servers: TrayServers());
     }
 

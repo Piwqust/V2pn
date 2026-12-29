@@ -656,7 +656,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
     #region Connection
 
     /// <summary>Everything the verdict on the connection depends on, read now (V2pnConnectionVerdict).</summary>
-    private V2pnConnectionSnapshot Snapshot()
+    private V2pnConnectionSnapshot Snapshot(AvailabilityCheckResult? check = null)
     {
         var status = ViewModel?.StatusBarViewModel;
         // Without a server the core is not running: "proxy on port N" would describe nothing.
@@ -667,10 +667,12 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             Core: V2pnCoreWatch.State,
             Failure: V2pnCoreWatch.Failure,
             KillSwitchHolding: V2pnKillSwitch.Holding,
-            Check: (status?.CurrentAvailability ?? AvailabilityCheckResult.Unchecked).State);
+            Check: (check ?? status?.CurrentAvailability ?? AvailabilityCheckResult.Unchecked).State);
     }
 
-    private ProtectionState CurrentState() => V2pnConnectionVerdict.Protection(Snapshot()) switch
+    private ProtectionState CurrentState() => ProtectionOf(Snapshot());
+
+    private static ProtectionState ProtectionOf(V2pnConnectionSnapshot snapshot) => V2pnConnectionVerdict.Protection(snapshot) switch
     {
         EV2pnProtection.Protected => ProtectionState.Protected,
         EV2pnProtection.LocalOnly => ProtectionState.LocalOnly,
@@ -913,13 +915,15 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
 
     private void RefreshStatePill()
     {
-        var snapshot = Snapshot();
-        var state = CurrentState();
         var status = ViewModel?.StatusBarViewModel;
-        var check = status?.CurrentAvailability ?? AvailabilityCheckResult.Unchecked;
+        var current = status?.CurrentAvailability ?? AvailabilityCheckResult.Unchecked;
+        var snapshot = Snapshot(current);
+        var state = ProtectionOf(snapshot);
+        var display = V2pnConnectionDisplay.Create(snapshot, current, status?.AvailabilityCheckedAt);
+        var check = display.Check;
         var enabled = state != ProtectionState.Unprotected;
-        var (verdictKind, verdict) = V2pnConnectionVerdict.Of(snapshot);
-        var kind = verdictKind.ToString().ToLowerInvariant();
+        var verdict = display.Verdict;
+        var kind = display.Kind.ToString().ToLowerInvariant();
         var label = verdict switch
         {
             EV2pnVerdict.KillSwitch => L.StateKillSwitch,
@@ -931,7 +935,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             EV2pnVerdict.Checking => L.StateChecking,
             EV2pnVerdict.LocalOnly => L.LocalOnly,
             EV2pnVerdict.VpnConnected => L.StateVpnConnected,
-            EV2pnVerdict.ProxyConnected => L.StateProxyConnected,
+            EV2pnVerdict.ProxyConnected => display.Mode == EV2pnDisplayMode.Pac ? L.StatePacConnected : L.StateProxyConnected,
             _ => L.CheckStatus(check),
         };
         var holding = verdict == EV2pnVerdict.KillSwitch;
@@ -954,15 +958,15 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             : V2pnCoreWatch.FailureDetail.IsNullOrEmpty() ? L.StateCoreFailedTip
             // The core refused the server's own settings: saying "not the server" would send the person the wrong way.
             : $"{Shorten(V2pnCoreWatch.FailureDetail, 300)}\n\n{(V2pnCoreWatch.CoreError?.IsAboutTheServer == true ? L.StateCoreFailedServerTip : L.StateCoreFailedTip)}";
-        var systemProxy = enabled && status?.EnableTun == false
-            && (ESysProxyType)status.SystemProxySelected is ESysProxyType.ForcedChange or ESysProxyType.Pac;
-        // What system-proxy mode covers is in the pill's tooltip; a line of its own under every connection was one too many.
-        txtSystemProxyScope.IsVisible = false;
+        // The verdict describes a failed check, so keep its mode visible as context.
+        txtSystemProxyScope.Text = ModeName(display.Mode);
+        txtSystemProxyScope.IsVisible = verdict is EV2pnVerdict.CheckProblem or EV2pnVerdict.Checking || display.Busy;
         var tip = faulted ? faultTip
             : check.State == AvailabilityState.NoResponse ? L.StateNoResponseTip
             : check.IsFailure ? L.CheckFailureHint
             : state == ProtectionState.LocalOnly ? string.Format(L.LocalOnlyTip, AppManager.Instance.GetLocalPort(EInboundProtocol.socks))
-            : systemProxy ? L.SystemProxyScope : null;
+            : display.Mode == EV2pnDisplayMode.Pac ? L.ProxyModePac
+            : display.Mode == EV2pnDisplayMode.SystemProxy ? L.SystemProxyScope : null;
         ToolTip.SetTip(pillState, tip);
         _pillOpensLog = faulted;
         pillState.Cursor = faulted ? _handCursor ??= new Cursor(StandardCursorType.Hand) : null;
@@ -987,7 +991,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         }
         PaintVerdict(kind, state);
         _statusView?.SetState(state, label, kind, tip);
-        RefreshTray(state, label);
+        RefreshTray(state, label, display);
         if (btnActivity != null) RefreshActivity();
     }
     /// <summary>
@@ -1049,23 +1053,24 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
 
     private bool? _shownAdvanced;
 
-    private static string Shorten(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+    private static string Shorten(string text, int max) => V2pnConnectionDisplay.SingleLine(text, max);
 
     /// <summary>
     /// The tray tooltip and status item, its Connect/Disconnect item, and Window.Title (Alt+Tab, taskbar)
     /// use the same status text as the pill.
     /// </summary>
-    private void RefreshTray(ProtectionState state, string label)
+    private void RefreshTray(ProtectionState state, string label, V2pnConnectionDisplay display)
     {
-        _trayState = (state, label);
+        _trayState = (state, label, display);
         var server = Shorten(_serverName ?? L.NoServer, 40);
         var text = state == ProtectionState.Unprotected ? label : $"{label} · {server}";
         var title = $"{EditionTitle()} — {text}";
         Title = title;
         if (ViewModel?.StatusBarViewModel is { } status)
         {
-            status.TrayStatusText = text;
-            status.TrayToolTipText = Utils.IsLinux() ? Global.AppName : Shorten(title, 127);
+            var detail = ConnectionDetail(display);
+            status.TrayStatusText = detail.Length == 0 ? text : $"{text} · {detail}";
+            status.TrayToolTipText = Utils.IsLinux() ? Global.AppName : Shorten($"{EditionTitle()} — {status.TrayStatusText}", 127);
             status.TrayConnectText = state == ProtectionState.Unprotected ? L.Connect : L.Disconnect;
         }
         QueueMacDockMenu();
@@ -1400,7 +1405,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         }
         var active = status.SelectedRouting;
         var kind = RoutingPresets.KindOf(active?.Id);
-        txtRoute.Text = kind is { } k ? RoutingPresets.Title(k) : active != null ? RoutingPresets.DisplayName(active.Remarks) : L.RouteTitle;
+        txtRoute.Text = SelectedRouteName() ?? L.RouteTitle;
+        ToolTip.SetTip(btnRoute, txtRoute.Text);
         btnRouteRussia.Classes.Set("active", kind == RoutingPresetKind.RussiaDirect);
         btnRouteBlocked.Classes.Set("active", kind == RoutingPresetKind.BlockedOnly);
         btnRouteAll.Classes.Set("active", kind == RoutingPresetKind.All);
@@ -1420,7 +1426,15 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         status.BlTrayRouteRussia = kind == RoutingPresetKind.RussiaDirect;
         status.BlTrayRouteBlocked = kind == RoutingPresetKind.BlockedOnly;
         status.BlTrayRouteAll = kind == RoutingPresetKind.All;
-        NotifyTray();
+        if (_trayState is { } tray)
+        {
+            RefreshTray(tray.State, tray.Label, tray.Display);
+            RefreshActivity();
+        }
+        else
+        {
+            NotifyTray();
+        }
 
         // The bar was transparent until the route name came in, so its change of width is never seen.
         if (!_routeShown)
@@ -2234,12 +2248,14 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         {
             return;
         }
-        if (OnboardingShown && ServerCount() == 0)
-        {
-            _obImportError = L.ObNoServersImported;
-            RefreshServersStatus();
-        }
         var only = failed.Count == 1 ? SubInfoManager.Instance.Get(failed[0].Id) : null;
+        if (OnboardingShown && _obStep == EV2pnFirstRunStep.Servers && ServerCount() == 0)
+        {
+            _obImportError = only is { LastResult: not (EV2pnSubUpdateResult.None or EV2pnSubUpdateResult.Ok) }
+                ? L.SubResultLong(only.LastResult, null) : L.ObNoServersImported;
+            RefreshServersStatus();
+            return;
+        }
         var message = only is { LastResult: not (EV2pnSubUpdateResult.None or EV2pnSubUpdateResult.Ok) }
             ? string.Format(L.SubUpdateFailedOne, SideSubRow.NameOf(failed[0]), L.SubResultLong(only.LastResult, only.LastResultDetail))
             : failed.Count == 1
@@ -2681,17 +2697,23 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
     /// Paste from the welcome card, the + menu, Ctrl+V, the server table and the tray. Subscription links
     /// become subscriptions that download right away; anything else goes to v2rayN's importer.
     /// </summary>
-    public async Task AddServerViaClipboardAsync()
+    public Task AddServerViaClipboardAsync()
+    {
+        async Task Paste() => await ImportServerTextAsync(await AvaUtils.GetClipboardData(this));
+        return OnboardingShown && _obStep == EV2pnFirstRunStep.Servers ? RunObImportAsync(Paste) : Paste();
+    }
+
+    private async Task ImportServerTextAsync(string? input)
     {
         if (ViewModel == null)
         {
             return;
         }
-        var text = (await AvaUtils.GetClipboardData(this))?.Trim();
+        var text = input?.Trim();
         if (text.IsNullOrEmpty())
         {
             _obImportError = L.ClipboardEmpty;
-            ShowToast(ToastKind.Warning, L.ClipboardEmpty);
+            if (!OnboardingShown) ShowToast(ToastKind.Warning, L.ClipboardEmpty);
             return;
         }
         // A provider's page on V2pn's site with its subscription (…/p/<id>/#sub=…): asked about as its button's link is.
@@ -2708,7 +2730,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         if (await ViewModel.AddServerViaClipboardAsync(text, notifyFailure: false) <= 0)
         {
             _obImportError = L.PasteNotRecognized;
-            ShowToast(ToastKind.Error, L.PasteNotRecognized);
+            if (!OnboardingShown) ShowToast(ToastKind.Error, L.PasteNotRecognized);
         }
     }
 
@@ -2729,7 +2751,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         }
         if (added.Count + existing.Count == 0)
         {
-            ShowToast(ToastKind.Error, L.LoginAddFailed);
+            _obImportError = L.LoginAddFailed;
+            if (!OnboardingShown) ShowToast(ToastKind.Error, L.LoginAddFailed);
             return;
         }
 

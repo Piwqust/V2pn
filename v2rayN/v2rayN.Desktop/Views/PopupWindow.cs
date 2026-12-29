@@ -23,6 +23,23 @@ public sealed class PopupWindow : WindowBase<object>
 {
     private readonly ScrollViewer _holder;
 
+    // Keep navigation and feedback visible when a small working area limits the window.
+    internal static Grid WithTabs(Control navigation, ScrollViewer body, TextBlock message, Thickness margin)
+    {
+        var line = new Border { Classes = { "hairline" } };
+        var feedback = new ScrollViewer { MaxHeight = 92, Content = message };
+        var layout = new Grid
+        {
+            Margin = margin, RowSpacing = 12,
+            RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"),
+            Children = { navigation, line, body, feedback }
+        };
+        Grid.SetRow(line, 1);
+        Grid.SetRow(body, 2);
+        Grid.SetRow(feedback, 3);
+        return layout;
+    }
+
     public PopupWindow(Control view)
     {
         View = view;

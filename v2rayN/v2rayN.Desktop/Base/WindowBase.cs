@@ -70,8 +70,7 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
             {
                 return;
             }
-            var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
-            var workingArea = screen.WorkingArea;
+            var (scaling, workingArea) = Common.OffscreenMode.WorkArea(screen);
 
             double width;
             double height;
@@ -123,10 +122,9 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
         {
             return;
         }
-        var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
-        var area = screen.WorkingArea;
-        var maxWidth = (area.Width / scaling) - 32;
-        var maxHeight = (area.Height / scaling) - 32;
+        var (scaling, area) = Common.OffscreenMode.WorkArea(screen);
+        var maxWidth = Math.Max(1, Math.Floor(area.Width / scaling) - 32);
+        var maxHeight = Math.Max(1, Math.Floor(area.Height / scaling) - 32);
         var fitsHeight = SizeToContent is SizeToContent.Height or SizeToContent.WidthAndHeight;
         if (Common.MacLook.On)
         {
@@ -135,6 +133,9 @@ public class WindowBase<TViewModel> : ReactiveWindow<TViewModel> where TViewMode
             (Width, Height) = (Common.MacLook.Dialog(Width), Common.MacLook.Dialog(Height));
         }
 
+        // A XAML minimum larger than the monitor overrides Height and hides bottom actions.
+        MinWidth = Math.Min(MinWidth, maxWidth);
+        MinHeight = Math.Min(MinHeight, maxHeight);
         if (!double.IsNaN(Width) || sizeItem is not null)
         {
             // Dialogs grew to fit the V2pn card frame; a width saved by v2rayN must not squeeze them back.

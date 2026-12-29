@@ -73,22 +73,22 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Fill" Value="{DynamicResource V2Muted}" />
         </Style>
-        <Style Selector="StackPanel.safe TextBlock.tstate">
+        <Style Selector="Grid.safe TextBlock.tstate">
             <Setter Property="Foreground" Value="{DynamicResource V2Safe}" />
         </Style>
-        <Style Selector="StackPanel.safe Ellipse.tdot">
+        <Style Selector="Grid.safe Ellipse.tdot">
             <Setter Property="Fill" Value="{DynamicResource V2Safe}" />
         </Style>
-        <Style Selector="StackPanel.warn TextBlock.tstate">
+        <Style Selector="Grid.warn TextBlock.tstate">
             <Setter Property="Foreground" Value="{DynamicResource V2PingMid}" />
         </Style>
-        <Style Selector="StackPanel.warn Ellipse.tdot">
+        <Style Selector="Grid.warn Ellipse.tdot">
             <Setter Property="Fill" Value="{DynamicResource V2PingMid}" />
         </Style>
-        <Style Selector="StackPanel.unsafe TextBlock.tstate">
+        <Style Selector="Grid.unsafe TextBlock.tstate">
             <Setter Property="Foreground" Value="{DynamicResource V2Unsafe}" />
         </Style>
-        <Style Selector="StackPanel.unsafe Ellipse.tdot">
+        <Style Selector="Grid.unsafe Ellipse.tdot">
             <Setter Property="Fill" Value="{DynamicResource V2Unsafe}" />
         </Style>
         <!--  Connect and Disconnect as one round power button, coloured as the window's Connect.  -->
@@ -207,14 +207,14 @@
                                 x:Name="txtSubtitle"
                                 Classes="muted small"
                                 TextTrimming="CharacterEllipsis" />
-                            <StackPanel
+                            <Grid
                                 x:Name="panelState"
                                 Margin="0,1,0,0"
-                                Orientation="Horizontal"
-                                Spacing="6">
+                                ColumnDefinitions="Auto,*"
+                                ColumnSpacing="6">
                                 <Ellipse Classes="tdot" />
-                                <TextBlock x:Name="txtState" Classes="tstate" />
-                            </StackPanel>
+                                <TextBlock x:Name="txtState" Grid.Column="1" Classes="tstate" TextWrapping="Wrap" MaxLines="2" />
+                            </Grid>
                         </StackPanel>
                         <PathIcon
                             Grid.Column="2"
@@ -230,6 +230,9 @@
                     <PathIcon Data="{StaticResource SemiIconPower}" />
                 </Button>
             </Grid>
+
+            <TextBlock x:Name="txtDetail" Classes="muted small" IsVisible="False"
+                TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
 
             <!--  The fastest server, the favorites and the recent ones.  -->
             <UniformGrid

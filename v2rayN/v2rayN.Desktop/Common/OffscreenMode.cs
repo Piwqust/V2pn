@@ -12,6 +12,18 @@ internal static class OffscreenMode
 
     public static bool IsOn { get; } = Environment.GetEnvironmentVariable("V2PN_BACKGROUND") == "1";
 
+    // Exercise scaled layouts without changing the user's display settings. Only developer
+    // sessions with parked windows can substitute a 1920x1040 working area.
+    public static double? TestScale { get; } = IsOn && Environment.GetEnvironmentVariable("V2PN_DEBUG") == "1"
+        ? Environment.GetEnvironmentVariable("V2PN_TEST_SCALE") switch
+        {
+            "100" => 1d, "125" => 1.25, "150" => 1.5, "200" => 2d, _ => (double?)null
+        } : null;
+
+    internal static (double Scale, PixelRect Area) WorkArea(Avalonia.Platform.Screen screen) =>
+        TestScale is { } scale ? (scale, new PixelRect(0, 0, 1920, 1040))
+            : (screen.Scaling > 0 ? screen.Scaling : 1, screen.WorkingArea);
+
     /// <summary>The position to give a window the app is about to place: the park spot in background mode.</summary>
     // Fixing a position after the move is too late: the window shows there for a frame.
     public static PixelPoint Place(PixelPoint wanted) => IsOn ? new PixelPoint(ParkX, 0) : wanted;

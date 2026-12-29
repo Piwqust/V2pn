@@ -5,23 +5,23 @@ public static partial class L
 {
     public static string ObSkip => T("Skip", "Пропустить");
     public static string ObNext => T("Next", "Далее");
-    public static string ObLater => T("Add later", "Добавлю позже");
     public static string ObStepOf => T("Step {0} of {1}", "Шаг {0} из {1}");
 
-    public static string ObWelcomeTitle => T("Welcome to V2pn", "Добро пожаловать в V2pn");
-    public static string ObWelcomeLead => T("Add the link from your provider, and V2pn is ready to connect.", "Добавьте ссылку от провайдера, и V2pn будет готов к подключению.");
+    public static string ObWelcomeTitle => T("Add a connection", "Добавьте подключение");
+    public static string ObWelcomeLead => T("Paste your provider’s subscription or server link. You decide when to connect.",
+        "Вставьте ссылку на подписку или сервер от провайдера. Подключиться можно будет после импорта.");
     public static string ObLanguage => T("Language", "Язык");
     public static string ObLanguageRestart => T("V2pn restarts in the new language…", "V2pn перезапускается на новом языке…");
-    public static string ObStart => T("Get started", "Начать");
+    public static string ObLink => T("Subscription or server link", "Ссылка на подписку или сервер");
+    public static string ObLinkHint => T("The link is hidden to keep your access key private.", "Ссылка скрыта, чтобы не показывать ваш ключ доступа.");
+    public static string ObAdd => T("Import", "Добавить");
+    public static string ObPaste => T("Paste and import", "Вставить и добавить");
+    public static string ObManual => T("Subscription options", "Параметры подписки");
+    public static string ObImporting => T("Importing…", "Импортируем…");
 
-    public static string ObServersTitle => T("Your servers", "Ваши серверы");
-    public static string ObServersLeadFound => T("Found on this computer. Move them in one click; the apps themselves stay as they are.", "Нашлись на этом компьютере. Перенесите их в один клик, сами приложения останутся как были.");
-    public static string ObServersLead => T("Add what your provider gave you: a subscription link (https://…) or a server link (vless://, vmess://, trojan://…).", "Добавьте то, что дал провайдер: ссылку на подписку (https://…) или на сервер (vless://, vmess://, trojan://…).");
     public static string ObLooking => T("Looking for other VPN apps on this computer…", "Ищем другие VPN-приложения на компьютере…");
     public static string ObMoving => T("Moving…", "Переносим…");
     public static string ObMoved => T("Moved", "Перенесено");
-    public static string ObPasteHint => T("Copy the link first", "Сначала скопируйте ссылку");
-    public static string ObSubHint => T("Type or paste a URL", "Ввести или вставить адрес");
     public static string ObQrHint => T("From the screen", "С экрана");
     public static string ObDownloading => T("Downloading servers…", "Загрузка серверов…");
     public static string ObServersReady => T("{0} ready", "Готово: {0}");

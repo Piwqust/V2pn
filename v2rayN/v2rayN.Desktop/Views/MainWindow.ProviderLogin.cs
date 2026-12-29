@@ -41,9 +41,9 @@ public partial class MainWindow
         // The walkthrough's row wears the marker partner's mark once its pack is here.
         V2pnPartners.Instance.Changed += () => Dispatcher.UIThread.Post(() =>
         {
-            if (OnboardingShown && _obStep == ObStep.Servers && MarkerLoginPartner()?.Id != _obLoginMark)
+            if (OnboardingShown && _obStep == EV2pnFirstRunStep.Servers && _obLoginCard != null && MarkerLoginPartner()?.Id != _obLoginMark)
             {
-                GoTo(ObStep.Servers);
+                _obLoginCard.Child = ProviderLoginRow();
             }
         });
     }
@@ -148,7 +148,7 @@ public partial class MainWindow
                 name = answer.Name ?? partner.Name;
             }
             ShowToast(existed ? ToastKind.Info : ToastKind.Success, string.Format(existed ? L.LoginExists : L.LoginAdded, name));
-            if (OnboardingShown && _obStep == ObStep.Servers)
+            if (OnboardingShown && _obStep == EV2pnFirstRunStep.Servers)
             {
                 RefreshServersStatus();
             }

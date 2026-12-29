@@ -2,6 +2,13 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## 1.10.5
+
+- Paste a subscription or server on the first screen, change language there and review routing and mode after import. Block double submissions while a request is running.
+- See the same connection mode, route and current check in the main window, mini window and tray. Stale server-list latency no longer appears as a live connection check.
+- Fit dialogs to the monitor at high scaling. Keep navigation, errors and confirmation buttons accessible on short screens. Long server names have full-text hints and the tray preserves whole characters when shortening its tooltip.
+- The portable picker supports 1.10.0 through 1.10.5.
+
 ## 1.10.4
 
 - Save subscription and provider options together. Errors leave the form open and keep the previous values. Late background responses no longer overwrite newer edits.

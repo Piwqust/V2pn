@@ -1217,7 +1217,9 @@
                                 </Grid>
                             </Border>
                             <Button x:Name="btnActivity" HorizontalAlignment="Center" Classes="ghost small"
-                                Theme="{StaticResource V2Button}" MaxWidth="420" />
+                                Theme="{StaticResource V2Button}" MaxWidth="420">
+                                <TextBlock x:Name="txtActivity" TextTrimming="CharacterEllipsis" />
+                            </Button>
                             <TextBlock
                                 x:Name="txtSystemProxyScope"
                                 HorizontalAlignment="Center"

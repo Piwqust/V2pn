@@ -3,6 +3,7 @@ using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using v2rayN.Desktop.Common;
+using ObStep = ServiceLib.EV2pnFirstRunStep;
 using ShapePath = Avalonia.Controls.Shapes.Path;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 
@@ -17,18 +18,11 @@ namespace v2rayN.Desktop.Views;
 /// </summary>
 public partial class MainWindow
 {
-    private enum ObStep
-    {
-        Welcome,
-        Servers,
-        Route,
-        Mode,
-        Done,
-    }
-
-    private const int ObStepCount = 5;
-
     private ObStep _obStep;
+    private ListBox? _obLanguage;
+    private TextBox? _obLink;
+    private bool _obImporting;
+    private bool _obNarrow;
     private ContentControl? _obBody;
     private StackPanel? _obProgress;
     private TextBlock? _obProgressText;
@@ -65,7 +59,8 @@ public partial class MainWindow
 
     private int ServerCount() => ViewModel?.ProfilesViewModel.AllServersCount ?? 0;
 
-    private bool CanFinishWithConnection() => ServerCount() > 0;
+    private bool ObBusy => _obImporting || _subUpdatesRunning > 0;
+    private bool CanFinishWithConnection() => V2pnFirstRun.CanConnect(ServerCount(), ObBusy);
 
     /// <summary>On the first paint: the walkthrough for a fresh install, or for one a walkthrough restart left halfway.</summary>
     private async Task MaybeStartOnboardingAsync()
@@ -77,14 +72,14 @@ public partial class MainWindow
                 return;
             }
             var hasServers = ((await ConfigDbQuery.ProfileItems(string.Empty))?.Count ?? 0) > 0;
-            if (hasServers && _config.UiItem.V2pnOnboardingStep == 0)
+            if (V2pnFirstRun.Resume(_config.UiItem.V2pnOnboardingStep, hasServers) is not { } step)
             {
                 // Set up before the walkthrough existed (or moved whole from v2rayN): nothing to walk through.
                 _config.UiItem.V2pnOnboarded = true;
                 await ConfigTextHandler.SaveConfig();
                 return;
             }
-            ShowOnboarding((ObStep)Math.Clamp(_config.UiItem.V2pnOnboardingStep, 0, ObStepCount - 1));
+            ShowOnboarding(step);
         }
         catch (Exception ex)
         {
@@ -121,11 +116,13 @@ public partial class MainWindow
         var scrim = new Border { Opacity = 0.96 };
         scrim.Bind(Border.BackgroundProperty, this.GetResourceObservable("V2ContentBackground"));
 
+        _obLanguage = BuildLanguageSwitch();
         _obProgress = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
         _obProgressText = new TextBlock { Classes = { "muted", "small" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         var skip = TextButton(L.ObSkip, "ghost");
         skip.Click += async (_, _) => await FinishOnboardingAsync(connect: false);
         var header = new Grid { ColumnDefinitions = new("Auto,*,Auto"), Margin = new Thickness(0, 0, 0, 22) };
+        header.Children.Add(_obLanguage);
         header.Children.Add(_obProgress);
         Grid.SetColumn(_obProgressText, 1);
         header.Children.Add(_obProgressText);
@@ -198,8 +195,13 @@ public partial class MainWindow
         // One width for every step, so the card does not jump between them; narrower only in a narrow window.
         void Fit(Size size)
         {
-            card.MaxHeight = Math.Max(320, size.Height - 32);
-            card.Width = size.Width > 0 ? Math.Min(540, size.Width - 32) : 540;
+            card.MaxHeight = size.Height > 0 ? Math.Max(1, size.Height - 32) : double.PositiveInfinity;
+            card.Width = size.Width > 0 ? Math.Clamp(size.Width - 32, 1, 540) : 540;
+            var narrow = _obNarrow = card.Width < 440;
+            card.Padding = narrow ? new Thickness(14) : new Thickness(32, 26, 32, 26);
+            _obPrimary.MinWidth = narrow ? 0 : 140;
+            _obPrimary.Padding = new Thickness(narrow ? 12 : 22, 0);
+            _obSecondary.IsVisible = !narrow && _obStep == ObStep.Done && CanFinishWithConnection();
         }
         DetachOnboardingSizeHandler();
         _obSizeChanged = (_, e) => Fit(e.NewSize);
@@ -225,27 +227,31 @@ public partial class MainWindow
         {
             return;
         }
-        _obStep = (ObStep)Math.Clamp((int)step, 0, ObStepCount - 1);
+        _obStep = (ObStep)Math.Clamp((int)step, (int)ObStep.Servers, (int)ObStep.Done);
         _config.UiItem.V2pnOnboardingStep = (int)_obStep;
         _ = ConfigTextHandler.SaveConfig();
 
         // Bars, not dots: the length of the road is visible at once, and the filled part grows.
         _obProgress.Children.Clear();
-        var visibleSteps = _obStep <= ObStep.Servers ? 2 : ObStepCount;
+        // The import card is complete on its own. Only explicit customization has a sequence.
+        _obLanguage!.IsVisible = _obStep == ObStep.Servers;
+        _obProgress.IsVisible = _obProgressText!.IsVisible = _obStep != ObStep.Servers;
+        const int visibleSteps = (int)ObStep.Done - (int)ObStep.Route + 1;
+        var index = (int)_obStep - (int)ObStep.Route;
         for (var i = 0; i < visibleSteps; i++)
         {
             var bar = new Border { Width = 22, Height = 4, CornerRadius = new CornerRadius(2) };
-            bar.Bind(Border.BackgroundProperty, this.GetResourceObservable(i <= (int)_obStep ? "V2Accent" : "V2Border"));
+            bar.Bind(Border.BackgroundProperty, this.GetResourceObservable(i <= index ? "V2Accent" : "V2Border"));
             _obProgress.Children.Add(bar);
         }
-        _obProgressText!.Text = string.Format(L.ObStepOf, (int)_obStep + 1, visibleSteps);
+        _obProgressText.Text = string.Format(L.ObStepOf, index + 1, visibleSteps);
 
-        _obBack!.IsVisible = _obStep != ObStep.Welcome;
+        _obBack!.IsVisible = _obStep != ObStep.Servers;
+        _obPrimary!.IsVisible = true;
         _obSecondary!.IsVisible = false;
         _obStatus!.IsVisible = false;
         _obBody.Content = _obStep switch
         {
-            ObStep.Welcome => BuildWelcomeStep(),
             ObStep.Servers => BuildServersStep(),
             ObStep.Route => BuildRouteStep(),
             ObStep.Mode => BuildModeStep(),
@@ -311,6 +317,11 @@ public partial class MainWindow
             DetachOnboardingSizeHandler();
             onboardingHost.IsVisible = false;
             onboardingHost.Children.Clear();
+            if (_obLink != null)
+            {
+                _obLink.Text = null;
+                _obLink = null;
+            }
             scrollWelcome.Opacity = 1;
             gridBody.IsEnabled = true;
             if (connect && CanFinishWithConnection() && !_quitStarted)
@@ -328,7 +339,7 @@ public partial class MainWindow
 
     #region Steps
 
-    private Control BuildWelcomeStep()
+    private ListBox BuildLanguageSwitch()
     {
         var language = new ListBox
         {
@@ -351,28 +362,7 @@ public partial class MainWindow
             }
         };
 
-        SetPrimary(L.ObStart, accent: true, () => GoTo(ObStep.Servers));
-        return new StackPanel
-        {
-            Spacing = 0,
-            Children =
-            {
-                new ShapePath
-                {
-                    Width = 34,
-                    Height = 36,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    Stretch = Stretch.Uniform,
-                    Data = this.FindResource("V2BrandFork") as Geometry,
-                    [!ShapePath.FillProperty] = this.GetResourceObservable("V2Accent").ToBinding(),
-                    Margin = new Thickness(0, 4, 0, 20),
-                },
-                StepTitle(L.ObWelcomeTitle),
-                StepLead(L.ObWelcomeLead),
-                new TextBlock { Classes = { "sectionlabel" }, Text = L.ObLanguage, Margin = new Thickness(0, 26, 0, 8) },
-                language,
-            },
-        };
+        return language;
     }
 
     /// <summary>
@@ -384,7 +374,7 @@ public partial class MainWindow
         try
         {
             _config.UiItem.CurrentLanguage = code;
-            _config.UiItem.V2pnOnboardingStep = (int)ObStep.Welcome;
+            _config.UiItem.V2pnOnboardingStep = (int)ObStep.Servers;
             await ConfigTextHandler.SaveConfig();
             CultureInfo.CurrentUICulture = new CultureInfo(code);
             ShowToast(ToastKind.Info, L.ObLanguageRestart);
@@ -400,85 +390,178 @@ public partial class MainWindow
         }
     }
 
+    private Button BuildObImportButton(TextBox link)
+    {
+        var add = TextButton(L.ObPaste, "accent");
+        add.HorizontalAlignment = HorizontalAlignment.Stretch;
+        add.HorizontalContentAlignment = HorizontalAlignment.Center;
+        add.Height = 42;
+        add.Margin = new Thickness(0, 10, 0, 0);
+        link.TextChanging += (_, _) =>
+        {
+            add.Content = string.IsNullOrWhiteSpace(link.Text) ? L.ObPaste : L.ObAdd;
+            _obImportError = null;
+            RefreshServersStatus();
+        };
+        async Task Submit()
+        {
+            if (string.IsNullOrWhiteSpace(link.Text))
+            {
+                await AddServerViaClipboardAsync();
+            }
+            else
+            {
+                await RunObImportAsync(() => ImportServerTextAsync(link.Text));
+            }
+        }
+        add.Click += async (_, _) => await Submit();
+        link.KeyDown += async (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                await Submit();
+            }
+        };
+        return add;
+    }
+
+    private async Task RunObImportAsync(Func<Task> import)
+    {
+        if (ObBusy || _obFinishing)
+        {
+            return;
+        }
+        _obImporting = true;
+        _obImportError = null;
+        RefreshServersStatus();
+        try
+        {
+            await import();
+        }
+        catch (Exception ex)
+        {
+            // An import exception may contain a private subscription URL.
+            Logging.SaveLog($"V2pn onboarding import: {ex.GetType().Name}");
+            _obImportError = L.LoginAddFailed;
+        }
+        finally
+        {
+            _obImporting = false;
+            RefreshServersStatus();
+        }
+    }
+
+    private Border? _obLoginCard;
+    private TextBlock? _obTitle;
+
     private Control BuildServersStep()
     {
-        var sources = _importSearch is { IsCompletedSuccessfully: true } done ? done.Result : _importSources ?? [];
-        _importSources = sources;
-        var usable = sources.Where(s => !s.Locked).ToList();
-        var step = new StackPanel { Children = { StepTitle(L.ObServersTitle) } };
+        var step = new StackPanel();
+        _obTitle = StepTitle(L.ObWelcomeTitle);
+        step.Children.Add(_obTitle);
         var panel = _obImportOptions = new StackPanel();
         step.Children.Add(panel);
-        panel.Children.Add(StepLead(sources.Count == 0 ? L.ObServersLead : L.ObWelcomeLead));
-
-        _obImportRows.Clear();
-        _obMove = null;
-        // A provider's subscription without copying its link: the code confirmed in its bot (MainWindow.ProviderLogin.cs).
-        // A person with an older partner build's marker gets it first, with that partner's mark: that is why they have V2pn.
-        // Nothing is downloaded for the row; the list of providers comes when it is clicked.
+        panel.Children.Add(StepLead(L.ObWelcomeLead));
+        _obLoginCard = new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, 12, -4, 0), Child = ProviderLoginRow() };
         var loginFirst = V2pnEdition.Instance.Marker != null;
         if (loginFirst)
         {
-            panel.Children.Add(new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, 12, -4, 0), Child = ProviderLoginRow() });
+            panel.Children.Add(_obLoginCard);
         }
-        // Offer the provider's link immediately, even while the asynchronous search is still running.
-        if (!loginFirst)
+
+        // Do not read the clipboard until asked. Keep subscription tokens out of screen recordings and undo history.
+        _obLink = new TextBox
         {
-            panel.Children.Add(new Border { Classes = { "routegroup" }, Margin = new Thickness(-4, 12, -4, 10), Child = ProviderLoginRow() });
-        }
-        var qr = Utils.IsWindows();
-        var tiles = new Grid { ColumnDefinitions = new(qr ? "*,*,*" : "*,*"), ColumnSpacing = 8, Margin = new Thickness(0, loginFirst ? 10 : 0, 0, 0) };
-        var paste = HandTile("SemiIconCopy", L.HandPaste, L.ObPasteHint);
-        paste.Click += async (_, _) =>
-        {
-            _obImportError = null;
-            await AddServerViaClipboardAsync();
-            RefreshServersStatus();
+            PlaceholderText = "https://…  /  vless://…  /  vmess://…",
+            PasswordChar = '●',
+            IsUndoEnabled = false,
+            Margin = new Thickness(0, 16, 0, 0),
         };
-        var sub = HandTile("SemiIconLink", L.HandSubscription, L.ObSubHint);
+        AutomationProperties.SetName(_obLink, L.ObLink);
+        ToolTip.SetTip(_obLink, L.ObLinkHint);
+        panel.Children.Add(_obLink);
+        panel.Children.Add(BuildObImportButton(_obLink));
+
+        _obImportMessage = new TextBlock { Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetLiveSetting(_obImportMessage, Avalonia.Automation.AutomationLiveSetting.Polite);
+        _obImportMessage.Bind(ForegroundProperty, this.GetResourceObservable("V2Unsafe"));
+        panel.Children.Add(_obImportMessage);
+
+        var actions = new WrapPanel { Margin = new Thickness(0, 8, 0, 0), ItemSpacing = 6, LineSpacing = 4 };
+        var sub = TextButton(L.ObManual, "ghost");
         sub.Click += (_, _) =>
         {
             _obImportError = null;
             ViewModel?.ProfilesViewModel.AddSubCmd.Execute().Subscribe();
         };
-        tiles.Children.Add(paste);
-        Grid.SetColumn(sub, 1);
-        tiles.Children.Add(sub);
-        if (qr)
+        actions.Children.Add(sub);
+        if (Utils.IsWindows())
         {
-            var scan = HandTile("SemiIconScan", L.HandQr, L.ObQrHint);
+            var scan = TextButton(L.HandQr, "ghost");
+            ToolTip.SetTip(scan, L.ObQrHint);
             scan.Click += (_, _) => ViewModel?.AddServerViaScanCmd.Execute().Subscribe();
-            Grid.SetColumn(scan, 2);
-            tiles.Children.Add(scan);
+            actions.Children.Add(scan);
         }
-        panel.Children.Add(tiles);
+        panel.Children.Add(actions);
+        if (!loginFirst)
+        {
+            panel.Children.Add(_obLoginCard);
+        }
+        var moves = new StackPanel();
+        panel.Children.Add(moves);
+        _ = FillObSourcesAsync(moves);
+
+        _obSummaryServer = SummaryText();
+        _obSummaryRoute = SummaryText();
+        _obSummaryMode = SummaryText();
+        var editConnection = TextButton(L.ObEditConnection, "subtle");
+        editConnection.Classes.Add("small");
+        editConnection.HorizontalAlignment = HorizontalAlignment.Left;
+        editConnection.Margin = new Thickness(0, 6, 0, 0);
+        editConnection.Click += (_, _) => GoTo(ObStep.Route);
+        _obConnectionSummary = new StackPanel
+        {
+            Margin = new Thickness(0, 16, 0, 0),
+            Spacing = 6,
+            Children = { _obSummaryServer, _obSummaryMode, _obSummaryRoute, editConnection },
+        };
+        step.Children.Add(_obConnectionSummary);
+        RefreshServersStatus();
+        return step;
+    }
+
+    private static TextBlock SummaryText() => new()
+    {
+        TextWrapping = TextWrapping.Wrap,
+        MaxLines = 2,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+    };
+
+    // Discovery can finish after a user starts typing. Replace only the rows beneath the editor.
+    private async Task FillObSourcesAsync(StackPanel panel)
+    {
+        _obImportRows.Clear();
+        _obMove = null;
+        var search = SearchImportSourcesAsync();
+        if (!search.IsCompleted)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Classes = { "muted", "small" }, Text = L.ObLooking, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 16, 0, 0),
+            });
+        }
+        var sources = await search;
+        if (_obImportOptions?.Children.Contains(panel) != true || !OnboardingShown || _obStep != ObStep.Servers)
+        {
+            return;
+        }
+        panel.Children.Clear();
+        _importSources = sources;
+        var usable = sources.Where(s => !s.Locked).ToList();
         if (sources.Count > 0)
         {
             panel.Children.Add(Divider(L.ImportFound));
-        }
-        if (_importSearch is { IsCompleted: false })
-        {
-            // The search takes a few seconds on a first start; the step redraws itself when it ends.
-            panel.Children.Add(new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                Margin = new Thickness(2, 16, 0, 0),
-                Children =
-                {
-                    new ShapePath { Classes = { "spinner" }, VerticalAlignment = VerticalAlignment.Center },
-                    new TextBlock { Classes = { "muted", "small" }, Text = L.ObLooking, VerticalAlignment = VerticalAlignment.Center },
-                },
-            });
-            _ = _importSearch.ContinueWith(_ => Dispatcher.UIThread.Post(() =>
-            {
-                if (OnboardingShown && _obStep == ObStep.Servers)
-                {
-                    GoTo(ObStep.Servers);
-                }
-            }));
-        }
-        if (sources.Count > 0)
-        {
             var rows = new StackPanel { Spacing = 2 };
             var ticks = usable.Count > 1;
             var all = usable.Concat(sources.Where(s => s.Locked)).ToList();
@@ -519,41 +602,17 @@ public partial class MainWindow
                 _obMove = new Button
                 {
                     Theme = this.FindResource("V2Button") as ControlTheme,
-                    Classes = { "accent" },
+                    Classes = { "subtle" },
                     Height = 42,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     HorizontalContentAlignment = HorizontalAlignment.Center,
                     Margin = new Thickness(0, 14, 0, 0),
                 };
-                _obMove.Click += async (_, _) => await ObMoveAsync();
+                _obMove.Click += async (_, _) => await RunObImportAsync(ObMoveAsync);
                 panel.Children.Add(_obMove);
                 UpdateObMove();
             }
         }
-
-        _obImportMessage = new TextBlock { Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap };
-        _obImportMessage.Bind(ForegroundProperty, this.GetResourceObservable("V2Unsafe"));
-        step.Children.Add(_obImportMessage);
-
-        _obSummaryServer = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        _obSummaryRoute = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        _obSummaryMode = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        // A filled button, set off from the summary: as a ghost it read as a fourth line of the summary.
-        var editConnection = TextButton(L.ObEditConnection, "subtle");
-        editConnection.Classes.Add("small");
-        editConnection.HorizontalAlignment = HorizontalAlignment.Left;
-        editConnection.Margin = new Thickness(0, 6, 0, 0);
-        editConnection.Click += (_, _) => GoTo(ObStep.Route);
-        _obConnectionSummary = new StackPanel
-        {
-            Margin = new Thickness(0, 16, 0, 0),
-            Spacing = 6,
-            Children = { _obSummaryServer, _obSummaryMode, _obSummaryRoute, editConnection },
-        };
-        step.Children.Add(_obConnectionSummary);
-
-        RefreshServersStatus();
-        return step;
     }
 
     private void UpdateObMove()
@@ -608,15 +667,25 @@ public partial class MainWindow
 
     private void RefreshServersStatus()
     {
-        if (_obStatus == null || _obStep != ObStep.Servers)
+        if (_obStatus == null || _obStep != ObStep.Servers || !OnboardingShown)
         {
             return;
         }
         var count = ServerCount();
-        var downloading = _subUpdatesRunning > 0;
+        var downloading = ObBusy;
+        if (_obTitle != null)
+        {
+            _obTitle.Text = count > 0 ? L.ObDoneTitle : L.ObWelcomeTitle;
+        }
+        _obLanguage!.IsEnabled = !downloading;
         if (_obImportOptions != null)
         {
             _obImportOptions.IsVisible = count == 0;
+            _obImportOptions.IsEnabled = !downloading;
+            if (count > 0 && !string.IsNullOrEmpty(_obLink?.Text))
+            {
+                _obLink.Text = null;
+            }
         }
         if (_obImportMessage != null)
         {
@@ -626,33 +695,40 @@ public partial class MainWindow
         if (_obConnectionSummary != null)
         {
             _obConnectionSummary.IsVisible = count > 0;
+            _obConnectionSummary.IsEnabled = !downloading;
             _obSummaryServer!.Text = string.Format(L.ObServerSummary, _serverName ?? L.NoServer);
             _obSummaryMode!.Text = string.Format(L.ObModeSummary, OnboardingConnectionMode());
             _obSummaryRoute!.Text = string.Format(L.ObRouteSummary, OnboardingRoute());
+            ToolTip.SetTip(_obSummaryServer, _obSummaryServer.Text);
+            ToolTip.SetTip(_obSummaryRoute, _obSummaryRoute.Text);
         }
         _obStatus.IsVisible = downloading || count > 0;
         _obStatusSpin!.IsVisible = downloading;
         _obStatusTick!.IsVisible = !downloading && count > 0;
         _obStatusText!.Text = downloading
-            ? count > 0 ? $"{L.ObDownloading} {L.ServerCount(count)}" : L.ObDownloading
+            ? _subUpdatesRunning > 0 ? L.ObDownloading : L.ObImporting
             : string.Format(L.ObServersReady, L.ServerCount(count));
+        ToolTip.SetTip(_obStatusText, _obStatusText.Text);
+        _obPrimary!.IsVisible = CanFinishWithConnection();
         if (CanFinishWithConnection())
         {
             SetPrimary(L.ObConnect, accent: true, () => _ = FinishOnboardingAsync(connect: true));
         }
         else
         {
-            SetPrimary(L.ObLater, accent: false, () => _ = FinishOnboardingAsync(connect: false));
+            _obPrimaryAction = null;
         }
     }
 
     private string OnboardingConnectionMode() => _config.UiItem.V2pnPreferTun ? L.ModeVpn
-        : ConnectionPrefs.ProxyMethod(_config) == ESysProxyType.Unchanged ? L.LocalOnly : L.ModeProxy;
+        : ConnectionPrefs.ProxyMethod(_config) switch
+        {
+            ESysProxyType.Unchanged => L.LocalOnly,
+            ESysProxyType.Pac => L.ProxyModePac,
+            _ => L.ProxyMethodSystem,
+        };
 
-    private string OnboardingRoute() =>
-        RoutingPresets.KindOf(ViewModel?.StatusBarViewModel.SelectedRouting?.Id) is { } kind
-            ? RoutingPresets.Title(kind)
-            : ViewModel?.StatusBarViewModel.SelectedRouting?.Remarks ?? "—";
+    private string OnboardingRoute() => SelectedRouteName() ?? "—";
 
     private Control BuildRouteStep()
     {
@@ -763,7 +839,13 @@ public partial class MainWindow
         var needsAdmin = Utils.IsWindows() && !Utils.IsAdministrator();
         var rows = new StackPanel { Spacing = 2 };
         _obModeRows.Clear();
-        var proxy = OptionRow("SemiIconGlobeStroke", L.ModeProxy, L.ObModeProxyHint);
+        var proxyHint = ConnectionPrefs.ProxyMethod(_config) switch
+        {
+            ESysProxyType.Unchanged => string.Format(L.LocalOnlyTip, AppManager.Instance.GetLocalPort(EInboundProtocol.socks)),
+            ESysProxyType.Pac => L.ProxyModePac,
+            _ => L.ObModeProxyHint,
+        };
+        var proxy = OptionRow("SemiIconGlobeStroke", L.ModeProxy, proxyHint);
         var vpn = OptionRow("SemiIconShieldStroked", L.ModeVpn, needsAdmin ? $"{L.ObModeVpnHint} {L.ObModeVpnAdmin}" : L.ObModeVpnHint);
         _obModeRows[false] = proxy;
         _obModeRows[true] = vpn;
@@ -847,7 +929,7 @@ public partial class MainWindow
         {
             SetPrimary(L.ObConnect, accent: true, () => _ = FinishOnboardingAsync(connect: true));
             _obSecondary!.Content = L.ObNotNow;
-            _obSecondary.IsVisible = true;
+            _obSecondary.IsVisible = !_obNarrow;
             _obSecondary.Click -= ObNotNow;
             _obSecondary.Click += ObNotNow;
         }
@@ -901,34 +983,6 @@ public partial class MainWindow
         };
     }
 
-    /// <summary>A way to add a server: an icon, what it is and a hint, in a tile of its own.</summary>
-    private Button HandTile(string icon, string title, string hint)
-    {
-        var glyph = ObIcon(icon, "i16");
-        glyph.Width = glyph.Height = 20;
-        glyph.HorizontalAlignment = HorizontalAlignment.Left;
-        var tile = new Button
-        {
-            Theme = this.FindResource("V2Button") as ControlTheme,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(12, 10),
-            VerticalContentAlignment = VerticalAlignment.Top,
-            Content = new StackPanel
-            {
-                Spacing = 6,
-                Children =
-                {
-                    glyph,
-                    new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
-                    new TextBlock { Classes = { "muted", "small" }, Text = hint, TextWrapping = TextWrapping.Wrap },
-                },
-            },
-        };
-        AutomationProperties.SetName(tile, title);
-        return tile;
-    }
-
     /// <summary>An option in the same look as the routing modes: icon, title, hint, radio.</summary>
     private Button OptionRow(string icon, string title, string hint, bool recommended = false)
     {
@@ -975,11 +1029,12 @@ public partial class MainWindow
         change.Click += (_, _) => GoTo(step!.Value);
         var name = new TextBlock { Classes = { "muted" }, Text = label, VerticalAlignment = VerticalAlignment.Center };
         var shown = new TextBlock { Text = value, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        ToolTip.SetTip(shown, value);
         Grid.SetColumn(shown, 1);
         Grid.SetColumn(change, 2);
         return new Grid
         {
-            ColumnDefinitions = new("120,*,Auto"),
+            ColumnDefinitions = new("Auto,*,Auto"),
             ColumnSpacing = 8,
             MinHeight = 44,
             Children = { name, shown, change },

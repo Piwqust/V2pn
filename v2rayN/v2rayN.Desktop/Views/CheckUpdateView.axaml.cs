@@ -296,6 +296,8 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
             EV2pnUpdateState.Downloading => string.Format(L.UpdDownloading, latest)
                 + (_updater.Progress.IsNullOrEmpty() ? string.Empty : $"  {_updater.Progress}"),
             EV2pnUpdateState.Ready => string.Format(L.UpdReady, latest),
+            EV2pnUpdateState.Failed when _updater.Error == ResUI.MsgV2pnUpdatePreflight ||
+                _updater.Error == string.Format(ResUI.MsgV2pnUpdateConnectionFailed, latest) => _updater.Error,
             EV2pnUpdateState.Failed => _updater.InstallFailed ? string.Format(L.UpdInstallFailed, latest)
                 : _updater.DownloadFailed ? string.Format(L.UpdDownloadFailed, latest) : L.UpdFailed,
             _ => L.UpdIdle,

@@ -1908,6 +1908,12 @@
   <data name="MsgV2pnOwnPortBusy" xml:space="preserve">
     <value>Порт {0} всё ещё занят ядром из папки V2pn. Дождитесь его завершения и подключитесь снова. Порт для локальной сети останется прежним.</value>
   </data>
+  <data name="MsgV2pnUpdateConnectionFailed" xml:space="preserve">
+    <value>Версия {0} не смогла восстановить связь. V2pn вернул предыдущую версию и профиль.</value>
+  </data>
+  <data name="MsgV2pnUpdatePreflight" xml:space="preserve">
+    <value>Обновление отложено. Не удалось проверить текущий профиль или соединение. V2pn продолжает работать.</value>
+  </data>
   <data name="MsgV2pnPreflightFailed" xml:space="preserve">
     <value>Ядро {0} отклонило новую конфигурацию или не успело её проверить.</value>
   </data>

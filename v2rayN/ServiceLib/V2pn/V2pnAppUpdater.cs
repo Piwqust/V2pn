@@ -142,7 +142,9 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
             if (FailedInstall() is { } failed && failed.Version == version)
             {
                 InstallFailed = true;
-                Fail($"V2pn {version} did not start after it was installed; the previous version was put back.");
+                Fail(failed.Code == "connection_failed"
+                    ? string.Format(ResUI.MsgV2pnUpdateConnectionFailed, version)
+                    : $"V2pn {version} failed its startup check. The previous version was put back.");
                 _ = V2pnUpdateReport.SendAsync(ConfigTextHandler.Config, CurrentVersion, version, failed.Stage, failed.Code);
                 return;
             }
@@ -323,7 +325,10 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };
-            start.ArgumentList.Add("install");
+            var guarded = OperatingSystem.IsWindows();
+            var plan = guarded ? V2pnUpdateGuard.Capture() : null;
+            start.RedirectStandardInput = start.RedirectStandardOutput = guarded;
+            start.ArgumentList.Add(guarded ? V2pnUpdatePlan.Command : "install");
             start.ArgumentList.Add(file);
             start.ArgumentList.Add(Environment.ProcessId.ToString());
             if (run.Root != null)
@@ -342,11 +347,21 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
                 fail("AmazTool did not start.", true);
                 return false;
             }
+            if (plan != null)
+            {
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(75));
+                if (!await V2pnUpdateGuard.PrepareAsync(process, plan, V2pnUpdateGuard.Capture,
+                        () => V2pnWorkGuard.Active, deadline.Token))
+                {
+                    fail(ResUI.MsgV2pnUpdatePreflight, false);
+                    return false;
+                }
+            }
         }
         catch (Exception ex)
         {
-            Logging.SaveLog(Tag, ex);
-            fail("AmazTool did not start.", true);
+            Logging.SaveLog($"{Tag}: update not started ({ex.GetType().Name})");
+            fail(OperatingSystem.IsWindows() ? ResUI.MsgV2pnUpdatePreflight : "AmazTool did not start.", false);
             return false;
         }
         await AppManager.Instance.AppExitAsync(true);

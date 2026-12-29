@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Xml;
 using System.Xml.Linq;
+using ServiceLib;
 
 namespace AmazTool;
 
@@ -16,7 +17,7 @@ namespace AmazTool;
 /// 1.8.0 runs it from the bundle; from 1.8.1 on V2pn starts a copy from outside and passes the bundle
 /// as the root (docs/V2PN-RELEASES.md, "The Mac's updater").
 /// </summary>
-internal static class InstallFlow
+internal static partial class InstallFlow
 {
     private const string FailedMarker = "failed.txt";
 
@@ -26,7 +27,7 @@ internal static class InstallFlow
     private static StreamWriter? _logFile;
 
     /// <param name="root">The app to replace; by default the one this program runs from.</param>
-    public static void Run(string zip, int? appPid, string? root = null)
+    public static void Run(string zip, int? appPid, string? root = null, TextWriter? reply = null, bool standalone = false)
     {
         var workDir = Path.GetDirectoryName(Path.GetFullPath(zip)) ?? Utils.StartupPath();
         OpenLog(workDir);
@@ -46,6 +47,19 @@ internal static class InstallFlow
             return;
         }
 
+        if (OperatingSystem.IsWindows() && reply == null && !standalone &&
+            File.Exists(Path.Combine(installer.Root, "guiConfigs", "guiNConfig.json")))
+        {
+            Log("A configured Windows client must request a guarded update.");
+            RestartIfStopped(installer);
+            return;
+        }
+        using var lease = AcquireLease(installer);
+        if (lease == null)
+        {
+            Log("An update is already running or the app directory is not writable.");
+            return;
+        }
         var staged = false;
         try
         {
@@ -61,6 +75,11 @@ internal static class InstallFlow
                 installer.Stage(package);
             }
             staged = true;
+            if (OperatingSystem.IsWindows() && (reply != null || standalone))
+            {
+                RunGuarded(installer, appPid!.Value, reply, workDir, zip, version);
+                return;
+            }
             WaitForApp(appPid, installer);
             installer.Swap();
         }
@@ -111,7 +130,18 @@ internal static class InstallFlow
         Log("Done.");
     }
 
-    private static void Fail(string workDir, string version, Installer installer, string stage, string code)
+    private static FileStream? AcquireLease(Installer installer)
+    {
+        try
+        {
+            return new FileStream(installer.Work + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static void Fail(string workDir, string version, Installer installer, string stage, string code,
+        V2pnUpdatePlan? previous = null)
     {
         try
         {
@@ -129,18 +159,26 @@ internal static class InstallFlow
             return;
         }
         installer.DeleteWork();
-        RestartIfStopped(installer);
+        RestartIfStopped(installer, previous);
     }
 
     internal static bool IsFailedExit(int? code) => code.HasValue && code.Value != 0;
 
-    private static void RestartIfStopped(Installer installer)
+    private static void RestartIfStopped(Installer installer, V2pnUpdatePlan? previous = null)
     {
         try
         {
             if (!AppIsRunning(installer))
             {
                 using var app = Start(installer);
+                if (previous is { Connected: true } && app != null)
+                {
+                    var timer = Stopwatch.StartNew();
+                    var restored = UpdateTrial.Healthy(true, () => app.HasExited,
+                        timeout => UpdateTrial.Probe(installer, previous, app.Id, timeout),
+                        () => timer.Elapsed, Thread.Sleep);
+                    Log(restored ? "Previous connection restored." : "Previous version restored, connection unconfirmed.");
+                }
             }
         }
         catch (Exception ex)
@@ -167,15 +205,17 @@ internal static class InstallFlow
             ?.ElementsAfterSelf().FirstOrDefault(e => e.Name == "string")?.Value;
     }
 
-    private static Process? Start(Installer installer)
+    private static Process? Start(Installer installer, string? trial = null)
     {
         var exe = installer.AppExecutable();
-        return Process.Start(new ProcessStartInfo
+        var info = new ProcessStartInfo
         {
             FileName = exe,
             WorkingDirectory = Path.GetDirectoryName(exe)!,
             UseShellExecute = false,
-        });
+        };
+        if (trial != null) info.Environment[V2pnUpdatePlan.TrialVariable] = trial;
+        return Process.Start(info);
     }
 
     private static bool AppIsRunning(Installer installer)
@@ -202,7 +242,7 @@ internal static class InstallFlow
     /// Where a process runs from. On Windows this also answers for a copy running as
     /// administrator, which Process.MainModule refuses to describe to a normal process.
     /// </summary>
-    private static string? ProcessPath(Process process)
+    internal static string? ProcessPath(Process process)
     {
         try
         {

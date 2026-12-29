@@ -1926,6 +1926,12 @@ The "Get Certificate" action may fail if a self-signed certificate is used or if
   <data name="MsgV2pnOwnPortBusy" xml:space="preserve">
     <value>A core from the V2pn folder still holds port {0}. Wait for it to exit, then reconnect. Your LAN port stays the same.</value>
   </data>
+  <data name="MsgV2pnUpdateConnectionFailed" xml:space="preserve">
+    <value>V2pn {0} could not restore the connection. The previous version and profile were restored.</value>
+  </data>
+  <data name="MsgV2pnUpdatePreflight" xml:space="preserve">
+    <value>Update postponed. V2pn could not verify the current profile or connection. The app will keep running.</value>
+  </data>
   <data name="MsgV2pnPreflightFailed" xml:space="preserve">
     <value>{0} could not validate the new configuration in time or rejected it.</value>
   </data>

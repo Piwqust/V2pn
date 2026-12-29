@@ -14,6 +14,28 @@ internal static class Program
                 return;
             }
 
+            if (OperatingSystem.IsWindows() && args[0] == "guard-running")
+            {
+                Environment.ExitCode = 1;
+                if (args.Length != 3 || !int.TryParse(args[1], out var activePid) || activePid <= 0)
+                {
+                    Console.WriteLine("guard-running <V2pn PID> <signed pending zip>");
+                    return;
+                }
+                InstallFlow.FromRunningClient(activePid, args[2]);
+                return;
+            }
+
+            if (OperatingSystem.IsWindows() && args[0] == ServiceLib.V2pnUpdatePlan.Command)
+            {
+                if (args.Length != 3 || !int.TryParse(args[2], out var owner) || owner <= 0) return;
+                // Reserve stdout for the private handshake, including when a framework-dependent build logs.
+                var reply = Console.Out;
+                Console.SetOut(TextWriter.Null);
+                InstallFlow.Run(args[1], owner, reply: reply);
+                return;
+            }
+
             // Log all arguments for debugging purposes
             foreach (var arg in args)
             {

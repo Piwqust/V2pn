@@ -29,6 +29,14 @@ internal sealed class Installer
     private readonly List<(string Relative, bool HadOld)> _journal = [];
     private string? _stagedRoot;
     private bool _bundleSwapped;
+    private UpdateState? _state;
+
+    internal void SaveState()
+    {
+        var state = new UpdateState(_root, Work);
+        state.Save();
+        _state = state;
+    }
 
     /// <param name="installRoot">The app folder, or the .app bundle on macOS.</param>
     public Installer(string installRoot, Action<string> log)
@@ -42,6 +50,10 @@ internal sealed class Installer
         _recovery = Path.Combine(work, "recovery");
         _log = log;
     }
+
+    internal string Root => _root;
+    internal string Work => Path.GetDirectoryName(_stage)!;
+    internal string StagedRoot => _stagedRoot ?? throw new InvalidOperationException("Nothing staged.");
 
     public static bool IsBundle(string path) => path.EndsWith(".app", StringComparison.OrdinalIgnoreCase);
 
@@ -302,6 +314,8 @@ internal sealed class Installer
         {
             throw new IOException($"The update could not be fully rolled back. Backup: {_backup}.");
         }
+        _state?.Restore();
+        _state = null;
         File.Delete(_recovery);
     }
 
@@ -309,6 +323,7 @@ internal sealed class Installer
     public void Commit()
     {
         _journal.Clear();
+        _state = null;
         _bundleSwapped = false;
         File.Delete(_recovery);
         DeleteWork();

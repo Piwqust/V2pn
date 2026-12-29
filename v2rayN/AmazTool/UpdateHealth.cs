@@ -40,7 +40,7 @@ internal static class UpdateHealth
                 || !Path.IsPathFullyQualified(before.CorePath)
                 || !Path.GetFullPath(before.CorePath).StartsWith(Path.Combine(root, "bin") + Path.DirectorySeparatorChar,
                     StringComparison.OrdinalIgnoreCase)
-                || (lan && !before.Wildcard) || (systemProxy && !before.ProxyMatches))
+                || lan != before.Wildcard || (systemProxy && !before.ProxyMatches))
                 return false;
 
             // Check the process identities again. A port can change hands during a successful request.
@@ -93,6 +93,15 @@ internal static class UpdateHealth
     }
 
     [SupportedOSPlatform("windows")]
+    internal static int XrayOwner(int appPid, string root, int port)
+    {
+        var state = Observe(appPid, port, false);
+        return state != null && state.ParentPid == appPid &&
+            string.Equals(state.CorePath, Path.Combine(root, "bin", "xray", "xray.exe"), StringComparison.OrdinalIgnoreCase)
+            ? state.CorePid : 0;
+    }
+
+    [SupportedOSPlatform("windows")]
     private static Snapshot? Observe(int appPid, int port, bool systemProxy)
     {
         var listener = FindListener(ReadTable(2), ReadTable(23), port);
@@ -100,7 +109,7 @@ internal static class UpdateHealth
         var (pid, wildcard) = listener.Value;
         using var app = Process.GetProcessById(appPid);
         using var core = Process.GetProcessById(pid);
-        if (app.MainModule?.FileName is not { } appPath || core.MainModule?.FileName is not { } corePath)
+        if (InstallFlow.ProcessPath(app) is not { } appPath || InstallFlow.ProcessPath(core) is not { } corePath)
             return null;
         var state = new Snapshot(appPath, app.StartTime.ToFileTimeUtc(), pid, corePath, core.StartTime.ToFileTimeUtc(),
             ParentOf(pid), wildcard, !systemProxy || WindowsProxyMatches(port));

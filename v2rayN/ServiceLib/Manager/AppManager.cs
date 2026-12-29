@@ -67,6 +67,7 @@ public sealed class AppManager
         }
 
         Logging.Setup();
+        V2pnUpdateGuard.ListenForRollback();
         // V2pn: before any core is started, so the cores take the class V2pn runs at (see V2pnProcessPriority).
         V2pnProcessPriority.EnsureNormal();
         // V2pn: moving from v2rayN copies its files, so it happens before V2pn reads its own.

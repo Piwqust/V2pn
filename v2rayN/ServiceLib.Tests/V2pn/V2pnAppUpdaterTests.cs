@@ -17,9 +17,12 @@ public class V2pnAppUpdaterTests
     private V2pnAppUpdater Updater => V2pnAppUpdater.Instance;
 
     [Before(Test)]
-    public void Setup()
+    public async Task Setup()
     {
         var config = CoreConfigTestFactory.CreateConfig();
+        // An isolated run has no previously initialized download service. Never probe a developer's proxy.
+        config.Inbound[0].LocalPort = -1;
+        await CertPemManager.Instance.Init(config);
         config.CheckUpdateItem = new CheckUpdateItem { UpdateViaProxy = false };
         CoreConfigTestFactory.BindAppManagerConfig(config);
         if (Directory.Exists(PendingDir))

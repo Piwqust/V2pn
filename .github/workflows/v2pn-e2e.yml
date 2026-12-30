@@ -1,10 +1,15 @@
 name: V2pn end to end
 
+# Two jobs, both on real cores and local servers, without touching the system proxy.
+#
 # Nightly and on demand: V2pn, packaged as a release packages it, gets a subscription whose servers really work
 # (a local VLESS server run by the xray of tools/cores.lock.json, served by tools/demo/demo_sub.py), connects in
 # Proxy mode on its own port without touching the system proxy, and carries a request through that server to a
 # local HTTP server. v2pnctl drives it: no window is clicked (tools/app-check.ps1 -Connect). The screenshot, V2pn's
 # logs and the demo server's output are attached to the run.
+#
+# The always-connected mode (tools/always_on_e2e.py): servers, a country and a subscription die, the core and V2pn itself
+# are killed. The runner works as administrator, so this is also where a V2pn with those rights is brought back by Windows.
 on:
   schedule:
     - cron: '23 2 * * *'
@@ -53,4 +58,42 @@ jobs:
         with:
           name: windows-e2e
           path: ${{ runner.temp }}/app-check/evidence
+          if-no-files-found: warn
+
+  always-on:
+    name: The always-connected mode
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      # With the cores: the test runs its servers on the same xray.
+      - name: Package
+        shell: pwsh
+        run: |
+          ./tools/release.ps1 -Version 0.0.1 -Arch x64 -NoInstaller -NoManifest -OutDir out -UpdateSources http://127.0.0.1:9/releases
+          Expand-Archive out/V2pn-windows-x64.zip "$env:RUNNER_TEMP/always-on-app"
+
+      # Not in the temp folder of the user: V2pn makes no task for a copy there (runner.temp is another folder).
+      - name: Servers die, the core and V2pn are killed
+        shell: pwsh
+        run: |
+          $app = "$env:RUNNER_TEMP/always-on-app/V2pn"
+          python tools/always_on_e2e.py --app $app --cores $app --ctl "$app/v2pnctl.exe" --work "$env:RUNNER_TEMP/always-on" --only country,abroad,elsewhere,nothing,core,port,crash
+          exit $LASTEXITCODE
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-always-on
+          path: ${{ runner.temp }}/always-on/app/guiLogs
           if-no-files-found: warn

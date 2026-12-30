@@ -877,7 +877,8 @@ public class V2pnAlwaysOnTests
         const string exe = @"C:\Users\A & B\V2pn\V2pn.exe";
         foreach (var admin in new[] { true, false })
         {
-            var xml = V2pnRevive.TaskXml(exe, admin);
+            // A checkout on Windows may give the source, and so the text in it, other line ends.
+            var xml = V2pnRevive.TaskXml(exe, admin).ReplaceLineEndings("\n");
             var task = System.Xml.Linq.XDocument.Parse(xml[(xml.IndexOf("?>", StringComparison.Ordinal) + 2)..]);
             await task.Descendants().First(e => e.Name.LocalName == "Command").Value.Should().BeEqualTo(exe);
             await xml.Contains(admin ? "HighestAvailable" : "LeastPrivilege").Should().BeTrue();

@@ -18,7 +18,8 @@ sandbox's folder.
                downloads them again by itself and does not blame the servers. Downloads about 100 MB.
     crash      V2pn itself is killed: Windows starts it again (the task V2pnRevive), and one that was closed stays closed. Needs
                a published single-file build and a --work folder outside the temp folder and bin/: V2pn makes no task for a
-               throwaway copy. The task is removed at the end; do not run it while the V2pn in use has the mode on.
+               throwaway copy. The task is removed at the end; do not run it while the V2pn in use has the mode on. Run as
+               administrator (CI does), V2pn has to come back as administrator.
     home       PL-1 is back: V2pn returns after it has answered twice. Takes about 14 minutes.
 
 Needs internet access (the check addresses of V2pn) and a name that resolves to 127.0.0.1 (sslip.io): V2pn does not take a
@@ -174,12 +175,16 @@ class App:
     def core_pid(self):
         return next(iter(self.pids("xray.exe")), None)
 
-    def log(self):
+    def starts(self):
+        """How each V2pn was started: "...; as administrator; arguments: --revive"."""
+        return [line.split("V2pn: ", 1)[1] for line in self.log("as administrator")]
+
+    def log(self, what="always on"):
         folder = os.path.join(self.dir, "guiLogs")
         lines = []
         for name in sorted(f for f in os.listdir(folder) if f[:2] == "20"):
             with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
-                lines += [line.rstrip() for line in f if "always on" in line]
+                lines += [line.rstrip() for line in f if what in line]
         return lines
 
 
@@ -346,6 +351,10 @@ def main():
             check(state is not None and len(new) == 1 and new != old, "started again and connected to %s in %.0f s" % (app.where(), time.monotonic() - began))
             time.sleep(2)
             print("       requests failed for %.0f s" % traffic.longest())
+            starts = app.starts()
+            print("       " + "\n       ".join(starts[-2:]))
+            check(len(starts) > 1 and "--revive" in starts[-1] and ("not as administrator" in starts[-1]) == ("not as administrator" in starts[-2]),
+                  "Windows started it, with the rights it had")
             # As if the person had closed it: the trail says so.
             for pid in new:
                 subprocess.run(["taskkill", "/F", "/PID", str(pid)], stdout=subprocess.DEVNULL, creationflags=HIDDEN)

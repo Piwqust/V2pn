@@ -88,6 +88,34 @@ public static class SysProxyHandler
         return true;
     }
 
+    /// <summary>
+    /// V2pn: V2pn has set the system proxy and Windows uses another one now, or none: a program changed it since. PAC and
+    /// "don't change system settings" are never "taken": V2pn has no single value to compare there.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    internal static bool WindowsProxyTaken(Config config)
+    {
+        if (config.TunModeItem.EnableTun || config.SystemProxyItem.SysProxyType != ESysProxyType.ForcedChange
+            || (!V2pnInfo.IsRelease && Environment.GetEnvironmentVariable("V2PN_KEEP_SYSTEM_PROXY") == "1"))
+        {
+            return false;
+        }
+        try
+        {
+            var (expected, _) = GetWindowsProxyString(config, AppManager.Instance.GetLocalPort(EInboundProtocol.socks));
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings", false);
+            return key != null && ProxyTaken(key.GetValue("ProxyEnable") is int on && on != 0, key.GetValue("ProxyServer") as string, expected);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(_tag, ex);
+            return false;
+        }
+    }
+
+    internal static bool ProxyTaken(bool enabled, string? server, string expected) =>
+        !enabled || !string.Equals(server?.Trim(), expected.Trim(), StringComparison.OrdinalIgnoreCase);
+
     private static string SanitizeExceptions(Config config)
     {
         var exceptions = config.SystemProxyItem.SystemProxyExceptions;

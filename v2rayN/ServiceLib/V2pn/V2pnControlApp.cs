@@ -51,8 +51,13 @@ public sealed class V2pnControlApp(Config config, StatusBarViewModel status, V2p
     public Task<JsonObject> StatusAsync() => ui.InvokeAsync(async () =>
     {
         var server = await ConfigDbQuery.GetProfileItem(config.IndexId);
-        return V2pnControlData.Status(ui.Snapshot(), status.CurrentAvailability, status.AvailabilityCheckedAt, config.UiItem.V2pnPreferTun,
+        var data = V2pnControlData.Status(ui.Snapshot(), status.CurrentAvailability, status.AvailabilityCheckedAt, config.UiItem.V2pnPreferTun,
             server, server == null ? null : ui.CountryOf(server), status.SelectedRouting?.Id, V2pnCoreWatch.CoreError);
+        if (V2pnAlwaysOn.On(config))
+        {
+            data["alwaysOn"] = V2pnControlData.AlwaysOn(V2pnAlwaysOn.Item(config), V2pnAlwaysOn.Status);
+        }
+        return data;
     });
 
     // The servers people see: the ones a partner hides are not listed, as in the window.

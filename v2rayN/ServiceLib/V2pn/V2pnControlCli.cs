@@ -389,6 +389,8 @@ public static class V2pnControlCli
         "reconnecting" => t.T("Reconnecting", "Переподключение"),
         "connecting" => t.T("Connecting", "Подключение"),
         "checking" => t.T("Checking the connection", "Проверка соединения"),
+        "searching" => t.T("Looking for a server that works", "Ищет рабочий сервер"),
+        "no-internet" => t.T("Waiting: the computer has no internet", "Ждёт: на компьютере нет интернета"),
         "local-only" => t.T("On, the local proxy port only", "Подключено, только локальный порт"),
         "vpn-connected" => t.T("Connected in VPN mode", "Подключено в режиме VPN"),
         "proxy-connected" => t.T("Connected in proxy mode", "Подключено в режиме прокси"),
@@ -441,6 +443,12 @@ public static class V2pnControlCli
                 line += $", {Ago(nowUtc - when, t)}";
             }
             sb.AppendLine(line);
+        }
+        if (status["alwaysOn"] is JsonObject always)
+        {
+            var (switches, down) = (V2pnControlJson.Long(always["switches"]) ?? 0, V2pnControlJson.Long(always["downSeconds"]) ?? 0);
+            sb.AppendLine(t.T($"Always connected: on, server changes: {switches}, without a connection: {down} s",
+                $"Всегда на связи: включено, смен сервера: {switches}, без связи: {down} сек"));
         }
         if (status["pendingConfirm"] is JsonObject pending)
         {

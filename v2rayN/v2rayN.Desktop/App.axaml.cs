@@ -84,6 +84,8 @@ public partial class App : Application
 
     private async Task QuitAfterUiErrorsAsync()
     {
+        // Not the person's choice: with the always-connected mode on, V2pn is started again.
+        V2pnRunTrail.MarkFaulted("the window kept failing");
         if (TrayWindow is { } window)
         {
             await window.RequestQuitAsync();

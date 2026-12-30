@@ -16,8 +16,12 @@ public static class V2pnRunTrail
     private static volatile bool _ending;
     private static DateTimeOffset _started;
     private static string _startedBy = string.Empty;
+    // The always-connected mode is on: a run that ended by accident is to be started again (V2pnRevive).
+    private static volatile bool _guard;
+    // Why this run counts as an accident although it closes in good order; null when it does not.
+    private static volatile string? _faulted;
 
-    private enum RunState
+    internal enum RunState
     {
         Running,
         Exiting,
@@ -25,7 +29,8 @@ public static class V2pnRunTrail
         Crashed,
     }
 
-    private sealed record RunRecord(int Pid, DateTimeOffset Started, DateTimeOffset Alive, RunState State, string StartedBy, string Detail);
+    private sealed record RunRecord(int Pid, DateTimeOffset Started, DateTimeOffset Alive, RunState State, string StartedBy, string Detail,
+        bool Guard);
 
     private static string RecordPath => Utils.GetLogPath("run.txt");
 
@@ -39,6 +44,8 @@ public static class V2pnRunTrail
                 return;
             }
             _begun = true;
+            // From the first line: a V2pn that is killed in its first seconds is started again too.
+            _guard = V2pnAlwaysOn.On(ConfigTextHandler.Config);
             using var me = Process.GetCurrentProcess();
             _started = new DateTimeOffset(me.StartTime);
         }
@@ -75,6 +82,49 @@ public static class V2pnRunTrail
             Logging.SaveLog(nameof(V2pnRunTrail), ex);
         }
     }
+
+    /// <summary>Whether this run is to be started again if it ends by accident; written at once, a crash gives no warning.</summary>
+    internal static void Guard(bool on)
+    {
+        if (_guard == on)
+        {
+            return;
+        }
+        _guard = on;
+        if (!_ending)
+        {
+            TryWrite(RunState.Running, null);
+        }
+    }
+
+    /// <summary>V2pn is about to end because it is broken, not because the person closed it.</summary>
+    public static void MarkFaulted(string why)
+    {
+        _faulted = why;
+        _ending = true;
+        TryWrite(RunState.Crashed, why);
+    }
+
+    /// <summary>For a run started by the task (V2pnRevive): the last V2pn was guarded and nobody closed it.</summary>
+    internal static bool EndedByAccident()
+    {
+        if (Read() is not { } last)
+        {
+            return false;
+        }
+        var boot = DateTimeOffset.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
+        return EndedByAccident(last.Guard, last.State, last.Alive, StillRunning(last), boot);
+    }
+
+    /// <summary>
+    /// A run that was closed stays closed, until Windows itself was started again after it: Windows closes every program
+    /// when it restarts, and that is not the person's choice either.
+    /// </summary>
+    internal static bool EndedByAccident(bool guard, RunState state, DateTimeOffset alive, bool stillRunning, DateTimeOffset boot) =>
+        guard && !stillRunning && (state is RunState.Running or RunState.Crashed || boot > alive);
+
+    /// <summary>V2pn is closing.</summary>
+    internal static bool Ending => _ending;
 
     public static void MarkExiting()
     {
@@ -367,6 +417,10 @@ public static class V2pnRunTrail
             {
                 return false;
             }
+            if (_faulted is { } why && state != RunState.Crashed)
+            {
+                (state, detail) = (RunState.Crashed, why);
+            }
             var path = RecordPath;
             var text = string.Join('\n',
                 $"pid={Environment.ProcessId}",
@@ -374,7 +428,8 @@ public static class V2pnRunTrail
                 $"alive={DateTimeOffset.Now:o}",
                 $"state={state}",
                 $"startedBy={OneLine(_startedBy)}",
-                $"detail={OneLine(detail)}");
+                $"detail={OneLine(detail)}",
+                $"guard={(_guard ? 1 : 0)}");
             // Written beside and moved over, so a kill in the middle never leaves half a record.
             var temp = path + ".tmp";
             File.WriteAllText(temp, text);
@@ -408,7 +463,8 @@ public static class V2pnRunTrail
             {
                 return null;
             }
-            return new RunRecord(pid, started, alive, state, values.GetValueOrDefault("startedBy") ?? string.Empty, values.GetValueOrDefault("detail") ?? string.Empty);
+            return new RunRecord(pid, started, alive, state, values.GetValueOrDefault("startedBy") ?? string.Empty, values.GetValueOrDefault("detail") ?? string.Empty,
+                values.GetValueOrDefault("guard") == "1");
         }
         catch
         {

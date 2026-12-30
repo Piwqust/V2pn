@@ -338,6 +338,11 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
     // Desktop-only choices stay in the form until the same validation as the rest of the settings has passed.
     public ESysProxyType? ProxyMethodChoice { get; set; }
     public bool? AutoSwitchChoice { get; set; }
+    public bool? AlwaysOnChoice { get; set; }
+
+    /// <summary>Turns the always-connected mode on or off with everything that belongs to it; the main window's model sets it.</summary>
+    public Func<bool, Task>? SetAlwaysOn { get; set; }
+
     public EV2pnControlLevel? ControlChoice { get; set; }
 
     internal static bool ValidLocalPort(int port, bool second, bool lan, bool separate)
@@ -519,6 +524,11 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
             if (autoRunChanged)
             {
                 await Task.Run(() => AutoStartupHandler.UpdateTask(_config));
+            }
+            // After the sign-in entry above: the mode turns that one on.
+            if (AlwaysOnChoice is { } alwaysOn && alwaysOn != V2pnAlwaysOn.On(_config) && SetAlwaysOn != null)
+            {
+                await SetAlwaysOn(alwaysOn);
             }
             AppManager.Instance.Reset();
             // May ask Windows for administrator rights; a "no" keeps the settings and says what is not in place.

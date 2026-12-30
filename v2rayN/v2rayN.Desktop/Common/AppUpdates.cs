@@ -24,7 +24,8 @@ internal static class AppUpdates
     public static async Task<bool> InstallPendingAtStartAsync(Config config, Action<string> announce)
     {
         var updater = V2pnAppUpdater.Instance;
-        if (!Auto(config) || !updater.Supported || updater.FindPending() is not { } pending)
+        // In the always-connected mode nobody may be there to see an update fail: it waits for the person's click.
+        if (V2pnAlwaysOn.On(config) || !Auto(config) || !updater.Supported || updater.FindPending() is not { } pending)
         {
             return false;
         }

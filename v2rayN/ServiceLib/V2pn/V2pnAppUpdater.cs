@@ -364,6 +364,8 @@ public sealed partial class V2pnAppUpdater : ReactiveObject
             fail(OperatingSystem.IsWindows() ? ResUI.MsgV2pnUpdatePreflight : "AmazTool did not start.", false);
             return false;
         }
+        // From here on V2pn's own files are replaced: nothing may start V2pn.exe meanwhile.
+        await V2pnRevive.SuspendAsync();
         await AppManager.Instance.AppExitAsync(true);
         return true;
     }

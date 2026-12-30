@@ -19,7 +19,7 @@ public sealed record V2pnConnectionDisplay(
     AvailabilityCheckResult Check,
     DateTime? CheckedAt)
 {
-    public bool Busy => Verdict is EV2pnVerdict.Connecting or EV2pnVerdict.Reconnecting;
+    public bool Busy => Verdict is EV2pnVerdict.Connecting or EV2pnVerdict.Reconnecting or EV2pnVerdict.Searching;
 
     public static V2pnConnectionDisplay Create(V2pnConnectionSnapshot snapshot, AvailabilityCheckResult check, DateTime? checkedAt)
     {

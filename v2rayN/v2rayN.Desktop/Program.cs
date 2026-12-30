@@ -32,6 +32,13 @@ internal class Program
             return;
         }
 
+        // V2pn: the task of the always-connected mode asks every minute; it goes on only when V2pn crashed (V2pnRevive).
+        if (args.Contains(V2pnRevive.Arg) && !V2pnRevive.ShouldStart(Utils.GetMd5(Utils.GetExePath())))
+        {
+            Environment.Exit(0);
+            return;
+        }
+
         if (OnStartup(args) == false)
         {
             Environment.Exit(Environment.ExitCode);
@@ -51,8 +58,9 @@ internal class Program
             ProgramStarted = new EventWaitHandle(false, EventResetMode.AutoReset, exePathKey, out var bCreatedNew);
             if (!rebootas && !bCreatedNew)
             {
-                // v2pnctl found no channel, yet V2pn runs (one that predates it): its window must not come up.
-                if ((Args ?? []).Any(t => t == Global.TrayArg))
+                // v2pnctl found no channel, yet V2pn runs (one that predates it): its window must not come up. Nor for a start
+                // nobody made by hand: after a restart of Windows the sign-in entry and the reviving task may both come.
+                if ((Args ?? []).Any(t => t is Global.TrayArg or Global.AutostartArg or V2pnRevive.Arg))
                 {
                     return false;
                 }
@@ -88,7 +96,7 @@ internal class Program
         }
 
         StartedAtSignIn = (Args ?? []).Any(t => t == Global.AutostartArg);
-        StartedInTray = (Args ?? []).Any(t => t == Global.TrayArg);
+        StartedInTray = (Args ?? []).Any(t => t is Global.TrayArg or V2pnRevive.Arg);
         StartupLink = V2pnDeepLink.FromArgs(Args);
 
         if (!AppManager.Instance.InitApp(StartedAtSignIn || StartedInTray ? null : V2pnRecoveryPrompt.Confirm))

@@ -328,6 +328,40 @@ public class V2pnKillSwitchItem
     public List<string>? Apps { get; set; }
 }
 
+/// <summary>
+/// V2pn: "Всегда на связи" (V2pnAlwaysOn). Off by default: a person who is at the computer may prefer to be asked before
+/// the country changes.
+/// </summary>
+public class V2pnAlwaysOnItem
+{
+    public bool Enabled { get; set; }
+
+    // The computer does not go to sleep by itself while the mode keeps a connection.
+    public bool KeepAwake { get; set; } = true;
+
+    // After a move to another country: back to the country the person chose, once it has answered for a while.
+    public bool ReturnHome { get; set; } = true;
+
+    // The server the person chose, with its country and subscription in case an update takes it away.
+    public string? HomeId { get; set; }
+
+    public string? HomeCountry { get; set; }
+
+    public string? HomeSubId { get; set; }
+
+    // The server V2pn put in its place; null while the person's own one is used.
+    public string? StandInId { get; set; }
+
+    // What happened since the mode was turned on: Unix seconds, moves to another server, seconds without a connection.
+    public long Since { get; set; }
+
+    public int Switches { get; set; }
+
+    public long DownSeconds { get; set; }
+
+    public long LastDown { get; set; }
+}
+
 /// <summary>The way that made one server work on one network.</summary>
 public class V2pnBypassLearned
 {

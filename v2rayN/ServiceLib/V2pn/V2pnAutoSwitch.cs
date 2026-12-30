@@ -52,9 +52,10 @@ public sealed class V2pnAutoSwitch
     /// <summary>
     /// Whether V2pn may switch by itself now: left on, and no command waiting for its confirmation. While one waits,
     /// what happens to a failing connection is the revert's to decide; a server V2pn picked meanwhile would pass for
-    /// somebody's choice, and the revert would leave it.
+    /// somebody's choice, and the revert would leave it. In the always-connected mode the supervisor of that mode decides
+    /// (<see cref="V2pnAlwaysOn"/>); two of them would pull the connection apart.
     /// </summary>
-    public static bool MayAct(Config config, bool commandWaiting) => Enabled(config) && !commandWaiting;
+    public static bool MayAct(Config config, bool commandWaiting) => Enabled(config) && !commandWaiting && !V2pnAlwaysOn.On(config);
 
     /// <summary>The next step after a check of <paramref name="serverId"/> that gave <paramref name="result"/>.</summary>
     public EV2pnAutoAction OnResult(bool enabled, bool connected, string? serverId, AvailabilityCheckResult result, DateTime now)

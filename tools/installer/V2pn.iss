@@ -379,31 +379,38 @@ begin
   Result := Pos(Lowercase(AppDir() + '\'), Lowercase(Value)) > 0;
 end;
 
+// Through the Task Scheduler's own object: schtasks prints paths in the console's code page, which
+// mangles a Cyrillic user name. A task made with administrator rights stays: it cannot be removed without them.
+procedure RemoveTask(Name: String);
+var
+  Scheduler, Folder, Task: Variant;
+begin
+  try
+    Scheduler := CreateOleObject('Schedule.Service');
+    Scheduler.Connect();
+    Folder := Scheduler.GetFolder('\');
+    Task := Folder.GetTask(Name);
+    if PointsHere(Task.Definition.Actions.Item(1).Path) then
+      Folder.DeleteTask(Name, 0);
+  except
+    Log('Task ' + Name + ': ' + GetExceptionMessage);
+  end;
+end;
+
 // What V2pn set up for itself and that would point at a missing V2pn.exe: the start at sign-in (a Run
-// value or the V2pnAutoRun task, AutoStartupHandler.cs) and v2pn:// links (V2pnDeepLink.RegisterScheme).
+// value or the V2pnAutoRun task, AutoStartupHandler.cs), the task that starts it again after a crash (V2pnRevive.cs)
+// and v2pn:// links (V2pnDeepLink.RegisterScheme).
 // Only entries that point into this folder; another copy of V2pn keeps its own.
 procedure RemoveIntegration();
 var
   Value: String;
-  Scheduler, Folder, Task: Variant;
   Code: Integer;
 begin
   if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'V2pnAutoRun', Value) and PointsHere(Value) then
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'V2pnAutoRun');
 
-  // Through the Task Scheduler's own object: schtasks prints paths in the console's code page, which
-  // mangles a Cyrillic user name. A task made with administrator rights stays: it cannot be removed without them.
-  try
-    Scheduler := CreateOleObject('Schedule.Service');
-    Scheduler.Connect();
-    Folder := Scheduler.GetFolder('\');
-    Task := Folder.GetTask('V2pnAutoRun');
-    Value := Task.Definition.Actions.Item(1).Path;
-    if PointsHere(Value) then
-      Folder.DeleteTask('V2pnAutoRun', 0);
-  except
-    Log('Sign-in task: ' + GetExceptionMessage);
-  end;
+  RemoveTask('V2pnRevive');
+  RemoveTask('V2pnAutoRun');
 
   if RegQueryStringValue(HKCU, 'Software\Classes\v2pn\shell\open\command', '', Value) and PointsHere(Value) then
     RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\v2pn');

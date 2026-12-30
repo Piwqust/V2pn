@@ -42,5 +42,8 @@ public class Config
     // V2pn: the kill switch (V2pnKillSwitch).
     public V2pnKillSwitchItem? V2pnKillSwitchItem { get; set; }
 
+    // V2pn: the mode that never gives a connection up (V2pnAlwaysOn).
+    public V2pnAlwaysOnItem? V2pnAlwaysOnItem { get; set; }
+
     #endregion other entities
 }

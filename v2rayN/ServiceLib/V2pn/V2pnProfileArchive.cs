@@ -108,6 +108,7 @@ public static class V2pnProfileArchive
         cfg.UiItem.V2pnDevMode = current.UiItem.V2pnDevMode;
         cfg.UiItem.V2pnDevSource = current.UiItem.V2pnDevSource;
         cfg.V2pnKillSwitchItem = current.V2pnKillSwitchItem;
+        cfg.V2pnAlwaysOnItem = current.V2pnAlwaysOnItem;
         var json = JsonUtils.Serialize(cfg, true, true);
         if (string.IsNullOrEmpty(json)) throw new InvalidDataException();
         File.WriteAllText(pathConfig, json);

@@ -156,7 +156,9 @@ public partial class MainWindowViewModel
                 }
                 return;
             }
-            if (!result.CanSearchForReplacement || !_bypassAutoLooked.Add(key))
+            // The always-connected mode moves to a server that answers, which takes seconds; trying the ways on a dead one takes
+            // a minute and more. It comes back to the ways when no server answers at all (TryBypassAsync).
+            if (V2pnAlwaysOn.On(_config) || !result.CanSearchForReplacement || !_bypassAutoLooked.Add(key))
             {
                 return;
             }

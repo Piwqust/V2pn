@@ -20,6 +20,8 @@ public static class V2pnControlData
         EV2pnVerdict.Connecting => "connecting",
         EV2pnVerdict.Checking => "checking",
         EV2pnVerdict.LocalOnly => "local-only",
+        EV2pnVerdict.Searching => "searching",
+        EV2pnVerdict.NoInternet => "no-internet",
         EV2pnVerdict.VpnConnected => "vpn-connected",
         EV2pnVerdict.ProxyConnected => "proxy-connected",
         _ => "check-problem",
@@ -48,7 +50,7 @@ public static class V2pnControlData
         var on = V2pnConnectionVerdict.Protection(snapshot) != EV2pnProtection.Off;
         var settled = verdict switch
         {
-            EV2pnVerdict.Connecting or EV2pnVerdict.Reconnecting or EV2pnVerdict.Checking => false,
+            EV2pnVerdict.Connecting or EV2pnVerdict.Reconnecting or EV2pnVerdict.Checking or EV2pnVerdict.Searching => false,
             EV2pnVerdict.CheckProblem => snapshot.Check != AvailabilityState.Unchecked,
             _ => true,
         };
@@ -99,6 +101,25 @@ public static class V2pnControlData
         }
         return status;
     }
+
+    /// <summary>The always-connected mode: what it does now and what it has done since it was turned on.</summary>
+    public static JsonObject AlwaysOn(V2pnAlwaysOnItem item, V2pnAlwaysOnStatus status) => new()
+    {
+        ["phase"] = status.Phase switch
+        {
+            EV2pnAlwaysOnPhase.Watching => "watching",
+            EV2pnAlwaysOnPhase.NoInternet => "no-internet",
+            EV2pnAlwaysOnPhase.Searching => "searching",
+            EV2pnAlwaysOnPhase.Switching => "switching",
+            EV2pnAlwaysOnPhase.Waiting => "waiting",
+            _ => "idle",
+        },
+        ["since"] = DateTimeOffset.FromUnixTimeSeconds(item.Since).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+        ["switches"] = item.Switches,
+        ["downSeconds"] = item.DownSeconds,
+        ["homeCountry"] = Country(item.HomeCountry),
+        ["standIn"] = item.StandInId.IsNotEmpty(),
+    };
 
     /// <summary>
     /// The servers, in the order V2pn keeps them, the ones a partner hides already left out. <paramref name="country"/>

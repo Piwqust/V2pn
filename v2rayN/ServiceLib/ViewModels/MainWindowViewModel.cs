@@ -326,7 +326,11 @@ public partial class MainWindowViewModel : MyReactiveObject
         // The app is closing: a network event now must not restart the core that is being stopped, or start a check.
         AppEvents.AppExitRequested
             .AsObservable()
-            .Subscribe(_ => _networkWatch?.Dispose());
+            .Subscribe(_ =>
+            {
+                _networkWatch?.Dispose();
+                _alwaysOnEnd.Cancel();
+            });
 
         Initialized = Init();
     }
@@ -363,7 +367,11 @@ public partial class MainWindowViewModel : MyReactiveObject
             await V2pnNetworkId.RefreshAsync();
         }
         await Reload();
-        _networkWatch = new V2pnNetworkWatch(OnNetworkSettledAsync);
+        _networkWatch = new V2pnNetworkWatch(async reason =>
+        {
+            await OnNetworkSettledAsync(reason);
+            _alwaysOn?.Nudge();
+        });
         _networkWatch.Start();
         // The adapters as they are now, so the first network event can say what changed.
         _ = Task.Run(V2pnNetworkSnapshot.Change);
@@ -730,7 +738,7 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     private async Task OptionSettingAsync(int startPage = 0, string? search = null)
     {
-        var settingViewModel = new OptionSettingViewModel { StartPage = startPage, SearchText = search, ConfirmInterruption = ConfirmInterruption };
+        var settingViewModel = new OptionSettingViewModel { StartPage = startPage, SearchText = search, ConfirmInterruption = ConfirmInterruption, SetAlwaysOn = SetAlwaysOnAsync };
         var ret = await AppManager.Instance.WindowDialog.ShowDialogAsync(settingViewModel);
         if (ret == true)
         {
@@ -862,6 +870,17 @@ public partial class MainWindowViewModel : MyReactiveObject
         var hold = action == V2pnKillSwitch.FailureAction.Holding;
         V2pnKillSwitch.SetHolding(hold);
         V2pnCoreWatch.MarkFailed(failure, detail, error);
+        if (V2pnAlwaysOn.Keeping(_config))
+        {
+            // Not given up: the supervisor of the always-connected mode finds what does start (V2pnAlwaysOnSupervisor).
+            // With the kill switch on, the internet stays closed until then.
+            Logging.SaveLog($"V2pn always on: the connection failed ({failure}{(hold ? ", held by the kill switch" : string.Empty)}), going on: {V2pnCoreWatch.FailureDetail}");
+            if (!_alwaysOnActs)
+            {
+                _alwaysOn?.Nudge();
+            }
+            return;
+        }
         if (hold)
         {
             Logging.SaveLog($"V2pn: the connection failed ({failure}) and the kill switch holds the internet closed: {V2pnCoreWatch.FailureDetail}");
@@ -931,6 +950,11 @@ public partial class MainWindowViewModel : MyReactiveObject
         // If a reload is running, it goes once more for this request (V2pnReloadGate).
         _reloadGate.Request();
         await _reloadGate.RunAsync(ReloadOnceAsync, ex => Logging.SaveLog(nameof(Reload), ex));
+        if (!_alwaysOnActs)
+        {
+            // Connected, disconnected or another server: the always-connected mode takes notice at once.
+            _alwaysOn?.Nudge();
+        }
     }
 
     private async Task ReloadOnceAsync()

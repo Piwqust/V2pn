@@ -37,6 +37,12 @@ public enum EV2pnVerdict
     /// <summary>The check passed; only the local proxy port is on.</summary>
     LocalOnly,
 
+    /// <summary>The always-connected mode is bringing the connection back: it asks servers, or connects to one.</summary>
+    Searching,
+
+    /// <summary>The computer has no internet of its own; the always-connected mode waits for it.</summary>
+    NoInternet,
+
     VpnConnected,
     ProxyConnected,
 
@@ -52,7 +58,8 @@ public sealed record V2pnConnectionSnapshot(
     EV2pnCoreState Core,
     EV2pnFailure Failure,
     bool KillSwitchHolding,
-    AvailabilityState Check);
+    AvailabilityState Check,
+    EV2pnAlwaysOnPhase AlwaysOn = EV2pnAlwaysOnPhase.Off);
 
 /// <summary>
 /// V2pn: the verdict on the connection as one function of one snapshot. It was worked out inside the main window, so the
@@ -85,6 +92,15 @@ public static class V2pnConnectionVerdict
     {
         var protection = Protection(s);
         var enabled = protection != EV2pnProtection.Off;
+        // The always-connected mode does not give up, so nothing below is the last word while it works on it.
+        if (enabled && s.AlwaysOn is EV2pnAlwaysOnPhase.Searching or EV2pnAlwaysOnPhase.Switching or EV2pnAlwaysOnPhase.Waiting)
+        {
+            return (EV2pnVerdictKind.Checking, EV2pnVerdict.Searching);
+        }
+        if (enabled && s.AlwaysOn == EV2pnAlwaysOnPhase.NoInternet)
+        {
+            return (EV2pnVerdictKind.Warn, EV2pnVerdict.NoInternet);
+        }
         // A failure counts once V2pn gave up (or the person turned it off after one); while it restarts, it does not.
         var fault = !enabled || s.Core == EV2pnCoreState.Failed ? s.Failure : EV2pnFailure.None;
         if (fault != EV2pnFailure.None && s.KillSwitchHolding)

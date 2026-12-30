@@ -185,6 +185,7 @@ public static class V2pnBackups
         old.UiItem.V2pnPreferTun = current.UiItem.V2pnPreferTun;
         old.UiItem.V2pnProxyMethod = current.UiItem.V2pnProxyMethod;
         old.V2pnKillSwitchItem = current.V2pnKillSwitchItem;
+        old.V2pnAlwaysOnItem = current.V2pnAlwaysOnItem;
         old.TunModeItem ??= new();
         old.SystemProxyItem = current.SystemProxyItem;
         old.WebDavItem = current.WebDavItem;

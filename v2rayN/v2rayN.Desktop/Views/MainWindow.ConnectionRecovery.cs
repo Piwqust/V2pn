@@ -242,7 +242,8 @@ public partial class MainWindow
             _replacementSearch.Cancel();
         }
         var searching = _replacementSearch is { IsCancellationRequested: false };
-        btnReplacement.IsVisible = enabled && check.CanSearchForReplacement;
+        // The always-connected mode is looking already; a second search beside it would only hold it back.
+        btnReplacement.IsVisible = enabled && check.CanSearchForReplacement && !V2pnAlwaysOn.On(_config);
         var label = searching ? L.CancelServerSearch
             : ReferenceEquals(_offerOtherCountriesFor, check) ? L.CheckOtherCountries : L.FindWorkingServer;
         txtReplacement.Text = label;

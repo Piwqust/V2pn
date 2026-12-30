@@ -485,6 +485,7 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         var current = ConnectionPrefs.ProxyMethod(_config);
         cmbProxyMethod.SelectedIndex = Math.Max(0, Array.IndexOf(ProxyMethods, current));
         togAutoSwitch.IsChecked = V2pnAutoSwitch.Enabled(_config);
+        togAlwaysOn.IsChecked = V2pnAlwaysOn.On(_config);
 
         var admin = Utils.IsAdministrator();
         txtTunAdminState.Text = admin ? L.TunAdminYes : L.TunAdminNo;
@@ -504,6 +505,7 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
             {
                 model.ControlChoice = (EV2pnControlLevel)Math.Max(0, cmbControl.SelectedIndex);
                 model.AutoSwitchChoice = togAutoSwitch.IsChecked == true;
+                model.AlwaysOnChoice = togAlwaysOn.IsChecked == true;
                 model.ProxyMethodChoice = cmbProxyMethod.SelectedIndex >= 0 ? ProxyMethods[cmbProxyMethod.SelectedIndex] : null;
             }
         };

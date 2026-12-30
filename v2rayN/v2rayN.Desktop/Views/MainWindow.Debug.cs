@@ -113,7 +113,7 @@ public partial class MainWindow
                     case not null when name.StartsWith("panel-", StringComparison.Ordinal) && OffscreenMode.IsOn:
                         if (int.TryParse(name[6..], out var pane))
                         {
-                            if (pane is >= 0 and <= 5) _ = OpenActivityAsync(pane);
+                            if (pane is >= 0 and <= AlwaysOnTab) _ = OpenActivityAsync(pane);
                             if (pane is >= 10 and <= 14) _ = OpenRoutesHubAsync(pane-10);
                             if (pane == 20) _ = ShowDiagnosticsAsync();
                             if (pane >= 21) DebugPreview(pane);

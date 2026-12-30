@@ -91,6 +91,7 @@ public partial class TrayPanel : UserControl
             DispatcherTimer.RunOnce(_close, TimeSpan.FromMilliseconds(700));
         };
         btnSettings.Click += (_, _) => Leave(m => m.TrayOpenSettings());
+        btnAlwaysOn.Click += (_, _) => Leave(m => { m.ShowHideWindow(true); _ = m.OpenActivityAsync(MainWindow.AlwaysOnTab); });
         btnGuard.Click += (_,_) => Leave(m => { m.ShowHideWindow(true); _ = m.OpenActivityAsync(3); });
         btnOpenWide.Click += (_, _) => Leave(m => m.ShowHideWindow(true));
         btnQuit.Click += (_, _) => Leave(static m => { _ = m.RequestQuitAsync(); });
@@ -150,6 +151,7 @@ public partial class TrayPanel : UserControl
 
     internal void Refresh()
     {
+        btnAlwaysOn.Content = (V2pnAlwaysOn.On(ConfigTextHandler.Config) ? "◆ " : string.Empty) + L.AlwaysOn;
         btnGuard.Content = V2pnWorkGuard.Active ? MainWindow.Txt("◆ Работа защищена","◆ Work protected") : MainWindow.Txt("Не прерывать работу","Work protection");
         if (_main?.TrayViewNow() is not { } v)
         {

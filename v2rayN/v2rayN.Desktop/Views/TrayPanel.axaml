@@ -300,7 +300,10 @@
                 </ListBox>
             </StackPanel>
 
-            <Button x:Name="btnGuard" Classes="ghost small" HorizontalAlignment="Stretch" Theme="{StaticResource V2Button}" />
+            <UniformGrid Columns="2" ColumnSpacing="6">
+                <Button x:Name="btnAlwaysOn" Classes="ghost small" HorizontalAlignment="Stretch" Theme="{StaticResource V2Button}" />
+                <Button x:Name="btnGuard" Classes="ghost small" HorizontalAlignment="Stretch" Theme="{StaticResource V2Button}" />
+            </UniformGrid>
             <Border Classes="tsep" />
 
             <!--  Paste, Update, Update through the VPN and the terminal command; then the window, Settings and Quit.  -->

@@ -11,7 +11,8 @@ public partial class MainWindow
     internal static string Txt(string ru,string en) =>
         CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? ru : en;
     private static string[] ActivityLabels => [Txt("Команды","Commands"), Txt("История","History"),
-        Txt("Серверы","Servers"), Txt("Работа","Work"), Txt("Откат","Restore"), Txt("Ресурсы","Resources")];
+        Txt("Серверы","Servers"), Txt("Работа","Work"), Txt("Откат","Restore"), Txt("Ресурсы","Resources"),
+        L.AlwaysOn];
 
     private void AddActivityItems()
     {
@@ -24,6 +25,7 @@ public partial class MainWindow
         }
         Add(Txt("Поиск команд   Ctrl+K","Find commands   Ctrl+K"), () => OpenActivityAsync());
         Add(Txt("История соединения","Connection history"), () => OpenActivityAsync(1));
+        Add(L.AlwaysOn, () => OpenActivityAsync(AlwaysOnTab));
         Add(Txt("Не прерывать работу","Work protection"), () => OpenActivityAsync(3));
         Add(Txt("Правила и профили","Rules and profiles"), () => OpenRoutesHubAsync());
         Add(Txt("Устройства в сети","LAN devices"), () => OpenRoutesHubAsync(4));
@@ -52,7 +54,7 @@ public partial class MainWindow
             Dispatcher.UIThread.Post(() => ShowToast(success ? ToastKind.Success : ToastKind.Warning,
                 success ? Txt("Настройки восстановлены. Предыдущая копия доступна в разделе «Откат».","Settings restored. Previous settings are available under Restore.")
                         : Txt("Откат не выполнен. Сохранены текущие настройки.","Restore failed. Current settings were kept.")));
-        btnActivity.Click += async (_,_) => await OpenActivityAsync(V2pnWorkGuard.Active ? 3 : 1);
+        btnActivity.Click += async (_,_) => await OpenActivityAsync(V2pnWorkGuard.Active ? 3 : V2pnAlwaysOn.On(_config) ? AlwaysOnTab : 1);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         timer.Tick += (_,_) =>
         {
@@ -100,6 +102,11 @@ public partial class MainWindow
                 }
             }
         }
+        if (V2pnAlwaysOn.On(_config))
+        {
+            text.Add("◆ " + L.AlwaysOn);
+            details.Add(L.AlwaysOn);
+        }
         if (_wasProtected)
         {
             text.Add("◆ " + UntilText());
@@ -146,7 +153,7 @@ public partial class MainWindow
         if (panel.Next != null && !_quitStarted) await panel.Next();
     }
 
-    private sealed class ActivityPanel : UserControl, IPopupView
+    private sealed partial class ActivityPanel : UserControl, IPopupView
     {
         private readonly MainWindow _host;
         private readonly StackPanel _page = new() { Spacing = 11 };
@@ -198,6 +205,7 @@ public partial class MainWindow
                 case 3: Work(); break;
                 case 4: Restore(); break;
                 case 5: ShowResources(); break;
+                case AlwaysOnTab: AlwaysOnPage(); break;
             }
         }
 
@@ -237,6 +245,7 @@ public partial class MainWindow
                 (Txt("Проверить маршрут сайта или программы","Preview site or app route"), () => Leave(() => _host.OpenRoutesHubAsync())),
                 (Txt("Профили и временные правила","Profiles and temporary rules"), () => Leave(() => _host.OpenRoutesHubAsync(3))),
                 (Txt("Подключить устройство по LAN","Connect a LAN device"), () => Leave(() => _host.OpenRoutesHubAsync(4))),
+                (L.AlwaysOn, () => Select(AlwaysOnTab)),
                 (Txt("Не прерывать работу","Protect this session"), () => Select(3)),
                 (Txt("История и статистика за неделю","History and weekly report"), () => Select(1)),
                 (Txt("Выбрать сервер по качеству","Rank servers by quality"), () => Select(2)),

@@ -299,7 +299,8 @@ public partial class MainWindow : ITabActions
             sub = V2pnTabSub.Paused;
         }
         // Not while a connection comes up: its own check goes first.
-        if (sub == V2pnTabSub.Ok && verdict is not (EV2pnVerdict.Connecting or EV2pnVerdict.Reconnecting or EV2pnVerdict.Checking))
+        if (sub == V2pnTabSub.Ok && verdict is not (EV2pnVerdict.Connecting or EV2pnVerdict.Reconnecting or EV2pnVerdict.Checking
+            or EV2pnVerdict.Searching or EV2pnVerdict.NoInternet))
         {
             MeasureTabServers(servers);
         }
@@ -339,7 +340,8 @@ public partial class MainWindow : ITabActions
             },
             Phase = _tabPicking != null ? TabPhase.Wait
                 : !on || !mine ? TabPhase.Off
-                : verdict is EV2pnVerdict.Connecting or EV2pnVerdict.Reconnecting or EV2pnVerdict.Checking ? TabPhase.Wait : TabPhase.On,
+                : verdict is EV2pnVerdict.Connecting or EV2pnVerdict.Reconnecting or EV2pnVerdict.Checking or EV2pnVerdict.Searching
+                    or EV2pnVerdict.NoInternet ? TabPhase.Wait : TabPhase.On,
             Verdict = AutomationProperties.GetName(txtStatePill),
             ProblemTitle = AutomationProperties.GetName(txtStatePill),
             ProblemText = txtProblem.IsVisible && txtProblem.Text.IsNotEmpty() ? txtProblem.Text : ToolTip.GetTip(pillState) as string,

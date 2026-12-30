@@ -298,6 +298,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
                 StartConnectionRecheck();
                 StartRouteMaintenance();
                 StartActivity();
+                InitAlwaysOn();
                 _ = InitRoutingPresetsAsync();
             }
             vm.SubUpdateCmd.IsExecuting
@@ -357,11 +358,11 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
                 {
                     RefreshStatePill();
                     // A failed start already showed the core's own message; repeated crashes say nothing.
-                    if (core == EV2pnCoreState.Failed && V2pnKillSwitch.Holding)
+                    if (core == EV2pnCoreState.Failed && V2pnKillSwitch.Holding && !V2pnAlwaysOn.On(_config))
                     {
                         ShowToast(ToastKind.Error, L.KillSwitchToast);
                     }
-                    else if (core == EV2pnCoreState.Failed && V2pnCoreWatch.Failure == EV2pnFailure.KeepsStopping)
+                    else if (core == EV2pnCoreState.Failed && V2pnCoreWatch.Failure == EV2pnFailure.KeepsStopping && !V2pnAlwaysOn.On(_config))
                     {
                         ShowToast(ToastKind.Error, L.CoreKeepsStoppingToast);
                     }
@@ -668,7 +669,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             Core: V2pnCoreWatch.State,
             Failure: V2pnCoreWatch.Failure,
             KillSwitchHolding: V2pnKillSwitch.Holding,
-            Check: (check ?? status?.CurrentAvailability ?? AvailabilityCheckResult.Unchecked).State);
+            Check: (check ?? status?.CurrentAvailability ?? AvailabilityCheckResult.Unchecked).State,
+            AlwaysOn: V2pnAlwaysOn.Status.Phase);
     }
 
     private ProtectionState CurrentState() => ProtectionOf(Snapshot());
@@ -934,6 +936,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
             EV2pnVerdict.Reconnecting => L.StateReconnecting,
             EV2pnVerdict.Connecting => L.StateConnecting,
             EV2pnVerdict.Checking => L.StateChecking,
+            EV2pnVerdict.Searching or EV2pnVerdict.NoInternet => AlwaysOnLabel(verdict),
             EV2pnVerdict.LocalOnly => L.LocalOnly,
             EV2pnVerdict.VpnConnected => L.StateVpnConnected,
             EV2pnVerdict.ProxyConnected => display.Mode == EV2pnDisplayMode.Pac ? L.StatePacConnected : L.StateProxyConnected,
@@ -963,6 +966,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>, IV2pnConnecti
         txtSystemProxyScope.Text = ModeName(display.Mode);
         txtSystemProxyScope.IsVisible = verdict is EV2pnVerdict.CheckProblem or EV2pnVerdict.Checking || display.Busy;
         var tip = faulted ? faultTip
+            : verdict is EV2pnVerdict.Searching or EV2pnVerdict.NoInternet ? AlwaysOnTip(verdict)
             : check.State == AvailabilityState.NoResponse ? L.StateNoResponseTip
             : check.IsFailure ? L.CheckFailureHint
             : state == ProtectionState.LocalOnly ? string.Format(L.LocalOnlyTip, AppManager.Instance.GetLocalPort(EInboundProtocol.socks))

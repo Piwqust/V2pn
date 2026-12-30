@@ -140,6 +140,25 @@ When the provider reports the selected server's subscription as expired or out o
 - After the computer wakes or the network changes, V2pn checks the running connection again, once the events have stopped for three seconds. The server, mode and route stay. A connection switched off before sleep stays off. If nothing answers, the core restarts once, since its connections may still be bound to the network that is gone.
 - The speed and session traffic come from the cores in kilobytes per one-second sample; the card turns them into bytes.
 
+## Always connected
+
+A mode for a computer left on its own (`V2pnAlwaysOnItem` in guiNConfig.json, off by default). Turned on from the tray panel, Help → Always connected, Settings → General, or Ctrl+K. Without it V2pn's recovery is careful, because a person is there to ask; with it, V2pn never gives the connection up.
+
+`V2pnAlwaysOnSupervisor` is one loop. The running V2pn is behind `IV2pnAlwaysOnHost` (`MainWindowViewModel.AlwaysOn.cs`), so the tests drive the loop in pretend time.
+
+- **Looking.** One small request through the check port every 20 seconds (8 seconds in the first minutes after a move). A miss is followed by the window's own check with its two sites. Only then is anything touched.
+- **Whose fault.** No internet in the computer: wait, change nothing. A busy port or missing rule lists: retry, download the lists, change nothing. In VPN mode the internet cannot be asked past the tunnel, so the search starts right away.
+- **The search** (`V2pnAlwaysOnPlan`). Waves of 24 servers on a test core. The first wave has the server in use, the best of the person's country and one server from each other country and subscription, so a dead country costs one wave. Order of preference: the server in use if it answers a fresh core (then the core is restarted), the same country and subscription, the same country elsewhere, other countries of the subscription, other subscriptions, servers in Russia last.
+- **After a failure** a server rests for 10 minutes, then 30, then 2 hours. One that falls four times in ten minutes is left even though it answers in between.
+- **Nothing answers.** The first wave is asked again after 5 seconds up to a minute, all servers every 5 minutes. Subscriptions are updated every 15 minutes, the bypass ways are tried every 30 if they are on.
+- **Going back.** The server the person chose is `HomeId`. After a move to another country its servers are looked at after 10 minutes, then up to an hour apart, and V2pn returns after two answers in a row. A move within the country is left as it is. A server chosen by hand becomes the new home.
+- **The computer.** A power request keeps it awake while connected (`V2pnKeepAwake`; `caffeinate` on a Mac, nothing on Linux).
+- **V2pn itself** (`V2pnRevive`, Windows). The scheduled task `V2pnRevive` runs `V2pn.exe --revive` every minute. It ends at once unless `guiLogs/run.txt` says that the last V2pn was guarded and nobody closed it. A window that does not answer for five minutes counts as a crash.
+- **The kill switch** keeps its meaning. When it is on, the internet stays closed until there is a connection. When it is off and no core has run for two minutes, programs go directly until one does.
+- Pinned sites and programs keep their server; the mode does not replace it.
+
+`tools/always_on_e2e.py` kills servers, cores, the port, the rule lists and V2pn itself in a sandbox and measures how long requests through the proxy fail.
+
 ## Processor use
 
 The world map is several thousand vector outlines. Everything animated on top of it used to repaint it too: during a connection check two small spinners took two thirds of a core (143 Hz monitor). Now the country layer is cached as a bitmap (`BitmapCache` in `MapView`), and the spinners step 24 times per turn (`StepEasing` in `Motion.cs`) instead of every frame: 7.6 % of a core during a connection check instead of 67 %.

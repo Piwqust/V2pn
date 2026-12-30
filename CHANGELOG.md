@@ -2,6 +2,24 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
+## Unreleased
+
+### Always connected
+
+A mode for a computer nobody sits at. Turn it on before you leave, and V2pn keeps the connection until you disconnect it yourself. It is in the tray panel, in Settings and in the Help menu. Off by default.
+
+- V2pn asks the server every 20 seconds instead of every five minutes. When it goes silent, V2pn takes another one of the same country, then of another subscription, then of another country. It usually takes under a minute.
+- If the computer itself has no internet, V2pn waits for it and leaves the server alone.
+- If no server answers, V2pn updates the subscriptions and goes on looking. It no longer switches itself off after a failed start, a busy port or a core that keeps stopping.
+- When rule lists are missing and the core refuses every configuration, V2pn downloads them again by itself.
+- The computer does not fall asleep while V2pn is connected. The screen turns off as usual.
+- If V2pn crashes, is killed or hangs, Windows starts it again within a minute. A V2pn that you closed stays closed. Windows only.
+- After a move to another country V2pn goes back to yours once its servers have answered twice, some minutes apart. This can be turned off.
+- If another program takes over the system proxy, V2pn sets it back.
+- The mode's page lists what to look at before you leave: how many servers and countries there are to choose from, subscriptions that end soon or run out of traffic, sites pinned to a single server.
+- V2pn does not install its own updates by itself while the mode is on.
+- `v2pnctl status` shows the mode, the number of server changes and the time without a connection.
+
 ## 1.10.8
 
 A review of everything between 1.10.1 and 1.10.7. Most of these faults appeared in those versions.

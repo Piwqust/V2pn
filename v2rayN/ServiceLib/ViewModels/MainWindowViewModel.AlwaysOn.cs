@@ -18,16 +18,26 @@ public partial class MainWindowViewModel
     /// <summary>Called once by the window, after it has set the two above; goes on when the start itself is done.</summary>
     public async Task StartAlwaysOnAsync()
     {
-        await Initialized;
+        try
+        {
+            await Initialized;
+        }
+        catch (Exception ex)
+        {
+            // Whatever went wrong at the start: the connection is still to be kept.
+            Logging.SaveLog(nameof(StartAlwaysOnAsync), ex);
+        }
         var supervisor = _alwaysOn = new V2pnAlwaysOnSupervisor(new AlwaysOnHost(this));
         _ = Task.Run(async () =>
         {
-            await V2pnRevive.SyncAsync(_config);
             if (V2pnUpdateGuard.InTrial)
             {
-                // The updater compares the server with the one before the update; it must not change under it.
+                // The updater compares the server with the one before the update; it must not change under it. And it may
+                // yet put the old version back: a run of the task in that moment would hold the program's file.
                 await Task.Delay(V2pnUpdateGuard.TrialTime);
             }
+            // On its own: Task Scheduler can be slow or stuck, and the connection does not wait for it.
+            _ = Task.Run(() => V2pnRevive.SyncAsync(_config));
             await supervisor.RunAsync(_alwaysOnEnd.Token);
         });
         V2pnRevive.WatchWindow(() => V2pnAlwaysOn.Keeping(_config), action => RxSchedulers.MainThreadScheduler.Schedule(action));
@@ -107,21 +117,25 @@ public partial class MainWindowViewModel
         public bool LocalFault => V2pnCoreWatch.State == EV2pnCoreState.Failed && (V2pnCoreWatch.FailureCause == EV2pnFailureCause.PortBusy
             || V2pnCoreWatch.CoreError is { Kind: EV2pnCoreErrorKind.RuleList or EV2pnCoreErrorKind.PortInUse or EV2pnCoreErrorKind.NoPermission });
 
+        public async Task<bool> FaultIsServersAsync() =>
+            V2pnCoreWatch.CoreError is { Kind: EV2pnCoreErrorKind.RuleList } && ServerId is { Length: > 0 } id
+            && await ConfigDbQuery.GetProfileItem(id) is { } server
+            && (server.ConfigType == EConfigType.Custom || V2pnProviderRouting.For(server) != null);
+
+        public bool Tunnel => Config.TunModeItem.EnableTun;
+
         public DateTimeOffset Now => DateTimeOffset.UtcNow;
 
         public Task DelayAsync(TimeSpan time, CancellationToken ct) => Task.Delay(time, ct);
 
         #region Looking
 
-        // Several sites, and the one that answered last is asked next: a site that is down or closed at the server's exit is
-        // left after one miss instead of starting a full check every time its turn comes.
-        private static readonly string[] BeatUrls =
-            ["https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/generate_204", "http://www.msftconnecttest.com/connecttest.txt"];
-
         private static readonly TimeSpan BeatTimeout = TimeSpan.FromSeconds(6);
         private int _beatUrl;
 
-        public Task<bool> BeatAsync(CancellationToken ct) => AskAsync(BeatUrls[_beatUrl % BeatUrls.Length], ct);
+        // The site that answered last is asked next: one that is down or closed at the server's exit is left after one miss
+        // instead of starting a full check every time its turn comes.
+        public Task<bool> BeatAsync(CancellationToken ct) => AskAsync(V2pnAlwaysOn.CheckUrls[_beatUrl % V2pnAlwaysOn.CheckUrls.Length], ct);
 
         private async Task<bool> AskAsync(string url, CancellationToken ct)
         {
@@ -142,15 +156,23 @@ public partial class MainWindowViewModel
 
         /// <summary>
         /// Whether a check means the server carries traffic. A redirect or a strange status can be the fault of the check site,
-        /// and can be the page of a provider whose plan has ended: two other sites tell which.
+        /// and can be the page of a provider whose plan has ended; so can a good answer that came over plain HTTP. Sites that
+        /// nobody on the way can answer for tell which.
         /// </summary>
         private async Task<bool> CarriesAsync(AvailabilityCheckResult check, CancellationToken ct)
         {
-            if (check.IsAvailable || check.CanSearchForReplacement)
+            if (V2pnAlwaysOn.Proves(check, Config.SpeedTestItem.SpeedPingTestUrl) is { } known)
             {
-                return check.IsAvailable;
+                return known;
             }
-            return await AskAsync(BeatUrls[1], ct) || await AskAsync(BeatUrls[2], ct);
+            foreach (var url in V2pnAlwaysOn.CheckUrls)
+            {
+                if (await AskAsync(url, ct))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // Addresses that answer anywhere, in Russia too when only approved ones pass; two need no name lookup.
@@ -218,17 +240,30 @@ public partial class MainWindowViewModel
                 p => V2pnPartnerLive.Instance.Hidden(p.Subid, p.Remarks, p.Address), id => delays.GetValueOrDefault(id), resting);
         }
 
+        // Test cores choose their ports by what is in use: the next one starts when the one before it has taken its own.
+        private static readonly TimeSpan CoresApart = TimeSpan.FromSeconds(1.5);
+
+        /// <summary>
+        /// Each kind of core beside the others, the nearest server's first. One after another, as a test by hand runs, the
+        /// second kind would be asked only after the silent servers of the first had used up their time, and an answer from
+        /// another country would win over a server of the person's own that nobody had asked yet.
+        /// </summary>
         public async Task ProbeAsync(IReadOnlyList<ProfileItem> servers, Action<string, int> answered, CancellationToken ct)
         {
-            var service = new SpeedtestService(Config, result =>
+            var kinds = servers.GroupBy(s => s.ConfigType == EConfigType.Custom ? (ECoreType?)null : AppManager.Instance.GetCoreType(s, s.ConfigType));
+            await Task.WhenAll(kinds.Select((kind, index) => Task.Run(async () =>
             {
-                if (result.IndexId.IsNotEmpty() && int.TryParse(result.Delay, out var delay) && delay > 0)
+                await Task.Delay(CoresApart * index, ct);
+                var service = new SpeedtestService(Config, result =>
                 {
-                    answered(result.IndexId, delay);
-                }
-                return Task.CompletedTask;
-            });
-            await Task.Run(() => service.RunLoop(ESpeedActionType.Realping, servers.ToList(), ct), CancellationToken.None);
+                    if (result.IndexId.IsNotEmpty() && int.TryParse(result.Delay, out var delay) && delay > 0)
+                    {
+                        answered(result.IndexId, delay);
+                    }
+                    return Task.CompletedTask;
+                });
+                await service.RunLoop(ESpeedActionType.Realping, kind.ToList(), ct);
+            }, CancellationToken.None)));
         }
 
         #endregion Servers

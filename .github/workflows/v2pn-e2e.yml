@@ -90,10 +90,21 @@ jobs:
           python tools/always_on_e2e.py --app $app --cores $app --ctl "$app/v2pnctl.exe" --work "$env:RUNNER_TEMP/always-on" --only country,abroad,elsewhere,nothing,core,port,crash
           exit $LASTEXITCODE
 
+      # The same through the tunnel, which this runner may open: the test's own servers and V2pn's test cores go past it.
+      - name: The same in VPN mode
+        if: always()
+        shell: pwsh
+        run: |
+          $app = "$env:RUNNER_TEMP/always-on-app/V2pn"
+          python tools/always_on_e2e.py --tun --app $app --cores $app --ctl "$app/v2pnctl.exe" --work "$env:RUNNER_TEMP/always-on-tun" --only country,abroad,elsewhere,core
+          exit $LASTEXITCODE
+
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-always-on
-          path: ${{ runner.temp }}/always-on/app/guiLogs
+          path: |
+            ${{ runner.temp }}/always-on/app/guiLogs
+            ${{ runner.temp }}/always-on-tun/app/guiLogs
           if-no-files-found: warn

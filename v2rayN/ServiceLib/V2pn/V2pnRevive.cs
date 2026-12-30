@@ -43,7 +43,12 @@ public static class V2pnRevive
             return false;
         }
         // An update replaces the program's files just now, and starts V2pn itself afterwards.
-        return !UpdaterRuns() && V2pnRunTrail.EndedByAccident();
+        if (UpdaterRuns())
+        {
+            return false;
+        }
+        AppManager.ChooseDataFolder();
+        return V2pnRunTrail.EndedByAccident();
     }
 
     private static bool UpdaterRuns()
@@ -233,7 +238,13 @@ public static class V2pnRevive
             while (true)
             {
                 Thread.Sleep(WindowLook);
-                if (Interlocked.Exchange(ref answered, 0) == 1 || !_armed || !keeping() || Debugger.IsAttached)
+                if (!_armed || !keeping() || Debugger.IsAttached)
+                {
+                    // Nothing is asked of the window while there is nothing to keep.
+                    misses = 0;
+                    Interlocked.Exchange(ref answered, 1);
+                }
+                else if (Interlocked.Exchange(ref answered, 0) == 1)
                 {
                     misses = 0;
                     try

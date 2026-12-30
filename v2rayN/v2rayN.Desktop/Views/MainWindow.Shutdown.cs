@@ -51,6 +51,10 @@ public partial class MainWindow
         var hwnd = systemShutdown && OperatingSystem.IsWindows()
             ? TryGetPlatformHandle()?.Handle ?? IntPtr.Zero
             : IntPtr.Zero;
+        if (systemShutdown)
+        {
+            V2pnRunTrail.MarkWindowsEnding();
+        }
         try
         {
             if (hwnd != IntPtr.Zero)

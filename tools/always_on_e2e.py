@@ -22,6 +22,8 @@ sandbox's folder.
                administrator (CI does), V2pn has to come back as administrator.
     home       PL-1 is back: V2pn returns after it has answered twice. Takes about 14 minutes.
 
+With --tun all of it in VPN mode: the names of the other servers must be found while the tunnel leads to a dead one.
+
 Needs internet access (the check addresses of V2pn) and a name that resolves to 127.0.0.1 (sslip.io): V2pn does not take a
 server on a loopback address for one it can move to.
 """
@@ -40,7 +42,7 @@ import urllib.request
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-HOST = "127-0-0-1.sslip.io"
+HOST = "127-0-0-1.sslip.io"  # each server under a name of its own, so that nothing remembers the address of the next one
 USER = str(uuid.uuid5(uuid.NAMESPACE_DNS, "v2pn-always-on"))
 METHOD = "aes-256-gcm"  # Xray takes no VLESS without TLS on a public name
 PORT = 27910
@@ -202,7 +204,7 @@ def prepare(app, args):
     for index, (name, sub, port) in SERVERS.items():
         db.execute("insert into ProfileItem (IndexId, ConfigType, ConfigVersion, Subid, IsSub, Remarks, Address, Port, Password, Username, Id, "
                    "Network, StreamSecurity, Security, ProtoExtra, DisplayLog) values (?,3,4,?,1,?,?,?,?,'',?,'raw','','none',?,1)",
-                   (index, sub, name, HOST, port, USER, USER, json.dumps({"SsMethod": METHOD})))
+                   (index, sub, name, "%s.%s" % (NAME[index].lower(), HOST), port, USER, USER, json.dumps({"SsMethod": METHOD})))
     db.commit()
     db.close()
     path = os.path.join(app.dir, "guiConfigs", "guiNConfig.json")
@@ -212,6 +214,8 @@ def prepare(app, args):
     config["SystemProxyItem"]["SysProxyType"] = 2  # only the local port: the system proxy stays as it is
     config["V2pnAlwaysOnItem"] = {"Enabled": True, "KeepAwake": True, "ReturnHome": True}
     config["UiItem"]["V2pnOnboarded"] = True
+    if args.tun:
+        config["TunModeItem"]["EnableTun"] = True
     with open(path, "w", encoding="utf-8") as f:
         json.dump(config, f, ensure_ascii=False, indent=2)
     app.sandbox("-Launch")
@@ -224,6 +228,7 @@ def main():
     parser.add_argument("--ctl", required=True)
     parser.add_argument("--work", default=os.path.join(os.environ.get("TEMP", "/tmp"), "v2pn-always-on"))
     parser.add_argument("--only", default="country,abroad,elsewhere,nothing,core,port")
+    parser.add_argument("--tun", action="store_true", help="VPN mode: needs administrator rights and takes over this computer's traffic; for CI")
     parser.add_argument("--keep", action="store_true", help="leave the sandbox and the servers running at the end")
     args = parser.parse_args()
     args.app, args.cores, args.ctl, args.work = (os.path.abspath(p) for p in (args.app, args.cores, args.ctl, args.work))
@@ -241,6 +246,8 @@ def main():
         if state is None:
             print(json.dumps(app.status(), ensure_ascii=False, indent=1))
             sys.exit(1)
+        if args.tun:
+            check(state.get("mode") == "vpn", "in VPN mode (%s)" % state.get("mode"))
         traffic.start()
         time.sleep(3)
 
@@ -346,7 +353,11 @@ def main():
             for pid in old:
                 subprocess.run(["taskkill", "/F", "/PID", str(pid)], stdout=subprocess.DEVNULL, creationflags=HIDDEN)
             began = time.monotonic()
-            state = app.wait(app.working_on(before), 120)
+            # Not with v2pnctl: it starts a V2pn that does not run, and Windows is what is tested here.
+            while not app.pids("V2pn.exe") and time.monotonic() - began < 75:
+                time.sleep(1)
+            print("       V2pn runs again after %.0f s" % (time.monotonic() - began))
+            state = app.wait(app.working_on(before), 60)
             new = app.pids("V2pn.exe")
             check(state is not None and len(new) == 1 and new != old, "started again and connected to %s in %.0f s" % (app.where(), time.monotonic() - began))
             time.sleep(2)

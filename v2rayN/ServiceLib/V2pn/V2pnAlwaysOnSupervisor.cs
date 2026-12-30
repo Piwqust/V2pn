@@ -35,6 +35,18 @@ public interface IV2pnAlwaysOnHost
     /// </summary>
     bool LocalFault { get; }
 
+    /// <summary>
+    /// The missing list is named by the server in use itself (a whole config, its provider's rules), not by the person's
+    /// route: if it cannot be downloaded, another server is the cure after all.
+    /// </summary>
+    Task<bool> FaultIsServersAsync();
+
+    /// <summary>
+    /// VPN mode: everything goes through the tunnel, V2pn's own questions for the addresses of other servers too. The core
+    /// lets those past the server in use only for the names it was started with (<see cref="V2pnAlwaysOn.NamesAsync"/>).
+    /// </summary>
+    bool Tunnel { get; }
+
     /// <summary>One small request through the server, shown nowhere.</summary>
     Task<bool> BeatAsync(CancellationToken ct);
 
@@ -172,6 +184,7 @@ public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
     private bool _fallCounted;
     private bool _restartTried;
     private bool _released;
+    private bool _tunnelRenewed;
 
     /// <summary>Something happened (the network came back, a core gave up): look now, not when the pause ends.</summary>
     public void Nudge()
@@ -287,7 +300,7 @@ public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
         }
         _lastGood = host.Now;
         _round = 0;
-        _fallCounted = _restartTried = false;
+        _fallCounted = _restartTried = _tunnelRenewed = false;
         _allAsked = null;
         host.Say(new(EV2pnAlwaysOnPhase.Watching));
         await host.HoldProxyAsync();
@@ -347,7 +360,14 @@ public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
             {
                 return await AliveAsync(ct);
             }
-            return before.Item1 == host.ServerId && host.LocalFault ? Pause() : Soon;
+            if (before.Item1 != host.ServerId || !host.LocalFault)
+            {
+                return Soon;
+            }
+            if (!await host.FaultIsServersAsync())
+            {
+                return Pause();
+            }
         }
 
         var shaky = _falls.Count >= FallsToLeave;
@@ -423,6 +443,16 @@ public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
             host.Log($"V2pn always on: none of {total} servers answered; going on");
         }
 
+        if (host.Tunnel && host.CoreUp && !_tunnelRenewed)
+        {
+            // The core in the tunnel may have been started before the mode was turned on, or before the list of servers
+            // changed: then the question for a server's address went to the dead server, and nobody could answer.
+            _tunnelRenewed = true;
+            _allAsked = null;
+            host.Log("V2pn always on: starting the tunnel again, so that the servers' addresses are found past it");
+            return await host.RestartAsync(ct) ? await AliveAsync(ct) : Soon;
+        }
+
         // The servers may have moved: providers change addresses exactly when the old ones are blocked.
         if (_subsAsked is not { } subs || host.Now - subs >= SubsAgain)
         {
@@ -431,6 +461,7 @@ public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
             {
                 host.Log("V2pn always on: the subscriptions brought other servers");
                 _allAsked = null;
+                _tunnelRenewed = false;
                 return Soon;
             }
         }
@@ -647,11 +678,14 @@ public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
         }
         // From a server of last resort (blocked sites stay blocked through it) any ordinary one is a way back.
         var last = V2pnAlwaysOnPlan.PlaceOf(current, host.CountryOf(current), home) == EV2pnStandIn.LastResort;
-        var near = (await host.WavesAsync(home, null, _ => false)).SelectMany(w => w)
-            .Where(s => s.Near || (last && s.Place != EV2pnStandIn.LastResort)).Take(last ? V2pnAlwaysOnPlan.WaveSize : 8).ToList();
+        var way = (await host.WavesAsync(home, null, _ => false)).SelectMany(w => w)
+            .Where(s => s.Near || (last && s.Place != EV2pnStandIn.LastResort)).ToList();
+        // A server that let the person down a while ago rests here too, longer each time: one that answers tests and falls
+        // soon after would otherwise be taken back every quarter of an hour, for days.
+        var near = way.Where(s => !Resting(s.Server.IndexId)).Take(last ? V2pnAlwaysOnPlan.WaveSize : 8).ToList();
         if (near.Count == 0)
         {
-            _homeLookAt = host.Now + HomeLookMax;
+            _homeLookAt = host.Now + (way.Count == 0 ? HomeLookMax : HomeLook);
             return;
         }
         var seen = Seen();
@@ -706,7 +740,7 @@ public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
     {
         _outage = _lastGood = _coreDown = _allAsked = null;
         _round = 0;
-        _fallCounted = _restartTried = _released = false;
+        _fallCounted = _restartTried = _released = _tunnelRenewed = false;
         _falls.Clear();
     }
 }

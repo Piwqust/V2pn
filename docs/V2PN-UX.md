@@ -146,18 +146,19 @@ A mode for a computer left on its own (`V2pnAlwaysOnItem` in guiNConfig.json, of
 
 `V2pnAlwaysOnSupervisor` is one loop. The running V2pn is behind `IV2pnAlwaysOnHost` (`MainWindowViewModel.AlwaysOn.cs`), so the tests drive the loop in pretend time.
 
-- **Looking.** One small request through the check port every 20 seconds (8 seconds in the first minutes after a move). A miss is followed by the window's own check with its two sites. Only then is anything touched.
-- **Whose fault.** No internet in the computer: wait, change nothing. A busy port or missing rule lists: retry, download the lists, change nothing. In VPN mode the internet cannot be asked past the tunnel, so the search starts right away.
+- **Looking.** One small request through the check port every 20 seconds (8 seconds in the first minutes after a move). A miss is followed by the window's own check with its two sites. Only then is anything touched. An answer counts only over HTTPS: a provider whose plan has ended can answer a plain HTTP address with its own page.
+- **Whose fault.** No internet in the computer: wait, change nothing. A busy port or missing rule lists: retry, download the lists, change nothing. A list that only the server itself names (a whole config, its provider's rules) and that cannot be downloaded does not hold the search. In VPN mode the internet cannot be asked past the tunnel, so the search starts right away.
 - **The search** (`V2pnAlwaysOnPlan`). Waves of 24 servers on a test core. The first wave has the server in use, the best of the person's country and one server from each other country and subscription, so a dead country costs one wave. Order of preference: the server in use if it answers a fresh core (then the core is restarted), the same country and subscription, the same country elsewhere, other countries of the subscription, other subscriptions, servers in Russia last.
+- **VPN mode.** Questions for the addresses of other servers go into the tunnel too. The core is started with the names of all servers and subscriptions (`V2pnAlwaysOn.NamesAsync`) and asks for them past the server in use. When nothing answers, the tunnel is started again once, in case it was started without them. Downloading a subscription still goes through the tunnel, so with no working server at all it has to wait.
 - **After a failure** a server rests for 10 minutes, then 30, then 2 hours. One that falls four times in ten minutes is left even though it answers in between.
 - **Nothing answers.** The first wave is asked again after 5 seconds up to a minute, all servers every 5 minutes. Subscriptions are updated every 15 minutes, the bypass ways are tried every 30 if they are on.
-- **Going back.** The server the person chose is `HomeId`. After a move to another country its servers are looked at after 10 minutes, then up to an hour apart, and V2pn returns after two answers in a row. A move within the country is left as it is. A server chosen by hand becomes the new home.
+- **Going back.** The server the person chose is `HomeId`. After a move to another country its servers are looked at after 10 minutes, then up to an hour apart, and V2pn returns after two answers in a row. A server that is still resting is not a way back. A move within the country is left as it is. A server chosen by hand becomes the new home.
 - **The computer.** A power request keeps it awake while connected (`V2pnKeepAwake`; `caffeinate` on a Mac, nothing on Linux).
-- **V2pn itself** (`V2pnRevive`, Windows). The scheduled task `V2pnRevive` runs `V2pn.exe --revive` every minute. It ends at once unless `guiLogs/run.txt` says that the last V2pn was guarded and nobody closed it. A window that does not answer for five minutes counts as a crash.
+- **V2pn itself** (`V2pnRevive`, Windows). The scheduled task `V2pnRevive` runs `V2pn.exe --revive` every minute. It ends at once unless `guiLogs/run.txt` says that the last V2pn was guarded and nobody closed it. A window that does not answer for five minutes counts as a crash, and so does a V2pn that closed for a shutdown of Windows that was then called off. While an update is on trial the task stays off.
 - **The kill switch** keeps its meaning. When it is on, the internet stays closed until there is a connection. When it is off and no core has run for two minutes, programs go directly until one does.
 - Pinned sites and programs keep their server; the mode does not replace it.
 
-`tools/always_on_e2e.py` kills servers, cores, the port, the rule lists and V2pn itself in a sandbox and measures how long requests through the proxy fail.
+`tools/always_on_e2e.py` kills servers, cores, the port, the rule lists and V2pn itself in a sandbox and measures how long requests through the proxy fail. `v2pn-e2e.yml` runs it nightly as administrator, also in VPN mode.
 
 ## Processor use
 

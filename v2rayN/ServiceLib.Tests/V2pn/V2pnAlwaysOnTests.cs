@@ -119,6 +119,11 @@ public class V2pnAlwaysOnTests
         public bool PortBusy { get; set; }
         /// <summary>The route names a list that is not there: the core takes no configuration.</summary>
         public bool ListsGone { get; set; }
+        /// <summary>Whole configs that name a list nobody has: the core refuses them, and only them.</summary>
+        public HashSet<string> OwnListsGone { get; } = [];
+        public bool Tunnel { get; set; }
+        /// <summary>The core in the tunnel was started with the names of all servers.</summary>
+        public bool NamesKnown { get; set; }
         public int Repairs { get; private set; }
         public bool BusyNow { get; set; }
         public List<ProfileItem>? NextSubscription { get; set; }
@@ -140,7 +145,8 @@ public class V2pnAlwaysOnTests
         public long Revision { get; private set; }
         public bool CoreUp => CoreRuns;
         public bool CoreStarting => false;
-        public bool LocalFault => (PortBusy || ListsGone) && !CoreRuns;
+        public bool LocalFault => (PortBusy || ListsGone || OwnListsGone.Contains(ServerId!)) && !CoreRuns;
+        public Task<bool> FaultIsServersAsync() => Task.FromResult(OwnListsGone.Contains(ServerId!));
 
         /// <summary>The connection carries traffic at this moment.</summary>
         public bool Carries => Wanted && CoreRuns && !CoreStuck && Internet && ServerId != null
@@ -178,7 +184,7 @@ public class V2pnAlwaysOnTests
             await Task.WhenAll(servers.Select(async s =>
             {
                 var ms = Ms.GetValueOrDefault(s.IndexId, 100);
-                var answers = Internet && !Dead.Contains(s.IndexId);
+                var answers = Internet && !Dead.Contains(s.IndexId) && (!Tunnel || NamesKnown || Carries);
                 await DelayAsync(answers ? TimeSpan.FromMilliseconds(ms) : TimeSpan.FromSeconds(5), ct);
                 if (answers)
                 {
@@ -206,7 +212,8 @@ public class V2pnAlwaysOnTests
         {
             Revision++;
             await DelayAsync(TimeSpan.FromSeconds(1), ct);
-            CoreRuns = !PortBusy && !ListsGone;
+            CoreRuns = !PortBusy && !ListsGone && !OwnListsGone.Contains(ServerId!);
+            NamesKnown = true;
             CoreStuck = false;
             await DelayAsync(TimeSpan.FromSeconds(Carries ? 0.2 : 10), ct);
             return Carries;
@@ -803,6 +810,94 @@ public class V2pnAlwaysOnTests
     }
 
     [Test]
+    public async Task InVpnMode_ServersThatCannotBeFoundThroughTheDeadOne_AreFoundOnceTheTunnelIsRenewed()
+    {
+        // The mode was turned on over a tunnel that knows only its own server's name.
+        var world = new World("PL-1@a", "PL-2@a", "DE-1@b") { Tunnel = true, InternetKnown = false };
+        world.Live(Minute);
+        world.Dead.Add("PL-1@a");
+        var outages = new Outages(world);
+        world.Live(5 * Minute, outages.Look);
+
+        await world.ServerId.Should().BeEqualTo("PL-2@a");
+        await outages.Longest.Should().BeLessThan(TimeSpan.FromSeconds(90));
+        await world.Restarts.Should().BeEqualTo(1);
+    }
+
+    [Test]
+    public async Task AHomeThatPassesTestsAndFallsAgain_IsLeftAloneLongerEachTime()
+    {
+        var world = new World("PL-1@a", "DE-1@a");
+        world.Live(Minute);
+        // It works for five minutes after every connection and then dies; tests of it always succeed a little later.
+        var since = world.Now;
+        var was = world.ServerId;
+        world.Live(TimeSpan.FromHours(12), () =>
+        {
+            if (world.ServerId != was)
+            {
+                (was, since) = (world.ServerId, world.Now);
+            }
+            var lies = world.ServerId == "PL-1@a" && world.Now - since > 5 * Minute;
+            if (lies)
+            {
+                world.Dead.Add("PL-1@a");
+            }
+            else if (world.ServerId != "PL-1@a")
+            {
+                world.Dead.Remove("PL-1@a");
+            }
+        });
+
+        // Every quarter of an hour would be about forty returns.
+        await (world.Moves.Count(m => m.Home) is >= 3 and <= 9).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task AListThatOnlyThisServerNames_DoesNotHoldTheSearch()
+    {
+        var world = new World("PL-1@a", "PL-2@a", "DE-1@b");
+        world.OwnListsGone.Add("PL-1@a");
+        world.Live(Minute / 2);
+        world.CoreRuns = false;
+        var outages = new Outages(world);
+        world.Live(5 * Minute, outages.Look);
+
+        await world.ServerId.Should().BeEqualTo("PL-2@a");
+        await outages.Longest.Should().BeLessThan(2 * Minute);
+    }
+
+    [Test]
+    public async Task OnlyAnAnswerNobodyOnTheWayCanFake_ProvesAConnection()
+    {
+        await V2pnAlwaysOn.CheckUrls.All(u => u.StartsWith("https://", StringComparison.Ordinal)).Should().BeTrue();
+
+        const string https = "https://www.google.com/generate_204";
+        var good = new AvailabilityCheckResult(AvailabilityState.Available, 40);
+        await (V2pnAlwaysOn.Proves(good, https) == true).Should().BeTrue();
+        await (V2pnAlwaysOn.Proves(good, "http://www.msftconnecttest.com/connecttest.txt") == null).Should().BeTrue();
+        // The first site was silent and the second one, maybe over plain HTTP, answered.
+        await (V2pnAlwaysOn.Proves(good with { CheckUrlFailed = true }, https) == null).Should().BeTrue();
+        await (V2pnAlwaysOn.Proves(new(AvailabilityState.Redirected), https) == null).Should().BeTrue();
+        await (V2pnAlwaysOn.Proves(new(AvailabilityState.TlsFailed), https) == null).Should().BeTrue();
+        await (V2pnAlwaysOn.Proves(new(AvailabilityState.NoResponse), https) == false).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task InVpnMode_TheNamesOfAllServersAndSubscriptions_AreAskedPastTheServer()
+    {
+        List<ProfileItem> servers = [World.Server("PL-1@a"), World.Server("DE-1@b"), World.Server("FI-1@b"), World.Server("SE-1@b")];
+        servers[2].Address = "203.0.113.7";
+        servers[3].ConfigType = EConfigType.Custom;
+        servers[3].Address = "whole.json";
+        List<SubItem> subs = [new() { Id = "a", Url = "https://sub.example.org/x?y=1", MoreUrl = "https://two.example.org/z, https://sub.example.org/q" },
+            new() { Id = "b", Url = "https://off.example.org/x", Enabled = false }, new() { Id = "c", Url = "" }];
+
+        await string.Join(' ', V2pnAlwaysOn.Names(servers, subs)).Should()
+            .BeEqualTo("pl-1.example.net de-1.example.net sub.example.org two.example.org");
+    }
+
+    [Test]
     public async Task TheVerdict_IsTheSearch_NotTheFailureItIsCuring()
     {
         var failed = new V2pnConnectionSnapshot(true, false, ESysProxyType.ForcedChange, EV2pnCoreState.Failed, EV2pnFailure.StartFailed, true,
@@ -832,8 +927,8 @@ public class V2pnAlwaysOnTests
     {
         var alive = DateTimeOffset.Now;
         var boot = alive - TimeSpan.FromDays(1);
-        bool Revive(V2pnRunTrail.RunState state, bool guard = true, bool running = false, DateTimeOffset? started = null) =>
-            V2pnRunTrail.EndedByAccident(guard, state, alive, running, started ?? boot);
+        bool Revive(V2pnRunTrail.RunState state, bool guard = true, bool running = false, DateTimeOffset? started = null, DateTimeOffset? now = null) =>
+            V2pnRunTrail.EndedByAccident(guard, state, alive, running, started ?? boot, now ?? alive + TimeSpan.FromMinutes(1));
 
         await Revive(V2pnRunTrail.RunState.Running).Should().BeTrue();
         await Revive(V2pnRunTrail.RunState.Crashed).Should().BeTrue();
@@ -843,6 +938,10 @@ public class V2pnAlwaysOnTests
         await Revive(V2pnRunTrail.RunState.Running, guard: false).Should().BeFalse();
         // Windows restarted: it had closed V2pn, not the person.
         await Revive(V2pnRunTrail.RunState.Closed, started: alive + TimeSpan.FromMinutes(1)).Should().BeTrue();
+        // Windows is shutting down: not into the middle of that. Still there some minutes later: the shutdown was called off.
+        await Revive(V2pnRunTrail.RunState.WindowsEnding).Should().BeFalse();
+        await Revive(V2pnRunTrail.RunState.WindowsEnding, now: alive + TimeSpan.FromMinutes(3)).Should().BeTrue();
+        await Revive(V2pnRunTrail.RunState.Closed, now: alive + TimeSpan.FromHours(9)).Should().BeFalse();
     }
 
     [Test]

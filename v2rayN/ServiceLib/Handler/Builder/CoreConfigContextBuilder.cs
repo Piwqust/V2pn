@@ -105,6 +105,12 @@ public class CoreConfigContextBuilder
         // V2pn: pinned programs go first, whatever rule set is active.
         context = await V2pnPins.ApplyAsync(context, validatorResult);
 
+        // V2pn: in VPN mode the servers to move to must be found when this one is dead (V2pnAlwaysOn.NamesAsync).
+        if (context.IsTunEnabled && V2pnAlwaysOn.On(config))
+        {
+            context.ProtectDomainList.UnionWith(await V2pnAlwaysOn.NamesAsync());
+        }
+
         if (context.IsTunEnabled && context.AppConfig.TunModeItem.RouteExcludeAddress is { Count: > 0 })
         {
             var appConfig = JsonUtils.DeepCopy(config);

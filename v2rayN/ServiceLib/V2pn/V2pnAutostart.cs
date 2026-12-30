@@ -255,6 +255,8 @@ public static class V2pnAutostart
     /// <summary>schtasks by its full path: a bare name would let a file planted beside V2pn.exe run instead.</summary>
     public static string SchtasksPath => Path.Combine(Environment.SystemDirectory, "schtasks.exe");
 
+    private static readonly TimeSpan SchtasksLimit = TimeSpan.FromSeconds(30);
+
     internal static (int Code, string Output) Schtasks(params string[] arguments)
     {
         try
@@ -277,10 +279,18 @@ public static class V2pnAutostart
                 return (-1, string.Empty);
             }
             // Read before waiting: a full pipe would block schtasks and the wait with it.
-            var output = process.StandardOutput.ReadToEnd();
-            process.StandardError.ReadToEnd();
-            process.WaitForExit();
-            return (process.ExitCode, output);
+            var output = process.StandardOutput.ReadToEndAsync();
+            var errors = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(SchtasksLimit) || !Task.WaitAll([output, errors], SchtasksLimit))
+            {
+                Logging.SaveLog("V2pn: Task Scheduler did not answer");
+                if (!process.HasExited)
+                {
+                    process.Kill();
+                }
+                return (-1, string.Empty);
+            }
+            return (process.ExitCode, output.Result);
         }
         catch (Exception ex)
         {

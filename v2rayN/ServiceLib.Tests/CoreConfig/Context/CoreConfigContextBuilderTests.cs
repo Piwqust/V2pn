@@ -83,6 +83,27 @@ public class CoreConfigContextBuilderTests
         await groupA.GetProtocolExtra().ChildItems.Should().BeEqualTo(leaf.IndexId);
     }
 
+    /// <summary>V2pn: the always-connected mode has to find another server when the one the tunnel goes through is dead.</summary>
+    [Test]
+    [Arguments(true, true, true)]
+    [Arguments(true, false, false)]
+    [Arguments(false, true, false)]
+    public async Task Build_WithAlwaysConnectedInVpnMode_ProtectsTheNamesOfOtherServers(bool tun, bool mode, bool there)
+    {
+        var config = CoreConfigTestFactory.CreateConfig();
+        config.TunModeItem.EnableTun = tun;
+        config.V2pnAlwaysOnItem = new() { Enabled = mode };
+        CoreConfigTestFactory.BindAppManagerConfig(config);
+        var own = CoreConfigTestFactory.CreateSocksNode(ECoreType.Xray, NewId("own"), "own");
+        var other = CoreConfigTestFactory.CreateSocksNode(ECoreType.Xray, NewId("other"), "other");
+        other.Address = $"{Guid.NewGuid():N}.example.net";
+        await UpsertProfilesAsync(own, other);
+
+        var result = await CoreConfigContextBuilder.Build(config, own);
+
+        await result.Context.ProtectDomainList.Contains(other.Address).Should().BeEqualTo(there);
+    }
+
     private static string NewId(string prefix)
     {
         return $"{prefix}-{Guid.NewGuid():N}";

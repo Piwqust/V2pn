@@ -59,12 +59,18 @@ public sealed class AppManager
 
     #region App
 
-    public bool InitApp(Func<V2pnRecoveryPoint?, bool>? confirmRecovery = null)
+    /// <summary>V2pn: whatever reads V2pn's files before <see cref="InitApp"/> has to look in the same folder (V2pnRevive).</summary>
+    internal static void ChooseDataFolder()
     {
         if (Utils.HasWritePermission() == false)
         {
             Environment.SetEnvironmentVariable(Global.LocalAppData, "1", EnvironmentVariableTarget.Process);
         }
+    }
+
+    public bool InitApp(Func<V2pnRecoveryPoint?, bool>? confirmRecovery = null)
+    {
+        ChooseDataFolder();
 
         Logging.Setup();
         V2pnUpdateGuard.ListenForRollback();

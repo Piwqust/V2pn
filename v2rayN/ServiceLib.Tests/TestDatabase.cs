@@ -8,6 +8,9 @@ internal static class TestDatabase
         database.CreateTable<SubItem>();
         database.CreateTable<ProfileItem>();
         database.CreateTable<ProfileExItem>();
+        database.CreateTable<RoutingItem>();
+        database.CreateTable<DNSItem>();
+        database.CreateTable<FullConfigTemplateItem>();
         return database;
     });
 

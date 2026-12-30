@@ -69,6 +69,44 @@ public static class V2pnAlwaysOn
     /// <summary>The mode is on and there is a connection to keep: V2pn is connected, or on its way back.</summary>
     public static bool Keeping(Config? config) => On(config) && !V2pnConnection.IsOff(config!);
 
+    /// <summary>
+    /// The sites a connection is asked for. Over HTTPS only: for a plain HTTP address anybody on the way can answer "all is
+    /// well", a provider whose plan has ended with its own page too, and V2pn would sit on such a server for days.
+    /// </summary>
+    internal static readonly string[] CheckUrls =
+        ["https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/generate_204", "https://www.apple.com/library/test/success.html"];
+
+    /// <summary>
+    /// What the window's check says about the server: true, it carries traffic; false, it does not; null, that cannot be
+    /// told from it and <see cref="CheckUrls"/> have to be asked.
+    /// </summary>
+    /// <param name="url">The address the check asked first (the person's setting).</param>
+    internal static bool? Proves(AvailabilityCheckResult check, string? url)
+    {
+        if (check.CanSearchForReplacement)
+        {
+            return false;
+        }
+        return check.IsAvailable && !check.CheckUrlFailed && Uri.TryCreate(url, UriKind.Absolute, out var asked) && asked.Scheme == Uri.UriSchemeHttps
+            ? true
+            : null;
+    }
+
+    /// <summary>
+    /// The names V2pn itself has to look up while the server in use is dead: of the servers it may move to and of the
+    /// subscriptions. In VPN mode such a question goes into the tunnel like everything else, and only the names the core was
+    /// started with are asked past the server.
+    /// </summary>
+    public static async Task<List<string>> NamesAsync() =>
+        Names(await ConfigDbQuery.ProfileItems(string.Empty) ?? [], await ConfigDbQuery.SubItems() ?? []);
+
+    internal static List<string> Names(IEnumerable<ProfileItem> servers, IEnumerable<SubItem> subscriptions) =>
+        servers.Where(s => s.ConfigType != EConfigType.Custom && V2pnAlwaysOnPlan.Usable(s, null, null)).Select(s => s.Address.Trim())
+            .Concat(subscriptions.Where(s => s.Enabled)
+                .SelectMany(s => $"{s.Url},{s.MoreUrl}".Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                .Select(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : string.Empty))
+            .Where(Utils.IsDomain).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     internal static void Say(V2pnAlwaysOnStatus status)
     {
         if (_status == status)

@@ -20,6 +20,10 @@ public static class V2pnRunTrail
     private static volatile bool _guard;
     // Why this run counts as an accident although it closes in good order; null when it does not.
     private static volatile string? _faulted;
+    private static volatile bool _windowsEnding;
+
+    // A shutdown takes less. After that Windows is still there: something held the shutdown up and it was called off.
+    private static readonly TimeSpan ShutdownLimit = TimeSpan.FromMinutes(2);
 
     internal enum RunState
     {
@@ -27,6 +31,9 @@ public static class V2pnRunTrail
         Exiting,
         Closed,
         Crashed,
+
+        /// <summary>Closed because Windows was being shut down or the person was signing out.</summary>
+        WindowsEnding,
     }
 
     private sealed record RunRecord(int Pid, DateTimeOffset Started, DateTimeOffset Alive, RunState State, string StartedBy, string Detail,
@@ -113,18 +120,24 @@ public static class V2pnRunTrail
             return false;
         }
         var boot = DateTimeOffset.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
-        return EndedByAccident(last.Guard, last.State, last.Alive, StillRunning(last), boot);
+        return EndedByAccident(last.Guard, last.State, last.Alive, StillRunning(last), boot, DateTimeOffset.Now);
     }
 
     /// <summary>
     /// A run that was closed stays closed, until Windows itself was started again after it: Windows closes every program
-    /// when it restarts, and that is not the person's choice either.
+    /// when it restarts, and that is not the person's choice either. Nor is it when the restart was called off after V2pn
+    /// had closed for it.
     /// </summary>
-    internal static bool EndedByAccident(bool guard, RunState state, DateTimeOffset alive, bool stillRunning, DateTimeOffset boot) =>
-        guard && !stillRunning && (state is RunState.Running or RunState.Crashed || boot > alive);
+    internal static bool EndedByAccident(bool guard, RunState state, DateTimeOffset alive, bool stillRunning, DateTimeOffset boot,
+        DateTimeOffset now) =>
+        guard && !stillRunning && (state is RunState.Running or RunState.Crashed || boot > alive
+            || (state == RunState.WindowsEnding && now - alive > ShutdownLimit));
 
     /// <summary>V2pn is closing.</summary>
     internal static bool Ending => _ending;
+
+    /// <summary>V2pn is about to close because Windows is, not because the person closed it.</summary>
+    public static void MarkWindowsEnding() => _windowsEnding = true;
 
     public static void MarkExiting()
     {
@@ -184,7 +197,7 @@ public static class V2pnRunTrail
         var what = $"the previous run (pid {previous.Pid}, started {Time(previous.Started)})";
         switch (previous.State)
         {
-            case RunState.Closed:
+            case RunState.Closed or RunState.WindowsEnding:
                 return;
 
             case RunState.Crashed:
@@ -420,6 +433,10 @@ public static class V2pnRunTrail
             if (_faulted is { } why && state != RunState.Crashed)
             {
                 (state, detail) = (RunState.Crashed, why);
+            }
+            else if (_windowsEnding && state is RunState.Exiting or RunState.Closed)
+            {
+                state = RunState.WindowsEnding;
             }
             var path = RecordPath;
             var text = string.Join('\n',

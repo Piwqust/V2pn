@@ -40,7 +40,7 @@
 > [!NOTE]
 > V2pn does not sell or provide servers. You need a subscription link from a VPN provider, or a server of your own.
 
-**New in 1.7:** every window in one design, a soft fade wherever content used to be cut off, Settings that opens about twice as fast, and a quicker ping. [What changed, with pictures](CHANGELOG.md#170).
+**New in 1.11:** “Always connected”, a mode for a computer nobody sits at. When a server, a subscription or a whole country goes silent, V2pn moves to another one by itself and keeps trying. [What changed, with pictures](CHANGELOG.md#1110).
 
 ## What it does
 

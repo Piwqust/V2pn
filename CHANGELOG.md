@@ -2,23 +2,53 @@
 
 What changes for the people who use the app. Each version's section becomes the text of its release page on GitHub; the section of the coming version is called "Unreleased" until `tools/release.ps1` is run with its number (rename the heading to that number first).
 
-## Unreleased
+## 1.11.0
 
-### Always connected
+Leave for a week, and V2pn keeps the computer connected. When a server, a subscription or a whole country goes silent, it moves on by itself and does not stop trying.
 
-A mode for a computer nobody sits at. Turn it on before you leave, and V2pn keeps the connection until you disconnect it yourself. It is in the tray panel, in Settings and in the Help menu. Off by default.
+<p align="center"><img src="docs/images/changelog/1.11.0-hero.png" width="800" alt="V2pn 1.11.0: the main window connected through Germany and the tray panel with Always connected on"></p>
 
-- V2pn asks the server every 20 seconds instead of every five minutes. When it goes silent, V2pn takes another one of the same country, then of another subscription, then of another country. It usually takes under a minute.
+The mode is called "Always connected". It is in the tray panel, in Settings → General and in the Help menu. It is off by default, and while it is off V2pn works as before.
+
+### Another server, another country
+
+<p align="center"><img src="docs/images/changelog/1.11.0-move.png" width="800" alt="V2pn looks for a working server while all of Poland is silent, and 28 seconds later it is connected through Frankfurt"></p>
+
+- V2pn asks the server every 20 seconds instead of every five minutes. When it goes silent, V2pn takes another one of the same country, then of another subscription, then of another country.
 - If the computer itself has no internet, V2pn waits for it and leaves the server alone.
+- After a move to another country V2pn goes back to yours once its servers have answered twice, some minutes apart. This can be turned off.
+
+### Whatever breaks
+
+<p align="center"><img src="docs/images/changelog/1.11.0-breaks.png" width="800" alt="How long requests failed: a dead server 24 s, a dead country 14 s, a dead subscription 13 s, a killed core 2 s, a killed V2pn under a minute"></p>
+
 - If no server answers, V2pn updates the subscriptions and goes on looking. It no longer switches itself off after a failed start, a busy port or a core that keeps stopping.
 - When rule lists are missing and the core refuses every configuration, V2pn downloads them again by itself.
-- The computer does not fall asleep while V2pn is connected. The screen turns off as usual.
 - If V2pn crashes, is killed or hangs, Windows starts it again within a minute. A V2pn that you closed stays closed. Windows only.
-- After a move to another country V2pn goes back to yours once its servers have answered twice, some minutes apart. This can be turned off.
 - If another program takes over the system proxy, V2pn sets it back.
-- The mode's page lists what to look at before you leave: how many servers and countries there are to choose from, subscriptions that end soon or run out of traffic, sites pinned to a single server.
+
+### Before you leave
+
+<p align="center"><img src="docs/images/changelog/1.11.0-leave.png" width="800" alt="The page of the mode: servers to choose from, a subscription that ends soon, what happens after a power cut, and two switches"></p>
+
+- The mode's page lists what to look at: how many servers and countries there are to choose from, subscriptions that end soon or run out of traffic, sites pinned to a single server.
+- The computer does not fall asleep while V2pn is connected. The screen turns off as usual.
 - V2pn does not install its own updates by itself while the mode is on.
+- What it cannot do: after a power cut V2pn starts only once somebody signs in to Windows. A site pinned to one server stays with that server. In VPN mode subscriptions cannot be updated while no server answers.
 - `v2pnctl status` shows the mode, the number of server changes and the time without a connection.
+
+### Also since 1.10.0
+
+Versions 1.10.1 to 1.10.8 had no release page of their own. What they brought comes with this one:
+
+- When a core refuses its configuration, V2pn says why: a bad key, unknown server settings or a missing rule list, with a button that downloads the lists.
+- On Windows an update is checked against your connection. If the new version cannot connect, the old one comes back with its settings.
+- Ctrl+K finds a command or a server. The connection history shows checks, failures and traffic for up to seven days.
+- Settings can be put back from a restore point. Work protection holds back what would break your connections.
+- Trusted LAN shares the proxy with one home network only.
+- Large subscriptions, favorites and ping results are processed faster.
+
+The [full list](https://github.com/Piwqust/V2pn/blob/v2pn/CHANGELOG.md#1108) is in the changelog.
 
 ## 1.10.8
 

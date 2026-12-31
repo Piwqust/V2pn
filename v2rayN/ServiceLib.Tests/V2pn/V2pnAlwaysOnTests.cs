@@ -207,7 +207,12 @@ public class V2pnAlwaysOnTests
 
         public void Wire() => _wired = Pins.Keys.ToDictionary(p => p, PinnedTo);
 
-        public Task<List<V2pnOwnRoute>> RoutesAsync() => Task.FromResult(Pins.Select(p => new V2pnOwnRoute(p.Key, p.Value, p.Key,
+        /// <summary>The running core cannot take these for a single program.</summary>
+        public HashSet<string> Foreign { get; } = [];
+        public bool CanCarry(ProfileItem server) => !Foreign.Contains(server.IndexId);
+        public Task<bool> RoutesUnknownAsync() => Task.FromResult(Pins.Count > 0 && _wired.Count == 0);
+
+        public Task<List<V2pnOwnRoute>> RoutesAsync() => Task.FromResult(_wired.Count == 0 ? [] : Pins.Select(p => new V2pnOwnRoute(p.Key, p.Value, p.Key,
             new(Servers.Any(s => s.IndexId == p.Value) ? p.Value : null, p.Value[..2], p.Value.Split('@')[1]), PinnedTo(p.Key),
             Item.Routes?.Any(r => r.Key == p.Key) == true)).ToList());
 
@@ -1000,6 +1005,60 @@ public class V2pnAlwaysOnTests
         await world.PinnedTo("Claude").Should().BeEqualTo("PL-1@a");
         await world.Restarts.Should().BeLessThan(12);
         await all.Longest.Should().BeLessThan(TimeSpan.FromSeconds(3));
+    }
+
+    [Test]
+    public async Task APinnedServerThatComesAndGoes_DoesNotTearEverythingEveryMinute_AndIsLeft()
+    {
+        var world = WithClaude("PL-1@a", "DE-1@a", "DE-2@b");
+        world.Ms["DE-2@b"] = 900;
+        // Silent for twenty seconds of every minute.
+        world.Live(TimeSpan.FromHours(4), () =>
+        {
+            if (world.Now.Second < 20)
+            {
+                world.Dead.Add("DE-1@a");
+            }
+            else
+            {
+                world.Dead.Remove("DE-1@a");
+            }
+        });
+        await world.PinnedTo("Claude").Should().BeEqualTo("DE-2@b");
+        await world.Restarts.Should().BeLessThan(4);
+    }
+
+    [Test]
+    public async Task AServerTheRunningCoreDoesNotKnow_IsNotTakenForAPinnedProgram()
+    {
+        var world = WithClaude("PL-1@a", "DE-1@a", "DE-2@b", "DE-3@b");
+        world.Foreign.Add("DE-2@b");
+        world.Ms["DE-3@b"] = 900;
+        world.Dead.Add("DE-1@a");
+        world.Live(2 * Minute);
+        await world.PinnedTo("Claude").Should().BeEqualTo("DE-3@b");
+
+        var xhttp = World.Server("DE-2@b");
+        xhttp.Network = nameof(ETransport.xhttp);
+        xhttp.Password = "6f1c2f0e-3f43-4d0c-9d57-3a4f9b7d2c11";
+        await V2pnOwnRoutes.CanCarry(xhttp, ECoreType.Xray, helper: false).Should().BeTrue();
+        await V2pnOwnRoutes.CanCarry(xhttp, ECoreType.Xray, helper: true).Should().BeFalse();
+        await V2pnOwnRoutes.CanCarry(xhttp, ECoreType.sing_box, helper: false).Should().BeFalse();
+        await V2pnOwnRoutes.CanCarry(new() { IndexId = "1", ConfigType = EConfigType.Custom, Address = "a.json" }, ECoreType.Xray, false).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task ACoreStartedBeforeTheMode_IsStartedAgainOnce_SoThatPinsAreWatched()
+    {
+        var world = new World("PL-1@a", "DE-1@a", "DE-2@b") { Pins = { ["Claude"] = "DE-1@a" }, Protected = true };
+        world.Live(TimeSpan.FromHours(1));
+        await world.Restarts.Should().BeEqualTo(0);
+        world.Protected = false;
+        world.Live(TimeSpan.FromHours(1));
+        await world.Restarts.Should().BeEqualTo(1);
+        world.Dead.Add("DE-1@a");
+        world.Live(2 * Minute);
+        await world.PinnedTo("Claude").Should().BeEqualTo("DE-2@b");
     }
 
     [Test]

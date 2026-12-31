@@ -180,7 +180,7 @@ class App:
     def pids(self, program):
         text = subprocess.run(["powershell", "-NoProfile", "-Command",
                                "Get-CimInstance Win32_Process -Filter \"Name='%s'\" | Where-Object { $_.ExecutablePath -like '%s\\*' "
-                               "-and $_.CommandLine -cnotmatch 'configTest' } | ForEach-Object { $_.ProcessId }" % (program, self.dir)],
+                               "-and $_.CommandLine -cnotmatch 'configTest|server-' } | ForEach-Object { $_.ProcessId }" % (program, self.dir)],
                               capture_output=True, creationflags=HIDDEN).stdout.decode().split()
         return [int(pid) for pid in text]
 
@@ -200,7 +200,7 @@ class App:
         return lines
 
 
-def prepare(app, args):
+def prepare(app, args, servers):
     app.sandbox("-From", args.app, "-Port", str(PORT), "-CoresFrom", args.cores, "-Control")
     # The first start makes the database.
     app.sandbox("-Launch")
@@ -234,6 +234,9 @@ def prepare(app, args):
         config["TunModeItem"]["EnableTun"] = True
     with open(path, "w", encoding="utf-8") as f:
         json.dump(config, f, ensure_ascii=False, indent=2)
+    # Here, not earlier: in VPN mode they run from the sandbox's folder, and stopping the sandbox stopped them.
+    for name in ID:
+        servers.start(name)
     app.sandbox("-Launch")
 
 
@@ -250,17 +253,21 @@ def main():
     args.app, args.cores, args.ctl, args.work = (os.path.abspath(p) for p in (args.app, args.cores, args.ctl, args.work))
     only = args.only.split(",")
     os.makedirs(args.work, exist_ok=True)
-    servers = Servers(os.path.join(args.cores, "bin", "xray", "xray.exe"), args.work, "0.0.0.0" if args.tun else "127.0.0.1")
     app = App(args, os.path.join(args.work, "app"))
+    # In VPN mode what the servers themselves send must go past the tunnel, or it would come back to them. V2pn lets the
+    # programs in the folder of its own core past it.
+    servers = Servers(os.path.join(app.dir if args.tun else args.cores, "bin", "xray", "xray.exe"), args.work, "0.0.0.0" if args.tun else "127.0.0.1")
     traffic = Traffic()
     try:
-        for name in ID:
-            servers.start(name)
-        prepare(app, args)
+        prepare(app, args, servers)
         state = app.wait(app.working_on("PL-1"), 60)
         check(state is not None, "connected to PL-1, the mode watches")
         if state is None:
             print(json.dumps(app.status(), ensure_ascii=False, indent=1))
+            for url in ("http://www.gstatic.com/generate_204", "https://api.github.com/zen"):
+                answer = subprocess.run(["curl", "-s", "--max-time", "8", "-o", os.devnull, "-w", "%{http_code} %{remote_ip} %{time_total}", url],
+                                        capture_output=True, creationflags=HIDDEN).stdout.decode()
+                print("       without the proxy, %s: %s" % (url, answer))
             sys.exit(1)
         if args.tun:
             check(state.get("mode") == "vpn", "in VPN mode (%s)" % state.get("mode"))

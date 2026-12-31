@@ -50,6 +50,7 @@ public sealed record V2pnProviderRouting(string? DomainStrategy, List<RulesItem4
             rule.balancerTag = null;
             rule.inboundTag = null;
             rule.process = null;
+            rule.user = null;
             // An entry the core cannot load goes; a rule left with no entries of a list it had goes whole, or it
             // would match everything.
             if (rule.domain is { Count: > 0 } domains && (rule.domain = Known(domains, "geosite", hasList)) == null

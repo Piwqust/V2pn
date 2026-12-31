@@ -258,6 +258,9 @@ public class BalancersItem4Ray
     public List<string>? selector { get; set; }
     public BalancersStrategy4Ray? strategy { get; set; }
     public string? tag { get; set; }
+
+    // V2pn: where to when no server of the group is known to work; without it Xray takes the first outbound of all.
+    public string? fallbackTag { get; set; }
 }
 
 public class BalancersStrategy4Ray

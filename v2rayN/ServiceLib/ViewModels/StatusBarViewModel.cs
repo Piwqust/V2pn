@@ -340,6 +340,9 @@ public partial class StatusBarViewModel : MyReactiveObject
         });
     }
 
+    /// <summary>V2pn: the core runs with a check port, but was started without its routes (the mode was off then).</summary>
+    internal bool RunsWithoutRoutes => _runningProbe is { Endpoint: { Routes: null } } probe && IsProbeCurrent(probe.Generation, probe.Target);
+
     internal long InvalidateAvailability()
     {
         var generation = Interlocked.Increment(ref _availabilityGeneration);

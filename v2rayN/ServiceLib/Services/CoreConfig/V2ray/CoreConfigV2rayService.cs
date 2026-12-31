@@ -97,7 +97,10 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                         continue;
                     }
                     var balancer = routeTag + Global.BalancerTagSuffix;
-                    var balanced = _coreConfig.routing.balancers?.Any(b => b.tag == balancer) == true;
+                    var group = _coreConfig.routing.balancers?.FirstOrDefault(b => b.tag == balancer);
+                    var balanced = group != null;
+                    // A group that is dead as a whole must look dead, not go through the selected server unnoticed.
+                    group?.fallbackTag = _coreConfig.outbounds.First(o => o.tag.StartsWith(routeTag, StringComparison.Ordinal)).tag;
                     _coreConfig.inbounds[^1].settings.accounts.Add(new() { user = user, pass = probe.Password });
                     _coreConfig.routing.rules.Insert(0, new()
                     {

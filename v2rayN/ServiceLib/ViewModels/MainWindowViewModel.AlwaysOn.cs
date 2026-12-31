@@ -49,6 +49,7 @@ public partial class MainWindowViewModel
     /// </summary>
     public async Task SetAlwaysOnAsync(bool on)
     {
+        var stoodIn = V2pnAlwaysOn.Item(_config).Routes is { Count: > 0 };
         V2pnAlwaysOn.Set(_config, on, DateTimeOffset.UtcNow);
         var startsWithSystem = on && !_config.GuiItem.AutoRun;
         if (startsWithSystem)
@@ -59,9 +60,11 @@ public partial class MainWindowViewModel
         Logging.SaveLog($"V2pn always on: turned {(on ? "on" : "off")}");
         // The core learns with its next start what the mode needs of it: the names of all servers in VPN mode, and how to be
         // asked for each program and site with a server of its own. The person is here now, so the second it takes is best
-        // spent now. Without either there is nothing to learn, and the connection is not touched.
-        if (on && !V2pnConnection.IsOff(_config) && !V2pnWorkGuard.Active
-            && (_config.TunModeItem.EnableTun || (await V2pnOwnRoutes.AllAsync(_config, (await ConfigDbHandler.GetDefaultRouting())?.RuleSet, _ => null)).Count > 0))
+        // spent now. Without either there is nothing to learn, and the connection is not touched. When the mode is turned off,
+        // pinned programs go back to their own servers. Under work protection the supervisor does it once that ends.
+        if (!V2pnConnection.IsOff(_config) && !V2pnWorkGuard.Active && (on
+            ? _config.TunModeItem.EnableTun || (await V2pnOwnRoutes.AllAsync(_config, (await ConfigDbHandler.GetDefaultRouting())?.RuleSet, _ => null)).Count > 0
+            : stoodIn))
         {
             await Reload();
         }
@@ -289,9 +292,22 @@ public partial class MainWindowViewModel
             {
                 return [];
             }
-            var routing = await ConfigDbHandler.GetDefaultRouting();
+            return await AllRoutesAsync();
+        }
+
+        private async Task<List<V2pnOwnRoute>> AllRoutesAsync()
+        {
+            // With the provider's rules in the place of the person's own, only the pins are in effect.
+            var provider = AppManager.Instance.RunningCoreType == ECoreType.Xray && ServerId is { Length: > 0 } id
+                && V2pnProviderRouting.For(await ConfigDbQuery.GetProfileItem(id)) != null;
+            var routing = provider ? null : await ConfigDbHandler.GetDefaultRouting();
             return await V2pnOwnRoutes.AllAsync(Config, routing?.RuleSet, server => CountryOf(server));
         }
+
+        public async Task<bool> RoutesUnknownAsync() => Status.RunsWithoutRoutes && (await AllRoutesAsync()).Count > 0;
+
+        public bool CanCarry(ProfileItem server) => V2pnOwnRoutes.CanCarry(server,
+            AppManager.Instance.RunningCoreType == ECoreType.sing_box ? ECoreType.sing_box : ECoreType.Xray, CoreManager.Instance.ActiveHelperPid != null);
 
         public async Task<bool> RouteBeatAsync(V2pnOwnRoute route, CancellationToken ct) =>
             Status.RouteProbeProxy(V2pnOwnRoutes.Tag(route)).Proxy is { } proxy

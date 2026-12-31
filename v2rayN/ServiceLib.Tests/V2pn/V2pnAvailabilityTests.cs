@@ -197,6 +197,35 @@ public class V2pnAvailabilityProbeConfigTests
         }
     }
 
+    /// <summary>
+    /// Xray sends what a group without a working server is to carry through the first outbound of all, the selected server.
+    /// For a watched pin that would look like a group that works, and the program would leave from another country.
+    /// </summary>
+    [Test]
+    public async Task APinnedGroupThatIsDead_LooksDead()
+    {
+        var config = CoreConfigTestFactory.CreateConfig(ECoreType.Xray);
+        CoreConfigTestFactory.BindAppManagerConfig(config);
+        var (one, two) = (CoreConfigTestFactory.CreateSocksNode(ECoreType.Xray, "m1", "m1"), CoreConfigTestFactory.CreateSocksNode(ECoreType.Xray, "m2", "m2"));
+        var group = CoreConfigTestFactory.CreatePolicyGroupNode(ECoreType.Xray, "g", "Germany", ["m1", "m2"]);
+        var context = CoreConfigTestFactory.CreateContext(config, CoreConfigTestFactory.CreateSocksNode(ECoreType.Xray), ECoreType.Xray) with
+        {
+            AvailabilityProbe = Probe with { Routes = new Dictionary<string, string> { ["v2pn-pin:g"] = "route0" } },
+        };
+        foreach (var node in new[] { one, two, group })
+        {
+            context.AllProxiesMap[node.IndexId] = node;
+        }
+        context.AllProxiesMap["remark:v2pn-pin:g"] = group;
+
+        var cfg = JsonUtils.Deserialize<V2rayConfig>(new CoreConfigV2rayService(context).GenerateClientConfigContent().Data!.ToString())!;
+
+        var balancer = cfg.routing.balancers!.Single();
+        await cfg.routing.rules[0].balancerTag.Should().BeEqualTo(balancer.tag);
+        await balancer.fallbackTag!.StartsWith(balancer.selector!.Single(), StringComparison.Ordinal).Should().BeTrue();
+        await cfg.outbounds.Any(o => o.tag == balancer.fallbackTag).Should().BeTrue();
+    }
+
     [Test]
     public async Task NoProbeLeavesTheConfigWithoutTheExtraInbound()
     {

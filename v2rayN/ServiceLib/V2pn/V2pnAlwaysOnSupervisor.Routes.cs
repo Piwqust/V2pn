@@ -3,8 +3,8 @@ namespace ServiceLib;
 /// <summary>
 /// V2pn: programs and sites with a server of their own (<see cref="V2pnOwnRoutes"/>). They are looked at only while the
 /// selected server works: when it does not, nothing can be said about theirs, and it goes first. A stand-in takes a start of
-/// the core, a break of about a second for everything, so it is taken only for a server that is silent twice and was asked
-/// for afresh.
+/// the core, a break of about a second for everything, so it is taken only for a server that stays silent, and one that comes
+/// and goes is left instead of being waited for again and again.
 /// </summary>
 public sealed partial class V2pnAlwaysOnSupervisor
 {
@@ -20,6 +20,9 @@ public sealed partial class V2pnAlwaysOnSupervisor
     /// <summary>How many servers are tried in a row for one route.</summary>
     private const int RouteTries = 3;
 
+    // Its own server answers a fresh core, so the running one is at fault: true once, not every minute.
+    private static readonly TimeSpan RouteCoreAgain = TimeSpan.FromMinutes(30);
+
     private sealed class RouteCare
     {
         public DateTimeOffset LookAt = DateTimeOffset.MinValue;
@@ -28,12 +31,14 @@ public sealed partial class V2pnAlwaysOnSupervisor
         public int HomeHits;
         public int HomeMisses;
         public int HomeFails;
-        public bool CoreTried;
+        public DateTimeOffset CoreTried = DateTimeOffset.MinValue;
+        public readonly Queue<DateTimeOffset> Falls = new();
     }
 
     private readonly Dictionary<string, RouteCare> _routes = [];
     private long _routesRevision = -1;
     private DateTimeOffset _routesFrom;
+    private bool _routesAsked;
 
     /// <summary>True when the core was started again for one of them: whatever else was to be looked at waits for the next step.</summary>
     private async Task<bool> LookRoutesAsync(CancellationToken ct)
@@ -51,6 +56,18 @@ public sealed partial class V2pnAlwaysOnSupervisor
         {
             return false;
         }
+        if (await host.RoutesUnknownAsync())
+        {
+            if (_routesAsked)
+            {
+                return false;
+            }
+            _routesAsked = true;
+            host.Log("V2pn always on: starting the core again, so that it can be asked about pinned programs and sites");
+            await host.RestartAsync(ct);
+            return true;
+        }
+        _routesAsked = false;
         var carries = new Dictionary<string, bool>();
         foreach (var route in await host.RoutesAsync())
         {
@@ -76,7 +93,6 @@ public sealed partial class V2pnAlwaysOnSupervisor
             {
                 care.LookAt = host.Now + RouteBeat;
                 care.Round = 0;
-                care.CoreTried = false;
                 if (await LookRouteHomeAsync(route, care, ct))
                 {
                     return true;
@@ -89,8 +105,15 @@ public sealed partial class V2pnAlwaysOnSupervisor
                 return true;
             }
             host.Log($"V2pn always on: {route.Name}: its own server {id} does not answer");
+            care.Falls.Enqueue(host.Now);
+            while (host.Now - care.Falls.Peek() > FallsWithin)
+            {
+                care.Falls.Dequeue();
+            }
             var changed = await MoveRouteAsync(route, care, ct);
-            care.LookAt = host.Now + (changed ? RouteBeat : RoutePauses[Math.Min(care.Round++, RoutePauses.Length - 1)]);
+            var next = host.Now + (changed ? RouteBeat : RoutePauses[Math.Min(care.Round++, RoutePauses.Length - 1)]);
+            // Unless a longer pause was called for.
+            care.LookAt = care.LookAt > next ? care.LookAt : next;
             if (changed)
             {
                 return true;
@@ -103,26 +126,37 @@ public sealed partial class V2pnAlwaysOnSupervisor
     private async Task<bool> MoveRouteAsync(V2pnOwnRoute route, RouteCare care, CancellationToken ct)
     {
         var tries = 0;
+        var shaky = care.Falls.Count >= FallsToLeave;
         foreach (var all in (await host.WavesAsync(route.Home, route.ServerId, Resting)).Take(2))
         {
             // Pins are there for sites that do not work from Russia; the ordinary rules are the better way then.
-            var wave = all.Where(s => s.Place != EV2pnStandIn.LastResort || s.Server.IndexId == route.ServerId).ToList();
+            var wave = all.Where(s => host.CanCarry(s.Server) && (s.Place != EV2pnStandIn.LastResort || s.Server.IndexId == route.ServerId)).ToList();
             var seen = Seen();
             var answers = await RaceAsync(wave, route.ServerId, ct);
             if (seen != Seen() || Aside())
             {
                 return tries > 0;
             }
-            foreach (var pick in V2pnAlwaysOnPlan.Rank(wave, answers, route.ServerId, !care.CoreTried, Resting, host.Flaky))
+            var mayRestart = !shaky && host.Now - care.CoreTried > RouteCoreAgain;
+            foreach (var pick in V2pnAlwaysOnPlan.Rank(wave, answers, route.ServerId, mayRestart, Resting, host.Flaky))
             {
-                if (tries++ >= RouteTries)
+                // It may have come back meanwhile; nothing is torn for it then.
+                if (tries == 0 && !shaky && route.ServerId != null && await host.RouteBeatAsync(route, ct))
+                {
+                    host.Log($"V2pn always on: {route.Name}: its server answers again; staying on it");
+                    return false;
+                }
+                if (seen != Seen() || tries++ >= RouteTries)
                 {
                     break;
                 }
                 var id = pick.Server.IndexId;
                 var same = id == route.ServerId;
-                care.CoreTried |= same;
-                if (!same)
+                if (same)
+                {
+                    care.CoreTried = host.Now;
+                }
+                else
                 {
                     await host.StandInAsync(route, id == route.Home.Id ? null : id);
                 }
@@ -131,6 +165,7 @@ public sealed partial class V2pnAlwaysOnSupervisor
                     // Now the selected server does not answer: the next step sees to that, and then to this again.
                     return true;
                 }
+                seen = Seen();
                 if (await RouteWorksAsync(route.Key, ct))
                 {
                     if (!same)
@@ -141,7 +176,7 @@ public sealed partial class V2pnAlwaysOnSupervisor
                 }
                 Rest(id);
             }
-            if (tries >= RouteTries)
+            if (tries >= RouteTries || seen != Seen())
             {
                 break;
             }
@@ -181,7 +216,8 @@ public sealed partial class V2pnAlwaysOnSupervisor
             return false;
         }
         var current = await host.FindAsync(route.ServerId!);
-        var near = (await host.WavesAsync(route.Home, null, _ => false)).SelectMany(w => w).Where(s => s.Near && !Resting(s.Server.IndexId)).Take(8).ToList();
+        var near = (await host.WavesAsync(route.Home, null, _ => false)).SelectMany(w => w)
+            .Where(s => s.Near && host.CanCarry(s.Server) && !Resting(s.Server.IndexId)).Take(8).ToList();
         if (near.Count == 0 || (current != null && route.Home.Country.IsNotEmpty()
             && string.Equals(host.CountryOf(current), route.Home.Country, StringComparison.OrdinalIgnoreCase)))
         {
@@ -228,6 +264,7 @@ public sealed partial class V2pnAlwaysOnSupervisor
         {
             Rest(route.ServerId!);
         }
+        care.Falls.Clear();
         care.HomeLookAt = host.Now + HomeLook;
         care.HomeHits = care.HomeMisses = 0;
         if (home)

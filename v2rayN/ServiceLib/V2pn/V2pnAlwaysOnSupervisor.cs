@@ -90,6 +90,18 @@ public interface IV2pnAlwaysOnHost
     /// </summary>
     Task<List<V2pnOwnRoute>> RoutesAsync();
 
+    /// <summary>
+    /// There are such routes, but the running core was started before the mode was turned on and cannot be asked about them:
+    /// the next start of the core cures that.
+    /// </summary>
+    Task<bool> RoutesUnknownAsync();
+
+    /// <summary>
+    /// The cores of the connection can take this server for a single program: a candidate is tested on a core of its own kind,
+    /// and one that the running cores do not know would leave the program without its route.
+    /// </summary>
+    bool CanCarry(ProfileItem server);
+
     /// <summary>One small request the way the route goes; the next one goes to another site if this gets no answer.</summary>
     Task<bool> RouteBeatAsync(V2pnOwnRoute route, CancellationToken ct);
 

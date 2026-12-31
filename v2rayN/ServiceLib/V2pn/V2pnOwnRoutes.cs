@@ -100,6 +100,10 @@ public static class V2pnOwnRoutes
         return new(key, named, name, new(alive ? own!.IndexId : null, place, own?.Subid), standIn?.IndexId ?? (alive ? own!.IndexId : null), standIn != null);
     }
 
+    /// <summary>The cores can take the server for a single program: the main one, and the helper that runs the tunnel for it.</summary>
+    public static bool CanCarry(ProfileItem server, ECoreType main, bool helper) => server.ConfigType != EConfigType.Custom
+        && NodeValidator.Validate(server, main).Success && (!helper || NodeValidator.Validate(server, ECoreType.sing_box).Success);
+
     /// <summary>The servers of a group that are still there.</summary>
     public static async Task<List<ProfileItem>> MembersAsync(ProfileItem group)
     {

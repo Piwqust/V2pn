@@ -157,6 +157,12 @@ public sealed partial class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
     /// <summary>How long the first answer waits for one from the person's own country, and that one for a quicker one.</summary>
     public static readonly TimeSpan WaitForNear = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    /// The same in VPN mode, where Windows takes seconds to find a server's address: it asks the network card's name server
+    /// first, which the tunnel does not let it reach. A server whose address is known already would always win.
+    /// </summary>
+    public static readonly TimeSpan WaitForNearInTunnel = TimeSpan.FromSeconds(8);
+
     private static readonly TimeSpan WaitForQuicker = TimeSpan.FromMilliseconds(800);
     private static readonly TimeSpan WaveLimit = TimeSpan.FromSeconds(45);
 
@@ -548,7 +554,7 @@ public sealed partial class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
             await Task.WhenAny(run, any.Task, host.DelayAsync(WaveLimit, stop.Token));
             if (!run.IsCompleted && any.Task.IsCompleted)
             {
-                await Task.WhenAny(run, good.Task, host.DelayAsync(WaitForNear, stop.Token));
+                await Task.WhenAny(run, good.Task, host.DelayAsync(host.Tunnel ? WaitForNearInTunnel : WaitForNear, stop.Token));
             }
             if (!run.IsCompleted && any.Task.IsCompleted)
             {

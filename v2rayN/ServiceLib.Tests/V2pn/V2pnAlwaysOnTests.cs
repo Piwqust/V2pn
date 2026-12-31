@@ -112,6 +112,8 @@ public class V2pnAlwaysOnTests
         /// <summary>Answer a test and carry nothing once connected.</summary>
         public HashSet<string> Liars { get; } = [];
         public Dictionary<string, int> Ms { get; } = [];
+        /// <summary>How long it takes to find the server's address, before anything can be measured.</summary>
+        public Dictionary<string, TimeSpan> Late { get; } = [];
         public bool Internet { get; set; } = true;
         public bool? InternetKnown { get; set; }
         public bool CoreRuns { get; set; } = true;
@@ -185,7 +187,7 @@ public class V2pnAlwaysOnTests
             {
                 var ms = Ms.GetValueOrDefault(s.IndexId, 100);
                 var answers = Internet && !Dead.Contains(s.IndexId) && (!Tunnel || NamesKnown || Carries);
-                await DelayAsync(answers ? TimeSpan.FromMilliseconds(ms) : TimeSpan.FromSeconds(5), ct);
+                await DelayAsync(answers ? Late.GetValueOrDefault(s.IndexId) + TimeSpan.FromMilliseconds(ms) : TimeSpan.FromSeconds(10), ct);
                 if (answers)
                 {
                     answered(s.IndexId, ms);
@@ -863,6 +865,19 @@ public class V2pnAlwaysOnTests
         await world.ServerId.Should().BeEqualTo("PL-2@a");
         await outages.Longest.Should().BeLessThan(TimeSpan.FromSeconds(90));
         await world.Restarts.Should().BeEqualTo(1);
+    }
+
+    [Test]
+    [Arguments(true, "PL-2@a")]
+    [Arguments(false, "DE-1@a")]
+    public async Task InVpnMode_AServerOfTheSameCountryGetsMoreTimeToAnswer(bool tunnel, string taken)
+    {
+        var world = new World("PL-1@a", "PL-2@a", "DE-1@a") { Tunnel = tunnel, NamesKnown = true };
+        world.Live(Minute);
+        world.Late["PL-2@a"] = TimeSpan.FromSeconds(6);
+        world.Dead.Add("PL-1@a");
+        world.Live(Minute);
+        await world.ServerId.Should().BeEqualTo(taken);
     }
 
     [Test]

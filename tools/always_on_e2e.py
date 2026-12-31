@@ -12,6 +12,8 @@ sandbox's folder.
     abroad     PL-2 dies too: DE-1, the same subscription.
     elsewhere  DE-1 dies too: FI-1, the other subscription.
     nothing    all dead for a minute: V2pn stays on and searching, and takes the first server that comes back.
+    pins       a site is pinned to DE-1 and one to FI-1. DE-1 dies: the first gets another server, the connection itself and the
+               other site stay where they are.
     core       the core is killed: it is back on the same server.
     port       another program holds V2pn's port: V2pn waits for it, does not switch off and does not hop.
     lists      the rule lists beside the core are replaced by ones without the list the route names, and the core is killed: V2pn
@@ -63,6 +65,13 @@ if isinstance(sys.stdout, io.TextIOWrapper):
 failed = 0
 
 
+def own_address():
+    """This computer's address in its network; nothing is sent."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("192.0.2.1", 9))
+        return s.getsockname()[0]
+
+
 def check(ok, text):
     global failed
     print("  [%s] %s" % ("ok" if ok else "FAIL", text), flush=True)
@@ -74,8 +83,8 @@ def name_of(state):
 
 
 class Servers:
-    def __init__(self, xray, work):
-        self.xray, self.work, self.running = xray, work, {}
+    def __init__(self, xray, work, listen="127.0.0.1"):
+        self.xray, self.work, self.listen, self.running = xray, work, listen, {}
 
     def start(self, name):
         port = SERVERS[ID[name]][2]
@@ -83,7 +92,7 @@ class Servers:
         with open(path, "w", encoding="utf-8") as f:
             json.dump({
                 "log": {"loglevel": "warning"},
-                "inbounds": [{"listen": "127.0.0.1", "port": port, "protocol": "shadowsocks",
+                "inbounds": [{"listen": self.listen, "port": port, "protocol": "shadowsocks",
                               "settings": {"method": METHOD, "password": USER, "network": "tcp,udp"}}],
                 "outbounds": [{"protocol": "freedom"}],
             }, f)
@@ -101,8 +110,9 @@ class Servers:
 class Traffic(threading.Thread):
     """A program that uses the proxy all the time: the longest time it got nothing."""
 
-    def __init__(self):
+    def __init__(self, url="http://www.gstatic.com/generate_204"):
         super().__init__(daemon=True)
+        self.url = url
         self.last_ok = None
         self.gap = 0.0
         self.ok = self.bad = 0
@@ -112,7 +122,7 @@ class Traffic(threading.Thread):
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({"http": "http://127.0.0.1:%d" % PORT}))
         while not self.stopped:
             try:
-                with opener.open("http://www.gstatic.com/generate_204", timeout=3) as answer:
+                with opener.open(self.url, timeout=3) as answer:
                     good = answer.status == 204
             except Exception:
                 good = False
@@ -197,6 +207,8 @@ def prepare(app, args):
     if not app.wait(lambda s: "connected" in s, 60):
         sys.exit("The sandbox did not start.")
     app.sandbox("-Stop")
+    # Behind the tunnel a core sends from the network card, and from there 127.0.0.1 is out of reach.
+    host = HOST.replace("127-0-0-1", own_address().replace(".", "-")) if args.tun else HOST
     db = sqlite3.connect(os.path.join(app.dir, "guiConfigs", "guiNDB.db"))
     for index, sub in enumerate(sorted({s[1] for s in SERVERS.values()})):
         db.execute("insert into SubItem (Id, Remarks, Url, Enabled, Sort, AutoUpdateInterval, UpdateTime) values (?,?,?,0,?,0,0)",
@@ -204,7 +216,7 @@ def prepare(app, args):
     for index, (name, sub, port) in SERVERS.items():
         db.execute("insert into ProfileItem (IndexId, ConfigType, ConfigVersion, Subid, IsSub, Remarks, Address, Port, Password, Username, Id, "
                    "Network, StreamSecurity, Security, ProtoExtra, DisplayLog) values (?,3,4,?,1,?,?,?,?,'',?,'raw','','none',?,1)",
-                   (index, sub, name, "%s.%s" % (NAME[index].lower(), HOST), port, USER, USER, json.dumps({"SsMethod": METHOD})))
+                   (index, sub, name, "%s.%s" % (NAME[index].lower(), host), port, USER, USER, json.dumps({"SsMethod": METHOD})))
     db.commit()
     db.close()
     path = os.path.join(app.dir, "guiConfigs", "guiNConfig.json")
@@ -214,6 +226,10 @@ def prepare(app, args):
     config["SystemProxyItem"]["SysProxyType"] = 2  # only the local port: the system proxy stays as it is
     config["V2pnAlwaysOnItem"] = {"Enabled": True, "KeepAwake": True, "ReturnHome": True}
     config["UiItem"]["V2pnOnboarded"] = True
+    if "pins" in args.only.split(","):
+        config["RoutingBasicItem"]["V2pnPins"] = [
+            {"Id": "one", "Name": "One", "Enabled": True, "Sites": ["cp.cloudflare.com"], "ServerId": ID["DE-1"], "ServerName": SERVERS[ID["DE-1"]][0]},
+            {"Id": "two", "Name": "Two", "Enabled": True, "Sites": ["connectivitycheck.gstatic.com"], "ServerId": ID["FI-1"], "ServerName": SERVERS[ID["FI-1"]][0]}]
     if args.tun:
         config["TunModeItem"]["EnableTun"] = True
     with open(path, "w", encoding="utf-8") as f:
@@ -234,7 +250,7 @@ def main():
     args.app, args.cores, args.ctl, args.work = (os.path.abspath(p) for p in (args.app, args.cores, args.ctl, args.work))
     only = args.only.split(",")
     os.makedirs(args.work, exist_ok=True)
-    servers = Servers(os.path.join(args.cores, "bin", "xray", "xray.exe"), args.work)
+    servers = Servers(os.path.join(args.cores, "bin", "xray", "xray.exe"), args.work, "0.0.0.0" if args.tun else "127.0.0.1")
     app = App(args, os.path.join(args.work, "app"))
     traffic = Traffic()
     try:
@@ -255,17 +271,37 @@ def main():
             print(title)
             traffic.reset()
             servers.stop(*kill)
-            found = app.wait(app.working_on(to), limit)
+            found = app.wait(app.working_on(*to), limit)
             time.sleep(2)
             check(found is not None, "now on %s" % app.where())
             check(traffic.longest() < 75, "requests through the proxy failed for %.0f s" % traffic.longest())
 
+        if "pins" in only:
+            print("pins: DE-1, the server of one pinned site, dies")
+            one, two = Traffic("http://cp.cloudflare.com/generate_204"), Traffic("http://connectivitycheck.gstatic.com/generate_204")
+            one.start()
+            two.start()
+            # A fresh core lets its routes settle first; and nothing is to happen while all is well.
+            time.sleep(45)
+            check(app.status()["alwaysOn"]["routes"] == [], "both sites go through their own servers")
+            check(min(one.ok, two.ok) > 20 and max(one.longest(), two.longest()) < 5, "and answer (%d and %d times)" % (one.ok, two.ok))
+            for each in (traffic, one, two):
+                each.reset()
+            servers.stop("DE-1")
+            began = time.monotonic()
+            state = app.wait(lambda s: s["alwaysOn"]["routes"] and app.working_on("PL-1")(s), 120)
+            check(state is not None, "a stand-in after %.0f s: %s" % (time.monotonic() - began, [(r["name"], NAME.get(r["server"])) for r in (state or {"alwaysOn": {"routes": []}})["alwaysOn"]["routes"]]))
+            time.sleep(4)
+            check(one.longest() < 75, "its site failed for %.0f s" % one.longest())
+            check(max(traffic.longest(), two.longest()) < 6, "the rest was interrupted for %.1f s and %.1f s" % (traffic.longest(), two.longest()))
+            one.stopped = two.stopped = True
+            servers.start("DE-1")
         if "country" in only:
-            moves("country: PL-1 dies", ["PL-1"], "PL-2")
+            moves("country: PL-1 dies", ["PL-1"], ["PL-2"])
         if "abroad" in only:
-            moves("abroad: all of Poland is dead", ["PL-1", "PL-2"], "DE-1")
+            moves("abroad: all of Poland is dead", ["PL-1", "PL-2"], ["DE-1"] if "pins" not in only else ["DE-1", "FI-1"])  # DE-1 has just let a pinned site down
         if "elsewhere" in only:
-            moves("elsewhere: the whole subscription is dead", ["PL-1", "PL-2", "DE-1"], "FI-1")
+            moves("elsewhere: the whole subscription is dead", ["PL-1", "PL-2", "DE-1"], ["FI-1"])
         if "nothing" in only:
             print("nothing: no server is left")
             servers.stop()

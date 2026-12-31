@@ -248,6 +248,9 @@ public class RulesItem4Ray
     public List<string>? protocol { get; set; }
 
     public List<string>? process { get; set; }
+
+    // V2pn: whose request on the check port it is (V2pnOwnRoutes).
+    public List<string>? user { get; set; }
 }
 
 public class BalancersItem4Ray

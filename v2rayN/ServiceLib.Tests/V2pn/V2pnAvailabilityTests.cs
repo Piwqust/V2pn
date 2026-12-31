@@ -158,6 +158,45 @@ public class V2pnAvailabilityProbeConfigTests
         await first.outbound.Should().BeEqualTo(Global.ProxyTag);
     }
 
+    /// <summary>A pinned program's server is asked for by its own name on the same port (V2pnOwnRoutes).</summary>
+    [Test]
+    [Arguments(ECoreType.Xray)]
+    [Arguments(ECoreType.sing_box)]
+    public async Task APinnedServerIsAskedForByItsOwnName(ECoreType core)
+    {
+        var config = CoreConfigTestFactory.CreateConfig(core);
+        CoreConfigTestFactory.BindAppManagerConfig(config);
+        var pinned = CoreConfigTestFactory.CreateSocksNode(core, "pinned", "Pinned server");
+        pinned.Address = "203.0.113.9";
+        var context = CoreConfigTestFactory.CreateContext(config, CoreConfigTestFactory.CreateSocksNode(core), core) with
+        {
+            AvailabilityProbe = Probe with { Routes = new Dictionary<string, string> { ["v2pn-pin:pinned"] = "route0", ["v2pn-pin:gone"] = "route1" } },
+        };
+        context.AllProxiesMap["remark:v2pn-pin:pinned"] = pinned;
+
+        if (core == ECoreType.Xray)
+        {
+            var cfg = JsonUtils.Deserialize<V2rayConfig>(new CoreConfigV2rayService(context).GenerateClientConfigContent().Data!.ToString())!;
+            var names = cfg.inbounds.Single(i => i.tag == AvailabilityProbeEndpoint.Tag).settings!.accounts!.Select(a => a.user);
+            await string.Join(' ', names).Should().BeEqualTo("probe route0");
+            var rule = cfg.routing.rules[0];
+            await rule.user!.Single().Should().BeEqualTo("route0");
+            await rule.inboundTag!.Single().Should().BeEqualTo(AvailabilityProbeEndpoint.Tag);
+            await cfg.outbounds.Any(o => o.tag == rule.outboundTag && JsonUtils.Serialize(o).Contains("203.0.113.9")).Should().BeTrue();
+            await (cfg.routing.rules[1] is { user: null, outboundTag: Global.ProxyTag }).Should().BeTrue();
+        }
+        else
+        {
+            var cfg = JsonUtils.Deserialize<SingboxConfig>(new CoreConfigSingboxService(context).GenerateClientConfigContent().Data!.ToString())!;
+            var names = cfg.inbounds.Single(i => i.tag == AvailabilityProbeEndpoint.Tag).users.Select(a => a.username);
+            await string.Join(' ', names).Should().BeEqualTo("probe route0");
+            var rule = cfg.route.rules[0];
+            await rule.auth_user!.Single().Should().BeEqualTo("route0");
+            await cfg.outbounds.Any(o => o.tag == rule.outbound && o.server == "203.0.113.9").Should().BeTrue();
+            await (cfg.route.rules[1] is { auth_user: null, outbound: Global.ProxyTag }).Should().BeTrue();
+        }
+    }
+
     [Test]
     public async Task NoProbeLeavesTheConfigWithoutTheExtraInbound()
     {

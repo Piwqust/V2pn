@@ -27,8 +27,11 @@ public enum EV2pnReadiness
     /// <summary>After a restart V2pn starts only once somebody signs in.</summary>
     SignIn,
 
-    /// <summary>Sites or programs are pinned to one server, and nothing stands in for it.</summary>
+    /// <summary>Sites or programs are pinned to a server that is the only one in its country: another country would stand in.</summary>
     PinnedAlone,
+
+    /// <summary>Sites or programs are pinned to a server that is not there any more.</summary>
+    PinnedToNothing,
 }
 
 /// <param name="Good">Nothing to do about it.</param>
@@ -46,7 +49,8 @@ public static class V2pnAlwaysOnReadiness
     public static readonly TimeSpan EndsSoon = TimeSpan.FromDays(14);
 
     public static List<V2pnReadiness> Look(Config config, IReadOnlyList<ProfileItem> servers, Func<ProfileItem, string?> country,
-        IReadOnlyList<SubItem> subs, Func<string, SubInfoItem?> info, Func<SubItem, string> subName, DateTimeOffset now, bool? signsInByItself)
+        IReadOnlyList<SubItem> subs, Func<string, SubInfoItem?> info, Func<SubItem, string> subName, DateTimeOffset now, bool? signsInByItself,
+        Func<ProfileItem, IReadOnlyList<ProfileItem>> members)
     {
         var found = new List<V2pnReadiness>();
         var usable = servers.Where(s => V2pnAlwaysOnPlan.Usable(s, null, null)).ToList();
@@ -97,9 +101,16 @@ public static class V2pnAlwaysOnReadiness
         foreach (var pin in V2pnPins.All(config).Where(V2pnPins.IsUsable))
         {
             var target = servers.FirstOrDefault(s => s.IndexId == pin.ServerId) ?? servers.FirstOrDefault(s => s.Remarks == pin.ServerName);
-            if (target != null && !target.ConfigType.IsGroupType())
+            var own = target == null ? [] : target.ConfigType.IsGroupType() ? members(target) : [target];
+            if (own.Count == 0)
             {
-                found.Add(new(EV2pnReadiness.PinnedAlone, false, pin.Name.IsNotEmpty() ? pin.Name : target.Remarks));
+                found.Add(new(EV2pnReadiness.PinnedToNothing, false, V2pnPins.Label(pin)));
+                continue;
+            }
+            var places = own.Select(country).Where(c => c.IsNotEmpty()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (usable.Count(s => country(s) is { Length: > 0 } c && places.Contains(c)) <= 1 && own.Count == 1)
+            {
+                found.Add(new(EV2pnReadiness.PinnedAlone, false, V2pnPins.Label(pin)));
             }
         }
         return found;

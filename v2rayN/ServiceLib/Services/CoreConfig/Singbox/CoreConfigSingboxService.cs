@@ -72,6 +72,22 @@ public partial class CoreConfigSingboxService(CoreConfigContext context)
                     inbound = [AvailabilityProbeEndpoint.Tag],
                     outbound = Global.ProxyTag,
                 });
+                // V2pn: programs and sites with a server of their own are asked for by their own names.
+                foreach (var (route, user) in probe.Routes ?? new Dictionary<string, string>())
+                {
+                    var routeTag = GenRoutingUserRuleOutbound(route);
+                    if (routeTag == Global.ProxyTag)
+                    {
+                        continue;
+                    }
+                    _coreConfig.inbounds[^1].users.Add(new() { username = user, password = probe.Password });
+                    _coreConfig.route.rules.Insert(0, new()
+                    {
+                        inbound = [AvailabilityProbeEndpoint.Tag],
+                        auth_user = [user],
+                        outbound = routeTag,
+                    });
+                }
             }
             ret.Msg = string.Format(ResUI.SuccessfulConfiguration, "");
             ret.Success = true;

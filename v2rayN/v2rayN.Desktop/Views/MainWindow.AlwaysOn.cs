@@ -29,6 +29,13 @@ public partial class MainWindow
                 ShowToast(ToastKind.Info, move.Home ? L.AlwaysOnReturned(to, country)
                     : L.AlwaysOnMoved(move.From == null ? null : CountryResolver.ServerName(move.From), to, country, move.Down));
             });
+        V2pnOwnRoutes.Moved.AsObservable()
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
+            .Subscribe(move =>
+            {
+                var (to, country) = (CountryResolver.ServerName(move.To), CountryName(ServerCountry(move.To)));
+                ShowToast(ToastKind.Info, move.Home ? L.AlwaysOnRouteReturned(move.Name, to, country) : L.AlwaysOnRoute(move.Name, to, country));
+            });
         _ = vm.StartAlwaysOnAsync();
     }
 
@@ -47,6 +54,7 @@ public partial class MainWindow
     private sealed partial class ActivityPanel
     {
         private readonly StackPanel _ready = new() { Spacing = 8 };
+        private readonly StackPanel _away = new() { Spacing = 8 };
 
         private void AlwaysOnPage()
         {
@@ -67,6 +75,9 @@ public partial class MainWindow
                 {
                     _page.Children.Add(Label(L.AlwaysOnAway(CountryName(item.HomeCountry)), true));
                 }
+                _away.Children.Clear();
+                _page.Children.Add(_away);
+                _ = FillRoutesAsync();
             }
 
             // What can go wrong on this very computer comes before how the mode works.
@@ -108,6 +119,26 @@ public partial class MainWindow
             }
         }
 
+        /// <summary>The programs and sites that go through a stand-in now.</summary>
+        private async Task FillRoutesAsync()
+        {
+            try
+            {
+                var routing = await ConfigDbHandler.GetDefaultRouting();
+                foreach (var route in (await V2pnOwnRoutes.AllAsync(_config, routing?.RuleSet, ServerCountry)).Where(r => r.StandIn))
+                {
+                    if (await ConfigDbQuery.GetProfileItem(route.ServerId!) is { } server)
+                    {
+                        _away.Children.Add(Label(L.AlwaysOnRoute(route.Name, CountryResolver.ServerName(server), CountryName(ServerCountry(server))), true));
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog(nameof(FillRoutesAsync), ex);
+            }
+        }
+
         private async Task FillReadinessAsync()
         {
             try
@@ -115,8 +146,14 @@ public partial class MainWindow
                 await SubInfoManager.Instance.LoadAsync();
                 var servers = (await ConfigDbQuery.ProfileItems(string.Empty) ?? [])
                     .Where(p => !V2pnPartnerLive.Instance.Hidden(p.Subid, p.Remarks, p.Address)).ToList();
+                var members = new Dictionary<string, List<ProfileItem>>();
+                foreach (var group in servers.Where(s => s.ConfigType.IsGroupType()))
+                {
+                    members[group.IndexId] = await V2pnOwnRoutes.MembersAsync(group);
+                }
                 var found = V2pnAlwaysOnReadiness.Look(_config, servers, ServerCountry, await ConfigDbQuery.SubItems() ?? [],
-                    SubInfoManager.Instance.Get, SideSubRow.NameOf, DateTimeOffset.UtcNow, V2pnAlwaysOnReadiness.SignsInByItself());
+                    SubInfoManager.Instance.Get, SideSubRow.NameOf, DateTimeOffset.UtcNow, V2pnAlwaysOnReadiness.SignsInByItself(),
+                    group => members.GetValueOrDefault(group.IndexId) ?? []);
                 _ready.Children.Clear();
                 foreach (var one in found)
                 {

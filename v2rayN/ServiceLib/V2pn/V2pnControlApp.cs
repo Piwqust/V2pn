@@ -55,7 +55,7 @@ public sealed class V2pnControlApp(Config config, StatusBarViewModel status, V2p
             server, server == null ? null : ui.CountryOf(server), status.SelectedRouting?.Id, V2pnCoreWatch.CoreError);
         if (V2pnAlwaysOn.On(config))
         {
-            data["alwaysOn"] = V2pnControlData.AlwaysOn(V2pnAlwaysOn.Item(config), V2pnAlwaysOn.Status);
+            data["alwaysOn"] = V2pnControlData.AlwaysOn(V2pnAlwaysOn.Item(config), V2pnAlwaysOn.Status, V2pnPins.All(config));
         }
         return data;
     });

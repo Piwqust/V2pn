@@ -24,6 +24,8 @@ public static partial class L
         {
             yield return T("The server went silent: V2pn takes another one of the same country, then of another subscription, then of another country. It usually takes under a minute.",
                 "Сервер замолчал: V2pn берёт другой из той же страны, потом из другой подписки, потом из другой страны. Обычно это меньше минуты.");
+            yield return T("Programs and sites pinned to a server of their own are watched too: when their server goes silent, they get another one in the same way.",
+                "Приложения и сайты со своим сервером тоже под присмотром: если их сервер замолчит, V2pn так же подберёт им другой.");
             yield return T("The computer lost its internet: V2pn waits for it and does not touch the server.",
                 "На компьютере пропал интернет: V2pn ждёт его и сервер не меняет.");
             yield return T("No server answers: V2pn updates the subscriptions and keeps looking for as long as it takes.",
@@ -83,8 +85,10 @@ public static partial class L
             ? T("Windows signs in by itself after a restart, and V2pn starts with it.", "После перезагрузки Windows входит сама, и V2pn запустится.")
             : T("After a power cut V2pn starts only once somebody signs in to Windows.",
                 "Если отключат свет, V2pn запустится только после входа в Windows."),
-        EV2pnReadiness.PinnedAlone => T($"\"{r.Name}\" is pinned to one server. The mode does not replace it: if it goes silent, only that rule stops working.",
-            $"«{r.Name}» закреплён за одним сервером. Его режим не заменяет: если он замолчит, перестанет работать только это правило."),
+        EV2pnReadiness.PinnedAlone => T($"\"{r.Name}\" has no other server in its country. If its server goes silent, V2pn takes one of another country.",
+            $"Для «{r.Name}» другого сервера в этой стране нет. Если он замолчит, V2pn возьмёт сервер из другой страны."),
+        EV2pnReadiness.PinnedToNothing => T($"\"{r.Name}\" is pinned to a server that is gone. Choose another one in Routing.",
+            $"«{r.Name}» закреплён за сервером, которого больше нет. Выберите другой в маршрутизации."),
         _ => string.Empty,
     };
 
@@ -102,6 +106,10 @@ public static partial class L
         ? T($"V2pn connected to {to} ({country}).", $"V2pn подключился к {to} ({country}).")
         : T($"{from} stopped answering. V2pn moved to {to} ({country}). Without a connection: {Lasted(down)}.",
             $"{from} перестал отвечать. V2pn перешёл на {to} ({country}). Без связи: {Lasted(down)}.");
+    public static string AlwaysOnRoute(string name, string to, string country) => T($"{name}: its server is silent. Now through {to} ({country}).",
+        $"{name}: свой сервер молчит. Сейчас через {to} ({country}).");
+    public static string AlwaysOnRouteReturned(string name, string to, string country) => T($"{name}: its country answers again. Back on {to} ({country}).",
+        $"{name}: своя страна снова отвечает. Опять через {to} ({country}).");
     public static string AlwaysOnReturned(string to, string country) => T($"Your country answers again. V2pn returned to {to} ({country}).",
         $"Ваша страна снова отвечает. V2pn вернулся на {to} ({country}).");
 }

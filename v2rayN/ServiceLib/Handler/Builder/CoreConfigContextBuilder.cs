@@ -77,7 +77,9 @@ public class CoreConfigContextBuilder
                     ruleItem.OutboundTag = Global.ProxyTag;
                     continue;
                 }
-                var ruleOutboundNode = await ConfigDbQuery.GetProfileItemViaRemarks(ruleItem.OutboundTag);
+                // V2pn: another server may stand in for it (V2pnOwnRoutes).
+                var ruleOutboundNode = await V2pnOwnRoutes.StandInAsync(config, ruleItem.OutboundTag)
+                    ?? await ConfigDbQuery.GetProfileItemViaRemarks(ruleItem.OutboundTag);
                 if (ruleOutboundNode == null)
                 {
                     validatorResult.Warnings.Add(string.Format(ResUI.MsgRoutingRuleOutboundNodeNotFound,

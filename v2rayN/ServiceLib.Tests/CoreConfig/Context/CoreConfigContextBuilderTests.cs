@@ -104,6 +104,40 @@ public class CoreConfigContextBuilderTests
         await result.Context.ProtectDomainList.Contains(other.Address).Should().BeEqualTo(there);
     }
 
+    /// <summary>V2pn: a pin goes through its stand-in while the mode is on, and through its own server again without it.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Build_APinWithAStandIn_GoesThroughItOnlyInTheAlwaysConnectedMode(bool mode)
+    {
+        var config = CoreConfigTestFactory.CreateConfig();
+        CoreConfigTestFactory.BindAppManagerConfig(config);
+        var selected = CoreConfigTestFactory.CreateSocksNode(ECoreType.Xray, NewId("own"), "own");
+        var germany = CoreConfigTestFactory.CreateSocksNode(ECoreType.Xray, NewId("de"), NewId("Germany"));
+        var other = CoreConfigTestFactory.CreateSocksNode(ECoreType.Xray, NewId("de2"), NewId("Germany 2"));
+        await UpsertProfilesAsync(selected, germany, other);
+        await SQLiteHelper.Instance.ReplaceAsync(new RoutingItem { Id = NewId("routing"), Remarks = "r", IsActive = true, Enabled = true, RuleSet = "[]" });
+        var pin = new V2pnPin { Id = "p", Name = "Claude", Programs = ["claude.exe"], ServerId = germany.IndexId, ServerName = germany.Remarks };
+        config.RoutingBasicItem.V2pnPins = [pin];
+        config.V2pnAlwaysOnItem = new() { Enabled = mode };
+        var route = (await V2pnOwnRoutes.AllAsync(config, null, _ => "DE")).Single();
+        await (route is { Name: "Claude", StandIn: false } && route.ServerId == germany.IndexId).Should().BeTrue();
+        V2pnOwnRoutes.Keep(config.V2pnAlwaysOnItem, route, other.IndexId);
+
+        var context = (await CoreConfigContextBuilder.Build(config, selected)).Context;
+
+        var used = mode ? other : germany;
+        var rule = JsonUtils.Deserialize<List<RulesItem>>(context.RoutingItem!.RuleSet)![0];
+        await rule.OutboundTag.Should().BeEqualTo(V2pnPins.TagPrefix + used.IndexId);
+        await context.AllProxiesMap[$"remark:{rule.OutboundTag}"].IndexId.Should().BeEqualTo(used.IndexId);
+        var users = V2pnOwnRoutes.Users(context);
+        await (users == null).Should().BeEqualTo(!mode);
+        if (mode)
+        {
+            await users!.ContainsKey(V2pnOwnRoutes.Tag((await V2pnOwnRoutes.AllAsync(config, null, _ => "DE")).Single())).Should().BeTrue();
+        }
+    }
+
     private static string NewId(string prefix)
     {
         return $"{prefix}-{Guid.NewGuid():N}";

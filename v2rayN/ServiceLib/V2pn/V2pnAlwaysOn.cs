@@ -130,6 +130,7 @@ public static class V2pnAlwaysOn
         }
         item.Enabled = on;
         item.HomeId = item.HomeCountry = item.HomeSubId = item.StandInId = null;
+        item.Routes = null;
         if (on)
         {
             item.Since = now.ToUnixTimeSeconds();

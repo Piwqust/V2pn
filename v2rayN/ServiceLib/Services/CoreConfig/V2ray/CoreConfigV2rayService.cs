@@ -88,6 +88,26 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                     outboundTag = finalRule.outboundTag,
                     balancerTag = finalRule.balancerTag,
                 });
+                // V2pn: programs and sites with a server of their own are asked for by their own names.
+                foreach (var (route, user) in probe.Routes ?? new Dictionary<string, string>())
+                {
+                    var routeTag = GenRoutingUserRuleOutbound(route);
+                    if (routeTag == Global.ProxyTag)
+                    {
+                        continue;
+                    }
+                    var balancer = routeTag + Global.BalancerTagSuffix;
+                    var balanced = _coreConfig.routing.balancers?.Any(b => b.tag == balancer) == true;
+                    _coreConfig.inbounds[^1].settings.accounts.Add(new() { user = user, pass = probe.Password });
+                    _coreConfig.routing.rules.Insert(0, new()
+                    {
+                        type = "field",
+                        inboundTag = [AvailabilityProbeEndpoint.Tag],
+                        user = [user],
+                        outboundTag = balanced ? null : routeTag,
+                        balancerTag = balanced ? balancer : null,
+                    });
+                }
             }
             if (!string.IsNullOrEmpty(finalRule?.balancerTag))
             {

@@ -103,7 +103,7 @@ public static class V2pnControlData
     }
 
     /// <summary>The always-connected mode: what it does now and what it has done since it was turned on.</summary>
-    public static JsonObject AlwaysOn(V2pnAlwaysOnItem item, V2pnAlwaysOnStatus status) => new()
+    public static JsonObject AlwaysOn(V2pnAlwaysOnItem item, V2pnAlwaysOnStatus status, IEnumerable<V2pnPin>? pins = null) => new()
     {
         ["phase"] = status.Phase switch
         {
@@ -119,6 +119,12 @@ public static class V2pnControlData
         ["downSeconds"] = item.DownSeconds,
         ["homeCountry"] = Country(item.HomeCountry),
         ["standIn"] = item.StandInId.IsNotEmpty(),
+        // Programs and sites whose own server is replaced now.
+        ["routes"] = new JsonArray([.. (item.Routes ?? []).Select(r => (JsonNode)new JsonObject
+        {
+            ["name"] = (pins ?? []).FirstOrDefault(p => "pin:" + p.Id == r.Key) is { } pin ? V2pnPins.Label(pin) : r.For,
+            ["server"] = r.ServerId,
+        })]),
     };
 
     /// <summary>

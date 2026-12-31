@@ -75,7 +75,7 @@ public static class V2pnPins
         var rules = new List<RulesItem>();
         foreach (var pin in pins)
         {
-            var server = await FindServerAsync(pin);
+            var server = await V2pnOwnRoutes.StandInAsync(context.AppConfig, pin) ?? await FindServerAsync(pin);
             if (server is null)
             {
                 result.Warnings.Add(MissingServerText(pin));

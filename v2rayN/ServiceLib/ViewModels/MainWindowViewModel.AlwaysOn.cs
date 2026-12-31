@@ -57,6 +57,14 @@ public partial class MainWindowViewModel
         }
         await ConfigTextHandler.SaveConfig();
         Logging.SaveLog($"V2pn always on: turned {(on ? "on" : "off")}");
+        // The core learns with its next start what the mode needs of it: the names of all servers in VPN mode, and how to be
+        // asked for each program and site with a server of its own. The person is here now, so the second it takes is best
+        // spent now. Without either there is nothing to learn, and the connection is not touched.
+        if (on && !V2pnConnection.IsOff(_config) && !V2pnWorkGuard.Active
+            && (_config.TunModeItem.EnableTun || (await V2pnOwnRoutes.AllAsync(_config, (await ConfigDbHandler.GetDefaultRouting())?.RuleSet, _ => null)).Count > 0))
+        {
+            await Reload();
+        }
         _alwaysOn?.Nudge();
         await Task.Run(async () =>
         {
@@ -142,6 +150,11 @@ public partial class MainWindowViewModel
             var proxy = Status.CurrentProbeProxy()
                 // A whole config of the person's own has no check port; its local port is asked, by its own rules.
                 ?? new WebProxy($"socks5://{Global.Loopback}:{AppManager.Instance.GetLocalPort(EInboundProtocol.socks)}");
+            return await AskAsync(proxy, url, ct);
+        }
+
+        private async Task<bool> AskAsync(IWebProxy proxy, string url, CancellationToken ct)
+        {
             using var client = new HttpClient(new SocketsHttpHandler { Proxy = proxy, UseProxy = true, AllowAutoRedirect = false });
             var result = await ConnectionHandler.ProbeHttpAsync(client, url, BeatTimeout, ct);
             if (!result.IsAvailable)
@@ -267,6 +280,36 @@ public partial class MainWindowViewModel
         }
 
         #endregion Servers
+
+        #region Programs and sites with a server of their own
+
+        public async Task<List<V2pnOwnRoute>> RoutesAsync()
+        {
+            if (!Status.RouteProbeProxy(string.Empty).Known)
+            {
+                return [];
+            }
+            var routing = await ConfigDbHandler.GetDefaultRouting();
+            return await V2pnOwnRoutes.AllAsync(Config, routing?.RuleSet, server => CountryOf(server));
+        }
+
+        public async Task<bool> RouteBeatAsync(V2pnOwnRoute route, CancellationToken ct) =>
+            Status.RouteProbeProxy(V2pnOwnRoutes.Tag(route)).Proxy is { } proxy
+            && await AskAsync(proxy, V2pnAlwaysOn.CheckUrls[_beatUrl % V2pnAlwaysOn.CheckUrls.Length], ct);
+
+        public async Task StandInAsync(V2pnOwnRoute route, string? serverId)
+        {
+            V2pnOwnRoutes.Keep(Item, route, serverId);
+            await SaveAsync();
+        }
+
+        public void RouteMoved(V2pnRouteMove move)
+        {
+            V2pnHistory.Note("auto-switch");
+            V2pnOwnRoutes.Moved.Publish(move);
+        }
+
+        #endregion Programs and sites with a server of their own
 
         #region Acting
 

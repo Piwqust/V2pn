@@ -324,6 +324,22 @@ public partial class StatusBarViewModel : MyReactiveObject
             }
             : null;
 
+    /// <summary>
+    /// V2pn: the check port of the running core for one of the routes with a server of their own. Known: whether the core was
+    /// started so that it can be asked for them at all; the proxy is null when it has no such route.
+    /// </summary>
+    internal (bool Known, IWebProxy? Proxy) RouteProbeProxy(string tag)
+    {
+        if (_runningProbe is not { Endpoint: { Routes: { } routes } endpoint } probe || !IsProbeCurrent(probe.Generation, probe.Target))
+        {
+            return (false, null);
+        }
+        return (true, !routes.TryGetValue(tag, out var user) ? null : new WebProxy($"socks5://{Global.Loopback}:{endpoint.Port}")
+        {
+            Credentials = new NetworkCredential(user, endpoint.Password),
+        });
+    }
+
     internal long InvalidateAvailability()
     {
         var generation = Interlocked.Increment(ref _availabilityGeneration);

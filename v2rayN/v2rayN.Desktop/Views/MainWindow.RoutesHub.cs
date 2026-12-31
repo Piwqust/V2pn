@@ -323,7 +323,7 @@ public partial class MainWindow
             var destinations = new Dictionary<string, string>();
             foreach (var pin in V2pnPins.All(_config).Where(V2pnPins.IsUsable))
             {
-                if (await V2pnPins.FindServerAsync(pin) is not { } target) continue;
+                if ((await V2pnOwnRoutes.StandInAsync(_config, pin) ?? await V2pnPins.FindServerAsync(pin)) is not { } target) continue;
                 pins.Add(pin);
                 destinations[pin.Id] = CountryResolver.ServerName(target);
             }

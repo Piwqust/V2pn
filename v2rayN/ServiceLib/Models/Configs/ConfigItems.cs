@@ -352,6 +352,9 @@ public class V2pnAlwaysOnItem
     // The server V2pn put in its place; null while the person's own one is used.
     public string? StandInId { get; set; }
 
+    // The same for programs and sites that are pinned to a server of their own (V2pnOwnRoutes).
+    public List<V2pnRouteStandIn>? Routes { get; set; }
+
     // What happened since the mode was turned on: Unix seconds, moves to another server, seconds without a connection.
     public long Since { get; set; }
 

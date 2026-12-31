@@ -5,6 +5,12 @@ public sealed record AvailabilityProbeEndpoint(int Port, string Password)
     public const string Tag = "v2pn-probe";
     public const string User = "probe";
 
+    /// <summary>
+    /// Routes with a server of their own that the port answers for as well: the tag of each and the user name to ask with
+    /// (V2pnOwnRoutes.Users); null when they were not asked for.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? Routes { get; init; }
+
     internal static AvailabilityProbeEndpoint Create()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

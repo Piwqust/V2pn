@@ -193,6 +193,38 @@ public class V2pnAlwaysOnTests
             }));
         }
 
+        /// <summary>Programs with a server of their own, and that server.</summary>
+        public Dictionary<string, string> Pins { get; } = [];
+        public List<V2pnRouteMove> RouteMoves { get; } = [];
+        // What the running core was started with.
+        private Dictionary<string, string?> _wired = [];
+
+        public string? PinnedTo(string name) => Item.Routes?.FirstOrDefault(r => r.Key == name)?.ServerId
+            ?? (Servers.Any(s => s.IndexId == Pins[name]) ? Pins[name] : null);
+
+        public bool PinCarries(string name) => Wanted && CoreRuns && !CoreStuck && Internet && _wired.GetValueOrDefault(name) is { } id
+            && !Dead.Contains(id) && !Liars.Contains(id);
+
+        public void Wire() => _wired = Pins.Keys.ToDictionary(p => p, PinnedTo);
+
+        public Task<List<V2pnOwnRoute>> RoutesAsync() => Task.FromResult(Pins.Select(p => new V2pnOwnRoute(p.Key, p.Value, p.Key,
+            new(Servers.Any(s => s.IndexId == p.Value) ? p.Value : null, p.Value[..2], p.Value.Split('@')[1]), PinnedTo(p.Key),
+            Item.Routes?.Any(r => r.Key == p.Key) == true)).ToList());
+
+        public async Task<bool> RouteBeatAsync(V2pnOwnRoute route, CancellationToken ct)
+        {
+            await DelayAsync(TimeSpan.FromSeconds(PinCarries(route.Key) ? 0.1 : 6), ct);
+            return PinCarries(route.Key);
+        }
+
+        public Task StandInAsync(V2pnOwnRoute route, string? serverId)
+        {
+            V2pnOwnRoutes.Keep(Item, route, serverId);
+            return Task.CompletedTask;
+        }
+
+        public void RouteMoved(V2pnRouteMove move) => RouteMoves.Add(move);
+
         public bool Flaky(string id) => false;
 
         public async Task<bool> SwitchAsync(string id, CancellationToken ct)
@@ -214,6 +246,7 @@ public class V2pnAlwaysOnTests
             await DelayAsync(TimeSpan.FromSeconds(1), ct);
             CoreRuns = !PortBusy && !ListsGone && !OwnListsGone.Contains(ServerId!);
             NamesKnown = true;
+            Wire();
             CoreStuck = false;
             await DelayAsync(TimeSpan.FromSeconds(Carries ? 0.2 : 10), ct);
             return Carries;
@@ -288,9 +321,12 @@ public class V2pnAlwaysOnTests
         public TimeSpan Longest { get; private set; }
         public TimeSpan Total { get; private set; }
 
+        /// <summary>Of this pinned program, not of the connection as a whole.</summary>
+        public string? Pin { get; init; }
+
         public void Look()
         {
-            if (!world.Carries)
+            if (!(Pin == null ? world.Carries : world.PinCarries(Pin)))
             {
                 _since ??= world.Now;
             }
@@ -867,6 +903,138 @@ public class V2pnAlwaysOnTests
         await outages.Longest.Should().BeLessThan(2 * Minute);
     }
 
+    #region Programs with a server of their own
+
+    private static World WithClaude(params string[] servers)
+    {
+        var world = new World(servers) { Pins = { ["Claude"] = "DE-1@a" } };
+        world.Wire();
+        world.Live(Minute);
+        return world;
+    }
+
+    [Test]
+    public async Task APinnedProgram_GetsAnotherServerOfItsCountry_AndTheConnectionStaysWhereItIs()
+    {
+        var world = WithClaude("PL-1@a", "PL-2@a", "DE-1@a", "DE-2@b");
+        world.Ms["DE-2@b"] = 600;
+        world.Live(TimeSpan.FromHours(3));
+        await world.Restarts.Should().BeEqualTo(0);
+
+        world.Dead.Add("DE-1@a");
+        var claude = new Outages(world) { Pin = "Claude" };
+        var all = new Outages(world);
+        world.Live(10 * Minute, () =>
+        {
+            claude.Look();
+            all.Look();
+        });
+
+        await world.PinnedTo("Claude").Should().BeEqualTo("DE-2@b");
+        await claude.Longest.Should().BeLessThan(75 * Minute / 60);
+        await world.ServerId.Should().BeEqualTo("PL-1@a");
+        await all.Longest.Should().BeLessThan(TimeSpan.FromSeconds(3));
+        await world.Restarts.Should().BeEqualTo(1);
+        await (world.RouteMoves is [{ Name: "Claude", Home: false, From.IndexId: "DE-1@a", To.IndexId: "DE-2@b" }]).Should().BeTrue();
+        await world.Moves.Count.Should().BeEqualTo(0);
+    }
+
+    [Test]
+    public async Task APinnedProgramWhoseCountryIsGone_GoesAbroadButNotToRussia_AndComesBack()
+    {
+        var world = WithClaude("PL-1@a", "RU-1@a", "DE-1@a", "DE-2@b", "FI-1@b");
+        world.Ms["RU-1@a"] = 5;
+        world.Dead.UnionWith(["DE-1@a", "DE-2@b"]);
+        var claude = new Outages(world) { Pin = "Claude" };
+        world.Live(5 * Minute, claude.Look);
+        await (world.PinnedTo("Claude") is "PL-1@a" or "FI-1@b").Should().BeTrue();
+        await claude.Longest.Should().BeLessThan(90 * Minute / 60);
+
+        world.Dead.Remove("DE-1@a");
+        world.Live(TimeSpan.FromMinutes(40));
+        await world.PinnedTo("Claude").Should().BeEqualTo("DE-1@a");
+        await (world.Item.Routes == null).Should().BeTrue();
+        await world.RouteMoves[^1].Home.Should().BeTrue();
+        await world.ServerId.Should().BeEqualTo("PL-1@a");
+    }
+
+    [Test]
+    public async Task APinnedServerThatIsNotInTheListAnyMore_IsReplacedFromItsCountry()
+    {
+        var world = new World("PL-1@a", "US-2@a", "DE-1@a") { Pins = { ["Gemini"] = "US-1@a" } };
+        world.Wire();
+        world.Live(2 * Minute);
+        await world.PinnedTo("Gemini").Should().BeEqualTo("US-2@a");
+        await world.PinCarries("Gemini").Should().BeTrue();
+    }
+
+    [Test]
+    public async Task TheConnectionAndAPinnedProgramFallTogether_BothComeBack()
+    {
+        var world = WithClaude("PL-1@a", "PL-2@a", "DE-1@a", "DE-2@b");
+        world.Dead.UnionWith(["PL-1@a", "DE-1@a"]);
+        var claude = new Outages(world) { Pin = "Claude" };
+        var all = new Outages(world);
+        world.Live(10 * Minute, () =>
+        {
+            claude.Look();
+            all.Look();
+        });
+        await world.ServerId.Should().BeEqualTo("PL-2@a");
+        await world.PinnedTo("Claude").Should().BeEqualTo("DE-2@b");
+        await all.Longest.Should().BeLessThan(Minute);
+        await claude.Longest.Should().BeLessThan(2 * Minute);
+    }
+
+    [Test]
+    public async Task APinnedProgramNothingWorksFor_DoesNotTearTheConnectionAllTheTime()
+    {
+        var world = WithClaude("PL-1@a", "DE-1@a", "DE-2@a", "DE-3@b", "FI-1@b");
+        // Everything answers a test, nothing carries the program.
+        world.Dead.Add("DE-1@a");
+        world.Liars.UnionWith(["DE-2@a", "DE-3@b", "FI-1@b"]);
+        var all = new Outages(world);
+        world.Live(TimeSpan.FromHours(6), all.Look);
+
+        // The selected server itself is the last to be tried, and it works.
+        await world.PinnedTo("Claude").Should().BeEqualTo("PL-1@a");
+        await world.Restarts.Should().BeLessThan(12);
+        await all.Longest.Should().BeLessThan(TimeSpan.FromSeconds(3));
+    }
+
+    [Test]
+    public async Task WhileWorkIsProtected_APinnedProgramIsNotMoved()
+    {
+        var world = WithClaude("PL-1@a", "DE-1@a", "DE-2@b");
+        world.Protected = true;
+        world.Dead.Add("DE-1@a");
+        world.Live(TimeSpan.FromHours(1));
+        await world.Restarts.Should().BeEqualTo(0);
+        world.Protected = false;
+        world.Live(2 * Minute);
+        await world.PinnedTo("Claude").Should().BeEqualTo("DE-2@b");
+    }
+
+    [Test]
+    public async Task AStandIn_CountsOnlyWhileTheModeIsOn_AndOnlyForTheServerItReplaced()
+    {
+        var item = new V2pnAlwaysOnItem { Enabled = true };
+        var route = new V2pnOwnRoute("pin:1", "s1|Germany", "Claude", new("s1", "DE", "a"), "s1", false);
+        V2pnOwnRoutes.Keep(item, route, "s2");
+        await (V2pnOwnRoutes.Kept(item, "pin:1", "s1|Germany")?.ServerId).Should().BeEqualTo("s2");
+        // The person pinned it to another server meanwhile.
+        await (V2pnOwnRoutes.Kept(item, "pin:1", "s3|Austria") == null).Should().BeTrue();
+        V2pnOwnRoutes.Keep(item, route, null);
+        await (item.Routes == null).Should().BeTrue();
+
+        V2pnOwnRoutes.Keep(item, route, "s2");
+        var config = new Config { V2pnAlwaysOnItem = item };
+        V2pnAlwaysOn.Set(config, false, DateTimeOffset.Now);
+        await (item.Routes == null).Should().BeTrue();
+    }
+
+    #endregion Programs with a server of their own
+
     [Test]
     public async Task OnlyAnAnswerNobodyOnTheWayCanFake_ProvesAConnection()
     {
@@ -951,7 +1119,7 @@ public class V2pnAlwaysOnTests
         List<V2pnReadiness> Look(IEnumerable<string> servers, Config? config = null, bool? signsIn = true, params SubInfoItem[] about) =>
             V2pnAlwaysOnReadiness.Look(config ?? new() { RoutingBasicItem = new() }, servers.Select(World.Server).ToList(), s => s.IndexId[..2],
                 [new() { Id = "a", Enabled = true }, new() { Id = "b", Enabled = true }, new() { Id = "off", Enabled = false }],
-                id => about.FirstOrDefault(i => i.Id == id), s => s.Id, now, signsIn);
+                id => about.FirstOrDefault(i => i.Id == id), s => s.Id, now, signsIn, group => group.IndexId == "GROUP" ? [World.Server("DE-1@b"), World.Server("PL-1@a")] : []);
         static string Bad(List<V2pnReadiness> found) => string.Join(' ', found.Where(r => !r.Good).Select(r => r.What + (r.Name == null ? "" : ":" + r.Name)));
 
         var good = Look(["PL-1@a", "PL-2@a", "DE-1@b"]);
@@ -968,6 +1136,8 @@ public class V2pnAlwaysOnTests
 
         var pinned = new Config { RoutingBasicItem = new() { V2pnPins = [new() { Id = "1", Name = "Gemini", ServerId = "DE-1@b", Sites = ["gemini.google.com"] }] } };
         await Bad(Look(["PL-1@a", "DE-1@b"], pinned)).Should().BeEqualTo("PinnedAlone:Gemini");
+        await Bad(Look(["PL-1@a", "DE-1@b", "DE-2@a"], pinned)).Should().BeEqualTo("");
+        await Bad(Look(["PL-1@a", "FI-1@b"], pinned)).Should().BeEqualTo("PinnedToNothing:Gemini");
     }
 
     [Test]

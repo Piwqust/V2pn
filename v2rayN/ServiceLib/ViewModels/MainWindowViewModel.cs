@@ -1018,7 +1018,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             {
                 try
                 {
-                    probe = AvailabilityProbeEndpoint.Create();
+                    probe = AvailabilityProbeEndpoint.Create() with { Routes = V2pnOwnRoutes.Users(context) };
                 }
                 catch (System.Net.Sockets.SocketException ex)
                 {

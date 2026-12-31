@@ -84,6 +84,20 @@ public interface IV2pnAlwaysOnHost
     /// <summary>Tries the ways around a block on the server in use, when the person has them on. True when one works.</summary>
     Task<bool> TryBypassAsync(CancellationToken ct);
 
+    /// <summary>
+    /// Programs and sites with a server of their own, as the running core has them; empty when it cannot be asked about
+    /// them (it was started without the mode, or with a whole configuration of the person's own).
+    /// </summary>
+    Task<List<V2pnOwnRoute>> RoutesAsync();
+
+    /// <summary>One small request the way the route goes; the next one goes to another site if this gets no answer.</summary>
+    Task<bool> RouteBeatAsync(V2pnOwnRoute route, CancellationToken ct);
+
+    /// <summary>Remembers the server that stands in for the route's own one (null: none). It counts from the next start of the core.</summary>
+    Task StandInAsync(V2pnOwnRoute route, string? serverId);
+
+    void RouteMoved(V2pnRouteMove move);
+
     /// <summary>Puts the system proxy back on V2pn when another program took it away.</summary>
     Task HoldProxyAsync();
 
@@ -110,7 +124,7 @@ public interface IV2pnAlwaysOnHost
 /// look at the connection; if it is gone, find out whose fault it is (the computer's own network, the core, the server)
 /// and cure that. It has no last attempt. Whatever fails here is tried again after a pause that never grows past a minute.
 /// </summary>
-public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
+public sealed partial class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
 {
     /// <summary>How often a connection that works is asked; five minutes, as without the mode, would be five minutes of nothing.</summary>
     public static readonly TimeSpan Beat = TimeSpan.FromSeconds(20);
@@ -304,6 +318,10 @@ public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
         _allAsked = null;
         host.Say(new(EV2pnAlwaysOnPhase.Watching));
         await host.HoldProxyAsync();
+        if (await LookRoutesAsync(ct))
+        {
+            return Soon;
+        }
         await LookHomeAsync(ct);
         return host.Now - _movedAt < FreshFor ? BeatFresh : Beat;
     }
@@ -386,7 +404,7 @@ public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
         {
             host.Say(new(EV2pnAlwaysOnPhase.Searching, Tried: tried, Total: total));
             var seen = Seen();
-            var answers = await RaceAsync(wave, ct);
+            var answers = await RaceAsync(wave, host.ServerId, ct);
             tried += wave.Count;
             if (seen != Seen() || Aside())
             {
@@ -492,10 +510,11 @@ public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
     /// in use) waits a moment for a quicker one, an answer from elsewhere waits a little for one from the person's country.
     /// Servers that keep silent take their whole timeout, and nobody waits for them.
     /// </summary>
-    private async Task<IReadOnlyDictionary<string, int>> RaceAsync(List<V2pnStandIn> wave, CancellationToken ct)
+    /// <param name="currentId">The server in use, whose own answer ends the wait.</param>
+    private async Task<IReadOnlyDictionary<string, int>> RaceAsync(List<V2pnStandIn> wave, string? currentId, CancellationToken ct)
     {
         var answers = new ConcurrentDictionary<string, int>();
-        var near = wave.Where(s => s.Near || s.Server.IndexId == host.ServerId).Select(s => s.Server.IndexId).ToHashSet();
+        var near = wave.Where(s => s.Near || s.Server.IndexId == currentId).Select(s => s.Server.IndexId).ToHashSet();
         var any = new TaskCompletionSource();
         var good = new TaskCompletionSource();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -689,7 +708,7 @@ public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
             return;
         }
         var seen = Seen();
-        var answers = await RaceAsync(near, ct);
+        var answers = await RaceAsync(near, host.ServerId, ct);
         if (seen != Seen() || Aside())
         {
             return;
@@ -742,5 +761,6 @@ public sealed class V2pnAlwaysOnSupervisor(IV2pnAlwaysOnHost host)
         _round = 0;
         _fallCounted = _restartTried = _released = _tunnelRenewed = false;
         _falls.Clear();
+        _routes.Clear();
     }
 }
